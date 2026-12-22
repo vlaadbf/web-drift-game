@@ -20,6 +20,9 @@
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="src/main.js">
 <link rel="modulepreload" href="src/world.js">
+<link rel="modulepreload" href="src/maps.js">
+<link rel="modulepreload" href="src/ebisu.js">
+<link rel="modulepreload" href="src/japan.js">
 <link rel="modulepreload" href="src/car.js">
 <link rel="modulepreload" href="src/geo.js">
 <link rel="modulepreload" href="src/physics.js">
@@ -69,6 +72,7 @@
     <div id="bar"><i></i></div>
     <div id="opts" hidden>
       <fieldset><legend>Culoare</legend><div id="paints"></div></fieldset>
+      <fieldset><legend>Hartă</legend><div class="seg" data-opt="map"><button value="arena">Arena</button><button value="ebisu">Ebisu Minami, Japonia</button></div></fieldset>
       <fieldset><legend>Vreme</legend><div class="seg" data-opt="scene"><button value="noapte">Noapte, zăpadă</button><button value="zi">Zi, uscat</button></div></fieldset>
       <fieldset><legend>Cutie de viteze</legend><div class="seg" data-opt="gearbox"><button value="auto">Automată</button><button value="manual">Manuală</button></div></fieldset>
       <fieldset><legend>Motor</legend><div class="seg" data-opt="power"><button value="1">Serie, 171 CP</button><button value="1.45">Drift, 250 CP</button><button value="1.9">Turbo, 325 CP</button></div></fieldset>
@@ -80,7 +84,7 @@
     <button id="play" hidden>Intră în joc</button>
     <button id="install" class="ghost" hidden>Adaugă pe ecranul telefonului</button>
     <p id="ios" hidden>Pe iPhone: în Safari apasă <b>Partajare</b>, apoi <b>Adaugă la ecranul principal</b>. Jocul se deschide apoi pe tot ecranul și merge și fără internet.</p>
-    <p class="credit">Mașina: <a href="https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422" target="_blank" rel="noopener">[FREE] BMW M3 E30</a> de TinoD2, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificată.</p>
+    <p class="credit">Mașina: <a href="https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422" target="_blank" rel="noopener">[FREE] BMW M3 E30</a> de TinoD2, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificată. Harta Ebisu: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>; relief: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a>.</p>
     <details id="keys" class="desk-only"><summary>Taste</summary><dl>
       <dt>W A S D / săgeți</dt><dd>mers; accelerație, frână, volan</dd><dt>F</dt><dd>urcă / coboară</dd><dt>G</dt><dd>pornește / oprește motorul</dd><dt>Space</dt><dd>frână de mână</dd><dt>C</dt><dd>schimbă camera</dd><dt>Q / E</dt><dd>treaptă jos / sus</dd><dt>V</dt><dd>ambreiaj</dd><dt>L</dt><dd>faruri</dd><dt>R</dt><dd>reașază mașina</dd><dt>Shift</dt><dd>aleargă</dd><dt>Mouse</dt><dd>privește în jur</dd></dl></details>
   </div>

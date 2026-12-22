@@ -27,7 +27,7 @@ const MU = [1.0, 0.94, 0.52], ROLL = [0.013, 0.02, 0.09];
 
 export class CarPhysics {
   constructor(surfaceAt = () => 0) {
-    this.surfaceAt = surfaceAt; this.power = 1.45; this.grip = 1; this.rough = 1; this.assist = true; this.auto = true; this.ambient = 22; this.cold = false;
+    this.surfaceAt = surfaceAt; this.power = 1.45; this.grip = 1; this.rough = 1; this.assist = true; this.auto = true; this.ambient = 22; this.cold = false; this.gx = 0; this.gy = 0; // gx, gy: accelerația gravitației de-a lungul pantei, în axele mașinii
     this.reset(0, 0, 0);
   }
 
@@ -92,7 +92,7 @@ export class CarPhysics {
     if (this.drift && this.vx > 1) {
       const gas = 0.35 + 0.65 * Math.max(this.throttle, this.hand);
       this.want = -clamp(c.steer * 0.46 + dir * 0.17, -0.6, 0.6) * gas;
-      const front = Math.atan2(this.vy + this.r * S.a, Math.max(this.vx, 1)), turn = this.ay / Math.max(spd, 4) - this.r;
+      const front = Math.atan2(this.vy + this.r * S.a, Math.max(this.vx, 1)), turn = (this.ay + this.gy) / Math.max(spd, 4) - this.r;
       target = front + clamp((this.beta - this.want) * 1.5 + turn * 0.28, -0.42, 0.42);
       // peste unghiul cerut, piciorul se ridică puțin de pe accelerație
       limit = Math.min(12, 3.5 + Math.abs(W[2].side) * 1.6) * (1 - clamp((slide - Math.abs(this.want) - 0.12) * 3, 0, 0.6));
@@ -178,12 +178,13 @@ export class CarPhysics {
 
     const v = this.speed; FX -= 0.42 * this.vx * v; FY -= 0.9 * this.vy * v;
     if (this.assist && this.vx > 2) { // corecție mică de direcție, cât ar face un pilot cu greutatea și cu frâna
-      const turn = this.ay / Math.max(v, 4) - this.r, on = clamp((v - 2) / 5, 0, 1);
+      const turn = (this.ay + this.gy) / Math.max(v, 4) - this.r, on = clamp((v - 2) / 5, 0, 1);
       MZ += on * (this.drift ? clamp((this.beta - this.want) * 9000 + turn * 3200, -5200, 5200) : clamp(turn * 1500 + this.beta * 3000, -3000, 3000));
     }
     const axn = FX / m, ayn = FY / m;
     this.suspension(dt, axn, ayn);
-    this.vx += (axn + this.vy * this.r) * dt; this.vy += (ayn - this.vx * this.r) * dt; this.r += MZ / S.inertia * dt;
+    const held = v < 0.15 && (this.hand > 0.5 || this.brake > 0.3) ? 0 : 1; // frâna ține mașina pe loc în pantă
+    this.vx += (axn + this.gx * held + this.vy * this.r) * dt; this.vy += (ayn + this.gy * held - this.vx * this.r) * dt; this.r += MZ / S.inertia * dt;
     const kf = Math.min(1, dt * 16); this.ax += (axn - this.ax) * kf; this.ay += (ayn - this.ay) * kf;
     if (v < 0.35 && this.throttle < 0.02) { const d = Math.exp(-dt * 9); this.vx *= d; this.vy *= d; this.r *= d; }
     this.h += this.r * dt;
