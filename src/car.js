@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { NOISE, NOISE_GLSL } from './textures.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { arc, curve, Kit, lerp, panel, roundPoly, smooth, sweepPlan, trim, tube } from './geo.js';
+import { arc, curve, Kit, lerp, mirrorX, panel, roundPoly, smooth, sweepPlan, trim, tube } from './geo.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const PI = Math.PI;
@@ -15,7 +15,7 @@ export const CAR = {
 };
 
 /* ---------- suprafețele caroseriei ---------- */
-const halfW = curve([[-2.2, 0.735], [-2.05, 0.772], [-1.7, 0.803], [-1.1, 0.82], [0, 0.8225], [1.1, 0.818], [1.6, 0.8], [1.88, 0.775], [1.97, 0.752], [2.02, 0.71]]);
+const halfW = curve([[-2.2, 0.738], [-2.16, 0.753], [-2.05, 0.774], [-1.7, 0.803], [-1.1, 0.82], [0, 0.8225], [1.1, 0.818], [1.6, 0.8], [1.88, 0.778], [1.95, 0.763], [1.985, 0.747], [2.02, 0.71]]);
 const inset = curve([[0.15, 0.05], [0.28, 0.022], [0.42, 0.006], [0.55, 0.0], [0.655, 0.002], [0.69, 0.009], [0.715, 0.001], [0.74, 0.004], [0.84, 0.016], [0.96, 0.036]]);
 const belt = curve([[-2.2, 0.905], [-1.9, 0.925], [-1.5, 0.94], [-0.6, 0.932], [0.3, 0.922], [0.75, 0.912], [1.3, 0.872], [1.8, 0.822], [2.02, 0.79]]);
 const crownH = curve([[-2.2, 0.022], [-1.5, 0.03], [0.75, 0.05], [1.5, 0.046], [2.02, 0.03]]);
@@ -23,7 +23,8 @@ const R = 0.042;
 const ARCH_R = 0.335, ARCH_Y = 0.3;
 
 function sideX(z, y) {
-  let x = halfW(z) - inset(y);
+  const plain = Math.max(smooth(1.72, 1.94, z), smooth(-1.95, -2.15, z)); // muchia laterală se stinge spre colțuri
+  let x = halfW(z) - lerp(inset(y), 0.004 + 0.03 * smooth(0.6, 1.0, y), plain);
   for (const c of [1.285, -1.285]) {
     const d = Math.hypot(z - c, y - ARCH_Y);
     x += 0.014 * (1 - smooth(ARCH_R + 0.004, ARCH_R + 0.13, d));
@@ -182,18 +183,18 @@ const WEATHER = { snow: { value: 0 }, salt: { value: new THREE.Color(0.1, 0.085,
 function weather(m, { snow = 0, coat = false } = {}) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { wSnow: WEATHER.snow, wSalt: WEATHER.salt, wDirt: WEATHER.dirt, tNoise: NOISE });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wB, wW, wN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwB=position; wW=(modelMatrix*vec4(position,1.)).xyz; wN=normalize(mat3(modelMatrix)*objectNormal);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wB, wW, wN; varying float wF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwF=uv.x<-5. ? uv.y : 0.; wB=position; wW=(modelMatrix*vec4(position,1.)).xyz; wN=normalize(mat3(modelMatrix)*objectNormal);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 wB, wW, wN; uniform float wSnow, wDirt; uniform vec3 wSalt; float wK, wS;
+      varying vec3 wB, wW, wN; varying float wF; uniform float wSnow, wDirt; uniform vec3 wSalt; float wK, wS;
       ${NOISE_GLSL} float wn(vec3 p){ return vn(p.xy+p.z*vec2(.83,.61)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float n1=wn(wB*7.), n2=wn(wB*31.), n3=wn(vec3(wB.x*60.,wB.y*9.,wB.z*60.)), arch=min(length(wB.zy-vec2(1.285,.3)),length(wB.zy-vec2(-1.285,.3)));
         wK=clamp((smoothstep(.78,.16,wW.y+(n1-.5)*.3)+smoothstep(.62,.36,arch)*.45)*(.45+n2*.45+n3*.35)*wDirt,0.,.9); diffuseColor.rgb=mix(diffuseColor.rgb,wSalt,wK);
-        float up=wN.y; wS=wSnow*${snow.toFixed(2)}*smoothstep(.72,.95,up)*smoothstep(.4,.6,n1*.5+n2*.3+wn(wB*vec3(3.,3.,1.6))*.42-smoothstep(.75,1.5,wB.z)*.12); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),wS);`)
+        float up=wN.y; wS=wSnow*${snow.toFixed(2)}*smoothstep(.72,.95,up)*smoothstep(.4,.6,n1*.5+n2*.3+wn(wB*vec3(3.,3.,1.6))*.42-smoothstep(.75,1.5,wB.z)*.12); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),wS); diffuseColor.rgb*=1.-wF*.93;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.95,max(wK,wS));')
-      .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>\n${coat ? 'clearcoatNormal=normalize(clearcoatNormal+(vec3(wn(wB*85.),wn(wB*85.+9.),wn(wB*85.+17.))-.5)*.022);' : ''}`)
-      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${coat ? 'material.clearcoat*=1.-max(wK*1.05,wS);' : ''}`)
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float ao=mix(.3,1.,smoothstep(-.95,.15,wN.y))*mix(.55,1.,smoothstep(.12,.55,wW.y)); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=mix(ao,1.,.25); }');
+      .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>\n${coat ? 'clearcoatNormal=normalize(clearcoatNormal+(vec3(wn(wB*110.),wn(wB*110.+9.),wn(wB*110.+17.))-.5)*.005);' : ''}`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${coat ? 'material.clearcoat*=(1.-max(wK*1.05,wS))*(1.-wF);' : ''}`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float ao=mix(.3,1.,smoothstep(-.95,.15,wN.y))*mix(.55,1.,smoothstep(.12,.55,wW.y))*(1.-wF*.92); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=mix(ao,1.,.25*(1.-wF)); reflectedLight.directSpecular*=1.-wF;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect=mix(vec3(dot(clearcoatSpecularIndirect,vec3(.3,.6,.1))),clearcoatSpecularIndirect,.45);\n#endif\n}');
   };
   m.customProgramCacheKey = () => 'weather' + snow + coat; return m;
 }
@@ -240,7 +241,7 @@ function consoleTexture() {
 
 /* ---------- materiale ---------- */
 export const PAINTS = {
-  rosu: { name: 'Brillantrot', color: 0xa80f0c, metal: 0 },
+  rosu: { name: 'Brillantrot', color: 0x970a08, metal: 0 },
   alb: { name: 'Alpinweiß', color: 0xe6e8e6, metal: 0 },
   negru: { name: 'Diamantschwarz', color: 0x0c0d10, metal: 0.35 },
   argintiu: { name: 'Lachssilber', color: 0x9c9690, metal: 0.6 },
@@ -250,7 +251,7 @@ export const PAINTS = {
 function materials() {
   const S = (o) => new THREE.MeshStandardMaterial(o);
   const m = {
-    paint: new THREE.MeshPhysicalMaterial({ color: PAINTS.rosu.color, roughness: 0.42, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.035, side: THREE.DoubleSide }),
+    paint: new THREE.MeshPhysicalMaterial({ color: PAINTS.rosu.color, roughness: 0.5, metalness: 0, specularIntensity: 0.3, clearcoat: 1, clearcoatRoughness: 0.02, side: THREE.DoubleSide }),
     plastic: S({ color: 0x101113, roughness: 0.62 }),
     rubber: S({ color: 0x090909, roughness: 0.8 }),
     chrome: S({ color: 0xd9dcdf, roughness: 0.12, metalness: 1 }),
@@ -267,6 +268,7 @@ function materials() {
     amber: S({ color: 0xc45c08, roughness: 0.2, emissive: 0xff7a00, emissiveIntensity: 0.05 }),
     tail: new THREE.MeshPhysicalMaterial({ map: tailTexture(), roughness: 0.16, clearcoat: 1, emissive: 0xff1808, emissiveIntensity: 0 }),
     plate: S({ map: plateTexture(), roughness: 0.5 }),
+    model: S({ map: canvasTex(256, 64, (g) => { g.clearRect(0, 0, 256, 64); g.font = 'italic 900 62px Arial'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('325i', 128, 54); }), color: 0xd9dcdf, metalness: 0.9, roughness: 0.2, transparent: true }),
     badge: S({ map: badgeTexture(), roughness: 0.25, transparent: true }),
     mirror: S({ color: 0xcfd6dc, roughness: 0.02, metalness: 1 }),
     vinyl: S({ color: 0x17181a, roughness: 0.78 }),
@@ -312,6 +314,10 @@ function bodyShell(M) {
     ...zR(-2.185, -1.62, 10, (z) => vTop(z, trunkX(z) + g)),
     ...zR(-1.6, -0.51 - g, 14, (z) => vTop(z, 0.70)),
   ], side, F), both);
+  // buza îndoită a aripilor
+  for (const [c, a, b] of [[1.285, PI + 0.02, -0.1], [-1.285, PI + 0.1, -0.03]]) k.add('paint', trim(arc(c, ARCH_Y, ARCH_R + 0.008, a, b, 34), side, 0.02, 0.0045, { closed: false, flip: true }), both);
+  // clapeta rezervorului, pe dreapta
+  k.add('dark', mirrorX(trim(roundPoly([[-1.62, 0.735], [-1.47, 0.735], [-1.47, 0.865], [-1.62, 0.865]], 0.02), side, 0.0055, 0.0006, { flip: true })));
   // prag
   k.add('paint', panel([[0.95, 0.175], [0.95, sill - g], [-0.95, sill - g], [-0.95, 0.175]], side, { ...F, flange: 0.05 }), both);
   // ornament lateral negru și linia de deasupra lui
@@ -322,7 +328,8 @@ function bodyShell(M) {
 
   // capotă, portbagaj, plafon
   const top = (x, z) => V(x, topY(x, z), z);
-  const hood = [...zR(0.8, 2.012, 16, hoodX).map(([z, x]) => [x - g, z]), ...zR(2.012, 0.8, 16, hoodX).map(([z, x]) => [-x + g, z])];
+  const nose = Array.from({ length: 15 }, (_, i) => { const x = lerp(0.62, -0.62, i / 14); return [x, 2.012 - 0.022 * (x / 0.657) ** 4]; });
+  const hood = [...zR(0.8, 1.985, 16, hoodX).map(([z, x]) => [x - g, z]), ...nose, ...zR(1.985, 0.8, 16, hoodX).map(([z, x]) => [-x + g, z])];
   for (let i = 1; i < 14; i++) { const x = lerp(-0.69, 0.69, i / 14); hood.push([x, 0.8 + 0.115 * (1 - (x / 0.7) ** 2)]); }
   k.add('paint', panel(hood, top, { flip: true, edge: 0.06, uCuts: [...CREASE, ...CREASE.map((x) => -x)], vCuts: [1.93, 1.945, 1.96, 1.975, 1.99, 2.0] }));
   const tr = [[0.66, -2.17], [0.66, -1.63]]; for (let i = 1; i < 12; i++) { const x = lerp(0.66, -0.66, i / 12); tr.push([x, -1.63 - 0.09 * (1 - (x / 0.66) ** 2)]); } tr.push([-0.66, -1.63], [-0.66, -2.17]);
@@ -349,18 +356,26 @@ function bodyShell(M) {
   // parbriz și lunetă
   k.add('glass', panel(SQ(0.012), wsMap, { edge: 0.16, flange: 0 }));
   k.add('rubber', trim(SQ(0.012), wsMap, 0.078, 0.004, {}));
-  k.add('glass', panel(SQ(0.012), rwMap, { edge: 0.16, flange: 0, flip: true }));
-  k.add('rubber', trim(SQ(0.012), rwMap, 0.075, 0.004, { flip: true }));
-  for (let i = 0; i < 9; i++) { const t = 0.16 + i * 0.085; k.add('rubber', trim(Array.from({ length: 13 }, (_, j) => [lerp(-0.86, 0.86, j / 12), t]), rwMap, 0.0022, 0.0005, { closed: false, flip: true })); }
+  const rwIn = roundPoly([[-0.86, 0.085], [0.86, 0.085], [0.835, 0.93], [-0.835, 0.93]], 0.1, 6), rwSkin = (u, t) => rwMap(u, t);
+  k.add('paint', panel([[-1.015, -0.02], [1.015, -0.02], [1.015, 1.0], [-1.015, 1.0]], rwSkin, { holes: [rwIn], flip: true, edge: 0.09, flange: 0.012 }));
+  k.add('glass', panel(rwIn, (u, t) => rwMap(u, t).add(V(0, -0.004, 0.003)), { edge: 0.16, flange: 0, flip: true }));
+  k.add('rubber', trim(rwIn, rwMap, 0.05, 0.004, { flip: true }));
+  for (let i = 0; i < 9; i++) { const t = 0.16 + i * 0.085; k.add('rubber', trim(Array.from({ length: 13 }, (_, j) => [lerp(-0.8, 0.8, j / 12), t]), rwMap, 0.0022, 0.0005, { closed: false, flip: true })); }
+  // tabla de sub lunetă și de sub parbriz, ca să nu rămână goluri la colțuri
+  k.add('paint', panel([[-0.7, -1.76], [0.7, -1.76], [0.7, -1.45], [-0.7, -1.45]], (x, z) => V(x, topY(x, z) - 0.005, z), { flip: true, edge: 0.1, flange: 0 }));
   // grila de sub parbriz
-  k.add('plastic', panel([[-0.7, 0.62], [0.7, 0.62], [0.69, 0.815], [0.35, 0.89], [0, 0.915], [-0.35, 0.89], [-0.69, 0.815]], (x, z) => V(x, topY(x, z) - 0.012, z), { flip: true, edge: 0.12, flange: 0 }));
+  for (let i = 0; i < 5; i++) k.add('plastic', trim(Array.from({ length: 13 }, (_, j) => { const x = lerp(-0.6, 0.6, j / 12); return [x, 0.812 + i * 0.016 - 0.09 * (x / 0.7) ** 2]; }), (x, z) => V(x, topY(x, z) - 0.008, z), 0.007, 0.003, { closed: false, flip: true }));
+  k.add('dark', panel([[-0.7, 0.62], [0.7, 0.62], [0.69, 0.815], [0.35, 0.89], [0, 0.915], [-0.35, 0.89], [-0.69, 0.815]], (x, z) => V(x, topY(x, z) - 0.012, z), { flip: true, edge: 0.12, flange: 0 }));
 
   // fața: panou negru, faruri, „rinichi”
   const faceZ = (x, y) => 1.965 + 0.045 * (1 - (x / 0.72) ** 2) + (y - 0.6) * 0.09;
   const face = (x, y) => V(x, y, faceZ(x, y));
   k.add('plastic', panel(roundPoly([[-0.742, 0.55], [0.742, 0.55], [0.742, 0.775], [-0.742, 0.775]], 0.01), (x, y) => V(x, y, faceZ(x, y) - 0.035), { edge: 0.12, flange: 0 }));
-  for (let i = 0; i < 9; i++) k.add('plastic', sweepPlan([0.69, 0.45, 0.2, 0, -0.2, -0.45, -0.69].map((x) => [x, faceZ(x, 0.61 + i * 0.019) - 0.034]), [[0, -0.003], [0.02, -0.002], [0.02, 0.002], [0, 0.003]].map(([a, b]) => [a, b + 0.607 + i * 0.0195])));
-  k.add('paint', panel(roundPoly([[-0.735, 0.5], [0.735, 0.5], [0.722, 0.594], [-0.722, 0.594]], 0.01), (x, y) => V(x, y, faceZ(x, y) - 0.006), { edge: 0.12 }));
+  // lamele adânci între „rinichi” și faruri, abia schițate în spatele farurilor
+  for (let i = 0; i < 9; i++) for (const [xs, d] of [[[0.73, 0.62, 0.45, 0.3], 0.007], [[0.322, 0.21, 0.1], 0.024]]) k.add('plastic', sweepPlan(xs.map((x) => [x, faceZ(x, 0.61 + i * 0.019) - (d < 0.01 ? 0.042 : 0.034)]), [[0, -0.003], [d, -0.002], [d, 0.002], [0, 0.003]].map(([a, b]) => [a, b + 0.607 + i * 0.0195])), both);
+  // muchia aripii se întoarce spre grilă, fără gol între ele
+  k.add('paint', panel([[0, 0.5], [1, 0.5], [1, 0.79], [0, 0.79]], (u, y) => { const a = side(zN, y); return V(lerp(0.728, a.x - 0.001, u), y, lerp(faceZ(0.735, y) - 0.03, zN - 0.001, smooth(0, 0.85, u))); }, { edge: 0.12, flange: 0 }), both);
+  k.add('paint', panel(roundPoly([[-0.735, 0.5], [0.735, 0.5], [0.725, 0.583], [-0.725, 0.583]], 0.006), (x, y) => V(x, y, faceZ(x, y) - 0.006), { edge: 0.12 }));
   for (const [x, r] of [[0.592, 0.079], [0.408, 0.079]]) {
     const y = 0.683, z = faceZ(x, y) - 0.012, tilt = [PI / 2 - 0.06, 0, 0];
     k.add('plastic', new THREE.TorusGeometry(r + 0.003, 0.009, 8, 40), { at: [x, y, z + 0.004], both: true });
@@ -381,11 +396,17 @@ function bodyShell(M) {
   const fb = [[0.822, 1.655], [0.82, 1.78], [0.806, 1.88], [0.775, 1.96], [0.72, 2.012], [0.6, 2.045], [0.4, 2.068], [0.2, 2.08], [0, 2.084]];
   const fbp = [...fb, ...fb.slice(0, -1).reverse().map(([x, z]) => [-x, z])];
   const fbx = curve(fb.slice(4).map(([x, z]) => [x, z]));
-  k.add('paint', sweepPlan(fbp, [[-0.12, 0.335], [-0.008, 0.335], [0.0, 0.36], [0.004, 0.44], [0, 0.5], [-0.012, 0.523], [-0.12, 0.528]]));
+  k.add('paint', sweepPlan(fbp, [[-0.12, 0.335], [-0.008, 0.335], [0.0, 0.36], [0.004, 0.44], [0.002, 0.494], [-0.004, 0.51], [-0.015, 0.521], [-0.032, 0.526], [-0.12, 0.528]], { crease: 0.9 }));
   k.add('rubber', sweepPlan(fbp, [[-0.02, 0.446], [0.02, 0.45], [0.024, 0.462], [0.024, 0.486], [0.02, 0.498], [-0.02, 0.502]]));
   k.add('plastic', sweepPlan(fbp, [[-0.13, 0.17], [0.012, 0.165], [0.022, 0.172], [0.004, 0.2], [-0.014, 0.235], [-0.14, 0.235]]));
   k.add('paint', sweepPlan(fbp, [[-0.15, 0.228], [-0.014, 0.228], [-0.006, 0.25], [-0.006, 0.268], [-0.15, 0.268]]));
   k.add('dark', sweepPlan(fbp, [[-0.18, 0.22], [-0.06, 0.22], [-0.06, 0.36], [-0.18, 0.36]]));
+  // colțurile barei, pline, cu gura de aer doar la mijloc
+  k.add('paint', sweepPlan(fb.slice(0, 5).concat([[0.648, 2.035]]), [[-0.1, 0.23], [-0.012, 0.23], [-0.004, 0.25], [-0.004, 0.34], [-0.1, 0.34]]), both);
+  // numărul din față și capacul cârligului de remorcare
+  k.add('plastic', box(0.535, 0.125, 0.012, 0.004), { at: [0, 0.43, fbx(0) + 0.029] });
+  k.add('plate', new THREE.PlaneGeometry(0.52, 0.114), { at: [0, 0.43, fbx(0) + 0.0358] });
+  k.add('dark', trim(roundPoly([[0.3, 0.36], [0.37, 0.36], [0.37, 0.43], [0.3, 0.43]], 0.012), (x, y) => V(x, y, fbx(x) + 0.0045), 0.003, 0.0004), { at: [0.0, 0, 0] });
   for (const x of [0.36, 0.64, 0.12]) k.add('paint', box(0.03, 0.075, 0.05, 0.008), { at: [x, 0.302, fbx(x) - 0.034], both: true });
   for (let i = 0; i < 3; i++) k.add('plastic', sweepPlan(fbp.filter((p) => Math.abs(p[0]) < 0.63), [[-0.05, 0.282 + i * 0.02], [-0.03, 0.283 + i * 0.02], [-0.03, 0.287 + i * 0.02], [-0.05, 0.288 + i * 0.02]]));
   k.add('amber', box(0.17, 0.052, 0.03, 0.008), { at: [0.53, 0.39, fbx(0.53) - 0.008], rot: [0, 0.14, 0], both: true });
@@ -396,7 +417,14 @@ function bodyShell(M) {
   const tailZ = (x, y) => -2.19 + 0.03 * (x / 0.7) ** 4 + 0.02 * ((y - 0.75) / 0.15) - 0.012;
   const tl = [[0.4, 0.655], [0.715, 0.655], [0.715, 0.85], [0.4, 0.85]];
   const rear = (x, y) => V(x, y, tailZ(x, y) + 0.03 * smooth(0.87, 0.93, y));
-  k.add('paint', panel(roundPoly([[-0.745, 0.5], [0.745, 0.5], [0.745, 0.88], [0.7, 0.915], [-0.7, 0.915], [-0.745, 0.88]], 0.02), rear, { flip: true, edge: 0.09, holes: [tl, tl.map(([x, y]) => [-x, y])] }));
+  k.add('paint', panel(roundPoly([[-0.728, 0.5], [0.728, 0.5], [0.724, 0.86], [0.69, 0.91], [-0.69, 0.91], [-0.724, 0.86]], 0.02), rear, { flip: true, edge: 0.09, holes: [tl, tl.map(([x, y]) => [-x, y])] }));
+  // colțul dintre aripă și panoul din spate
+  k.add('paint', panel([[0, 0.5], [1, 0.5], [1, 0.9], [0, 0.9]], (u, y) => { const a = side(-2.185, Math.min(y, belt(-2.185) - 0.012)), h = smooth(0.84, 0.9, y); return V(lerp(0.722 - h * 0.045, a.x - 0.001, u), y, lerp(tailZ(0.72, y) + 0.004 + 0.03 * smooth(0.87, 0.93, y), -2.184, smooth(0, 0.9, u))); }, { flip: true, edge: 0.1, flange: 0 }), both);
+  // rosturile capotei portbagajului, broasca și sigla modelului
+  k.add('dark', trim(Array.from({ length: 12 }, (_, i) => [0.386, lerp(0.545, 0.905, i / 11)]), rear, 0.006, 0.0008, { closed: false, flip: true }), both);
+  k.add('dark', trim(Array.from({ length: 9 }, (_, i) => [lerp(-0.386, 0.386, i / 8), 0.572]), rear, 0.006, 0.0008, { closed: false, flip: true }));
+  k.add('steel', cyl(0.011, 0.008, 16), { at: [0, 0.632, tailZ(0, 0.632) - 0.002], rot: [PI / 2, 0, 0] });
+  k.add('model', new THREE.PlaneGeometry(0.15, 0.0375), { at: [-0.285, 0.872, tailZ(0.285, 0.872) - 0.004], rot: [0.08, PI, 0] });
   k.add('tail', panel(roundPoly(tl, 0.012), (x, y) => V(x, y, tailZ(x, y) - 0.006), { flip: true, edge: 0.1, flange: 0.02, uv: (x, y) => [1 - (x - 0.4) / 0.315, (y - 0.655) / 0.195] }), both);
   k.add('rubber', trim(roundPoly(tl, 0.012), (x, y) => V(x, y, tailZ(x, y)), 0.014, 0.008, { flip: true }), both);
   k.add('plastic', panel(roundPoly([[-0.34, 0.655], [0.34, 0.655], [0.34, 0.83], [-0.34, 0.83]], 0.015), (x, y) => V(x, y, tailZ(x, y) - 0.004), { flip: true, edge: 0.2, flange: 0.01 }));
@@ -408,7 +436,7 @@ function bodyShell(M) {
   k.add('plastic', sweepPlan(sp, [[-0.15, 0.925], [0.03, 0.905], [0.047, 0.955], [0.043, 0.964], [-0.02, 0.945], [-0.09, 0.945]].map(([a, b]) => [a, b + 0.005]), { crease: 1 }));
   const rb = [[-0.822, -1.655], [-0.82, -1.85], [-0.812, -2.02], [-0.785, -2.13], [-0.73, -2.19], [-0.6, -2.222], [-0.3, -2.24], [0, -2.244]];
   const rbp = [...rb, ...rb.slice(0, -1).reverse().map(([x, z]) => [-x, z])];
-  k.add('paint', sweepPlan(rbp, [[-0.14, 0.3], [-0.012, 0.305], [0, 0.34], [0.004, 0.44], [0, 0.52], [-0.014, 0.545], [-0.14, 0.55]]));
+  k.add('paint', sweepPlan(rbp, [[-0.14, 0.3], [-0.012, 0.305], [0, 0.34], [0.004, 0.44], [0.002, 0.514], [-0.004, 0.53], [-0.016, 0.542], [-0.034, 0.548], [-0.14, 0.55]], { crease: 0.9 }));
   k.add('rubber', sweepPlan(rbp, [[-0.02, 0.446], [0.02, 0.45], [0.024, 0.462], [0.024, 0.486], [0.02, 0.498], [-0.02, 0.502]]));
   k.add('plastic', sweepPlan(rbp, [[-0.2, 0.2], [-0.05, 0.215], [-0.03, 0.3], [-0.2, 0.3]]));
   for (const x of [-0.5, -0.42]) k.add('chrome', new THREE.LatheGeometry([[0.026, 0], [0.031, 0], [0.031, 0.19], [0.026, 0.19], [0.026, 0.02]].map((p) => new THREE.Vector2(...p)), 24), { at: [x, 0.262, -2.09], rot: [-PI / 2, 0, 0] });
@@ -418,10 +446,9 @@ function bodyShell(M) {
   k.add('dark', box(1.42, 0.06, 1.86, 0.01), { at: [0, 0.2, 0] });
   k.add('dark', box(0.98, 0.32, 0.98, 0.02), { at: [0, 0.4, 1.4] }).add('dark', box(0.98, 0.32, 1.1, 0.02), { at: [0, 0.42, -1.55] });
   for (const z of [1.285, -1.285]) {
-    const w = new THREE.CylinderGeometry(ARCH_R + 0.012, ARCH_R + 0.012, 0.32, 30, 1, true, 0, PI); w.scale(-1, 1, 1);
-    const q = w.toNonIndexed(); q.rotateZ(PI / 2); q.rotateX(-PI / 2);
-    k.add('wellDark', q, { at: [0.64, ARCH_Y, z], both: true });
-    k.add('wellDark', new THREE.CircleGeometry(ARCH_R + 0.012, 24), { at: [0.49, ARCH_Y, z], rot: [0, PI / 2, 0], both: true });
+    const w = new THREE.CylinderGeometry(ARCH_R + 0.012, ARCH_R + 0.012, 0.32, 30, 1, true, -0.35, PI + 0.7); w.rotateZ(PI / 2);
+    k.add('wellDark', w, { at: [0.64, ARCH_Y, z], both: true });
+    k.add('wellDark', new THREE.CircleGeometry(ARCH_R + 0.012, 24, -0.35, PI + 0.7), { at: [0.49, ARCH_Y, z], rot: [0, PI / 2, 0], both: true });
     k.add('steel', box(0.5, 0.05, 0.07), { at: [0.35, 0.27, z], both: true });
   }
   k.add('steel', cyl(0.028, 2.2, 10), { at: [-0.15, 0.19, -0.5], rot: [PI / 2, 0, 0] });
@@ -546,7 +573,7 @@ function wheelGeo(M) {
   k.add('tire', lathe([[rim - 0.004, -w + 0.012], [rim + 0.03, -w - 0.004], [R0 - 0.035, -w - 0.006], [R0 - 0.012, -w + 0.008], [R0 - 0.002, -w + 0.026], [R0, -0.03], [R0, 0.03], [R0 - 0.002, w - 0.026], [R0 - 0.012, w - 0.008], [R0 - 0.035, w + 0.006], [rim + 0.03, w + 0.004], [rim - 0.004, w - 0.012]]));
   { const r = new THREE.RingGeometry(rim + 0.012, R0 - 0.014, 64, 3), q = r.attributes.position, uv = r.attributes.uv; for (let i = 0; i < q.count; i++) { const l = Math.hypot(q.getX(i), q.getY(i)); uv.setXY(i, 0.5 + q.getX(i) / R0 / 2, 0.5 + q.getY(i) / R0 / 2); q.setZ(i, 0.0075 * smooth(rim, rim + 0.03, l) - 0.012 * smooth(R0 - 0.036, R0 - 0.012, l)); } r.computeVertexNormals(); k.add('wall', r, { at: [w, 0, 0], rot: [0, PI / 2, 0] }); }
   for (const x of [-0.062, -0.022, 0.022, 0.062]) { const t = new THREE.TorusGeometry(R0 - 0.0015, 0.0035, 4, 56); t.rotateY(PI / 2); k.add('dark', t, { at: [x, 0, 0] }); }
-  for (let i = 0; i < 64; i++) { const a = i / 64 * PI * 2; k.add('dark', box(0.034, 0.003, 0.005, 0.001, 1), { at: [0.086, Math.cos(a) * (R0 - 0.005), Math.sin(a) * (R0 - 0.005)], rot: [a, 0, 0] }); }
+  for (let i = 0; i < 64; i++) { const a = i / 64 * PI * 2; k.add('dark', box(0.024, 0.003, 0.005, 0.001, 1), { at: [0.066, Math.cos(a) * (R0 - 0.005), Math.sin(a) * (R0 - 0.005)], rot: [a, 0, 0] }); }
   k.add('lip', lathe([[rim - 0.004, w - 0.014], [rim + 0.007, w - 0.006], [rim + 0.007, w], [rim, w + 0.002], [rim - 0.01, w - 0.006], [rim - 0.018, w - 0.03], [rim - 0.02, w - 0.062], [rim - 0.03, w - 0.068]]));
   k.add('steel', lathe([[rim - 0.022, w - 0.06], [rim - 0.03, 0], [rim - 0.012, -w + 0.01], [rim, -w + 0.01]]));
   // spițe încrucișate

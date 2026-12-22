@@ -4,7 +4,7 @@ import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js';
 import { CAR, createCar, PAINTS } from './car.js';
 import { CarPhysics } from './physics.js';
-import { createWorld, environment, loadAssets, SPAWN, SUN, WALL } from './world.js';
+import { createWorld, environment, loadAssets, probe, SPAWN, SUN, WALL } from './world.js';
 import { Human, lerpPose, loadHuman, placePose } from './human.js';
 import { Skids, Smoke, Snowfall } from './fx.js';
 import { CameraPass, ScreenPass } from './film.js';
@@ -365,6 +365,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' || location.h
 await progress('Se încălzesc cauciucurile…', 90);
 human.root.position.set(me.x, 0, me.z); human.root.rotation.y = me.yaw; human.apply(Human.stand(0)); syncCar(0.016, { hand: 1 }); cameras(0.016);
 try { if (composer) renderer.setRenderTarget(composer.readBuffer); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); } catch { /* se compilează la primul cadru */ }
+if (!NIGHT && opt.quality !== 'low') { car.root.visible = human.root.visible = false; scene.environment = probe(renderer, scene, world.sky, 512); car.root.visible = human.root.visible = true; }
 $('#bar').hidden = true; $('#load').textContent = 'Urcă la volan, dă cheia și ține-o de laterală.'; $('#opts').hidden = $('#play').hidden = false; $('#menu').classList.remove('loading'); applyOptions();
 window.game = { G, phys, me, input, score, car, human, world, camera, renderer, advance, draw, action, chase };
 requestAnimationFrame((t) => { last = t; frame(t); });

@@ -147,7 +147,8 @@ export function panel(outline, map, { holes = [], edge = 0.07, flip = false, fla
         const A2 = A.P.clone().addScaledVector(A.N, -flange), B2 = B.P.clone().addScaledVector(B.N, -flange);
         const N = new V3().subVectors(B.P, A.P).cross(A.N).normalize(); if (flip) N.negate();
         const q = flip ? [[A.P, a], [B.P, b], [B2, b], [A.P, a], [B2, b], [A2, a]] : [[A.P, a], [B2, b], [B.P, b], [A.P, a], [A2, a], [B2, b]];
-        for (const [P, w] of q) put(P, N, w);
+        // muchia îndoită a panoului e marcată în uv, ca materialul s-o întunece: așa se citesc rosturile
+        for (const [P, w] of q) put(P, N, uv ? w : [-9, P === A.P || P === B.P ? 0.45 : 1]);
       }
     }
   }

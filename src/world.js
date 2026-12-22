@@ -93,11 +93,11 @@ const HORIZON = new THREE.Color(0.74, 0.76, 0.77);
 const SUN_U = 0.6006, SKY_OFF = SUN_U - (Math.atan2(SUN.z, SUN.x) / (2 * PI) + 0.5);
 function skyMaterial(tex, boost = 0) {
   return new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { tex: { value: tex }, hor: { value: HORIZON } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { tex: { value: tex }, hor: { value: HORIZON }, boost: { value: 0.8 + boost } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = vec4(p.xy, p.w*.99999, p.w); }',
-    fragmentShader: `varying vec3 d; uniform sampler2D tex; uniform vec3 hor;
+    fragmentShader: `varying vec3 d; uniform sampler2D tex; uniform vec3 hor; uniform float boost;
       void main(){ vec3 r=normalize(d); float u=atan(r.z,r.x)/6.2831853+.5+${SKY_OFF.toFixed(5)}, v=1.-(.5-asin(clamp(r.y,-.06,1.))/3.14159265)/.53125;
-        vec3 col=texture2D(tex,vec2(fract(u),v)).rgb; float l=dot(col,vec3(.3,.6,.1)); col=col*1.3+col*pow(l,5.)*${(0.8 + boost).toFixed(1)};
+        vec3 col=texture2D(tex,vec2(fract(u),v)).rgb; float l=dot(col,vec3(.3,.6,.1)); col=col*1.3+col*pow(l,5.)*boost;
         col=mix(hor,col,smoothstep(-.01,.13,r.y)*.9+.1*step(.0,r.y));
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
@@ -193,6 +193,12 @@ export function environment(renderer, A, night, size = 256) {
   // noaptea, lămpile pistei dau sclipiri pe vopsea și pe geamuri
   if (night) for (let i = 0; i < 11; i++) { const a = i / 11 * 2 * PI + vnoise(i, 5) * 0.4, l = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(26, 27, 29) })); l.position.set(Math.cos(a) * 46, 7 + vnoise(i, 2) * 7, Math.sin(a) * 46); s.add(l); }
   const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(s, 0, 0.1, 100, { size }); p.dispose(); return rt.texture;
+}
+
+/** Ziua, vopseaua oglindește locul adevărat: scena văzută de la înălțimea mașinii, pe linia dreaptă. */
+export function probe(renderer, scene, sky, size) {
+  const b = sky.material.uniforms.boost, was = b.value; b.value = 5.8; sky.position.set(-26, 0, -88);
+  const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(scene, 0, 0.3, 1500, { size, position: V(-26, 1.1, -88) }); p.dispose(); b.value = was; return rt.texture;
 }
 
 /* ---------- lumea ---------- */
