@@ -72,3 +72,7 @@ body:not(.is-touch) .touch-only, .is-touch .desk-only { display: none; }
 @media (orientation: portrait) { .is-touch.playing #rotate { display: grid; } #menu { align-items: flex-end; background: linear-gradient(0deg, rgba(9, 10, 12, .95) 55%, rgba(9, 10, 12, .1)); } }
 @media (max-height: 430px) { h1 { font-size: 32px; } #map { width: 96px; height: 80px; } #engine.on { right: calc(var(--r) + 106px); } .pad { width: 66px; height: 88px; font-size: 12px; } .pad[data-pad=gas] { height: 128px; } #gears { right: calc(var(--r) + 232px); } .card { width: min(520px, 62vw); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* noaptea, din habitaclu, se citesc ceasurile mașinii, nu cele de pe ecran */
+.night.cockpit #dash { display: none; } .night.cockpit #map, .night.cockpit #top { opacity: .35; }
+.night.cockpit #steer, .night.cockpit .pad { opacity: .5; }

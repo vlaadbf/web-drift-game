@@ -31,12 +31,15 @@ Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)`. Pe
 
 Merge și cu gamepad.
 
+Din meniu alegi vremea: *Noapte, zăpadă* (implicit, aderență mică) sau *Zi, uscat*.
+
 ## Structură
 
 - `src/car.js` – mașina, modelată din cod (caroserie, uși, interior, roți)
 - `src/physics.js` – anvelope, motor, ambreiaj, cutie, transfer de greutate; nu depinde de grafică
 - `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
 - `src/human.js` – pilotul, cu cinematică inversă
+- `src/fx.js`, `src/film.js` – fum, urme, ninsoare; mișcare estompată și granulație
 - `src/audio.js` – sunet sintetizat
 - `src/main.js` – bucla jocului, camere, meniu, punctaj
 - `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.

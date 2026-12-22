@@ -22,7 +22,7 @@ const MU = [1.0, 0.94, 0.52], ROLL = [0.013, 0.02, 0.09];
 
 export class CarPhysics {
   constructor(surfaceAt = () => 0) {
-    this.surfaceAt = surfaceAt; this.power = 1.45; this.assist = true; this.auto = true;
+    this.surfaceAt = surfaceAt; this.power = 1.45; this.grip = 1; this.rough = 1; this.assist = true; this.auto = true;
     this.reset(0, 0, 0);
   }
 
@@ -111,7 +111,7 @@ export class CarPhysics {
       const om = front ? this.wf[i] : this.wr, den = Math.max(Math.abs(vl), Math.abs(om * S.R) * 0.5, 2.2);
       const kx = 0.105, ky = front ? 0.135 : 0.15;
       const sx = (om * S.R - vl) / den / kx, sy = -vt / Math.max(Math.abs(vl), 2.2) / ky, s = Math.hypot(sx, sy) || 1e-6;
-      const mu = MU[w.surf] * (front ? 1.06 : 0.98) * (1 - 0.000018 * (Fz - 3000));
+      const mu = this.grip * MU[w.surf] * (front ? 1.06 : 0.98) * (1 - 0.000018 * (Fz - 3000));
       const F = mu * Fz * grip(s);
       // la patinare mare, forța urmează direcția reală de alunecare
       let dx = sx / s, dy = sy / s;
@@ -169,7 +169,7 @@ export class CarPhysics {
   suspension(dt) {
     const v = this.speed;
     this.wheels.forEach((w, i) => {
-      const p = this.dist, amp = w.surf === 2 ? 0.02 : w.surf === 1 ? 0.012 : 0.0016;
+      const p = this.dist, amp = w.surf === 2 ? 0.02 : w.surf === 1 ? 0.012 : 0.0016 * this.rough;
       const f = w.surf === 1 ? Math.abs(Math.sin(p * 5.2 + i)) : Math.sin(p * 2.3 + i * 1.7) * 0.6 + Math.sin(p * 5.1 + i * 2.9) * 0.4;
       w.bump += (f * amp * Math.min(1, v / 5) - w.bump) * Math.min(1, dt * 40);
     });

@@ -152,6 +152,41 @@ function tailTexture() {
   });
 }
 
+/** Fasciculul farurilor: două pete, limită netă sus (fază scurtă), mai lungă spre dreapta. */
+function beamTexture() {
+  const t = canvasTex(256, 256, (g, W, H) => {
+    const im = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const u = x / W * 2 - 1, v = y / H * 2 - 1, cut = -0.05 - Math.max(0, u) * 0.16; // v negativ = sus
+      const top = smooth(cut - 0.05, cut + 0.035, v), sp = (a, b, sx, sy) => Math.exp(-(((u - a) / sx) ** 2) - ((v - b) / sy) ** 2);
+      let q = (sp(-0.16, -0.01, 0.24, 0.07) + sp(0.17, -0.04, 0.27, 0.08)) * 0.95 + sp(0, 0.12, 0.62, 0.2) * 0.17; q *= 0.9 + 0.1 * Math.sin(u * 70 + Math.sin(v * 21) * 2);
+      const r = Math.hypot(u, v), c = Math.round(255 * Math.min(1, (q * top + 0.018) * (1 - smooth(0.75, 0.98, r)))), i = (y * W + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = c; im.data[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+  }, false); return t;
+}
+
+/** Stropi și fulgi topiți pe parbriz. */
+function dropsTexture() {
+  return canvasTex(1024, 512, (g, W, H) => {
+    for (let i = 0; i < 2600; i++) {
+      const x = Math.random() * W, y = Math.random() * H, r = 0.6 + Math.random() ** 3 * 3.2, q = g.createRadialGradient(x - r * 0.3, y - r * 0.4, 0, x, y, r);
+      q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(0.5, 'rgba(170,185,200,.35)'); q.addColorStop(1, 'rgba(120,130,140,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+  });
+}
+
+/** Iluminarea consolei: butoane, radio, reglajele de căldură. */
+function consoleTexture() {
+  return canvasTex(512, 576, (g, W) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, 576); const am = '#ffb070', rd = '#ff4a26'; g.textAlign = 'center'; g.font = 'bold 20px Arial';
+    ['≣', '▥', '△', '❄'].forEach((t, i) => { g.fillStyle = i === 2 ? rd : am; g.font = 'bold 34px Arial'; g.fillText(t, 70 + i * 122, 46); });
+    g.fillStyle = rd; g.font = 'bold 34px monospace'; g.fillText('21:46', 418, 122); g.font = 'bold 18px Arial'; g.fillStyle = '#ff6a40'; g.fillText('FM 98.4', 250, 118);
+    for (let i = 0; i < 6; i++) { g.fillStyle = am; g.fillRect(58 + i * 52, 158, 22, 4); g.font = '15px Arial'; g.fillText(i + 1, 69 + i * 52, 186); } for (let i = 0; i < 4; i++) { g.fillStyle = rd; g.fillRect(392, 156 + i * 13, 50, 4); }
+    [[92, 390], [256, 390], [420, 390]].forEach(([x, y], k) => { for (let i = 0; i <= 14; i++) { const a = PI * 0.8 + i / 14 * PI * 1.4; g.strokeStyle = i > 9 && k === 0 ? rd : '#e9e2d6'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + Math.cos(a) * 58, y + Math.sin(a) * 58); g.lineTo(x + Math.cos(a) * 68, y + Math.sin(a) * 68); g.stroke(); } g.fillStyle = am; g.font = 'bold 19px Arial'; g.fillText(['☼', '✣', '≋'][k], x, y + 94); });
+  });
+}
+
 /* ---------- materiale ---------- */
 export const PAINTS = {
   rosu: { name: 'Brillantrot', color: 0xa80f0c, metal: 0 },
@@ -264,13 +299,8 @@ function bodyShell(M) {
   k.add('glass', panel(SQ(0.012), rwMap, { edge: 0.16, flange: 0, flip: true }));
   k.add('rubber', trim(SQ(0.012), rwMap, 0.075, 0.004, { flip: true }));
   for (let i = 0; i < 9; i++) { const t = 0.16 + i * 0.085; k.add('rubber', trim(Array.from({ length: 13 }, (_, j) => [lerp(-0.86, 0.86, j / 12), t]), rwMap, 0.0022, 0.0005, { closed: false, flip: true })); }
-  // grila de sub parbriz + ștergătoare
+  // grila de sub parbriz
   k.add('plastic', panel([[-0.7, 0.62], [0.7, 0.62], [0.69, 0.815], [0.35, 0.89], [0, 0.915], [-0.35, 0.89], [-0.69, 0.815]], (x, z) => V(x, topY(x, z) - 0.012, z), { flip: true, edge: 0.12, flange: 0 }));
-  for (const [x0, x1] of [[0.42, -0.12], [-0.2, -0.62]]) {
-    const pts = Array.from({ length: 9 }, (_, i) => { const p = wsMap(lerp(x0, x1, i / 8) / 0.7, 0.045 + 0.012 * i / 8); p.y += 0.012; p.z += 0.008; return [p.x, p.y, p.z]; });
-    k.add('plastic', tube(pts, 0.0055, 16, 5));
-    const p = wsMap(x0 / 0.7, 0.03); k.add('plastic', tube([[p.x, p.y - 0.01, p.z + 0.03], [p.x - 0.1, p.y + 0.025, p.z + 0.01], pts[5]], 0.006, 10, 5));
-  }
 
   // fața: panou negru, faruri, „rinichi”
   const faceZ = (x, y) => 1.965 + 0.045 * (1 - (x / 0.72) ** 2) + (y - 0.6) * 0.09;
@@ -525,6 +555,26 @@ export function createCar() {
   const lightOn = dot(0.0, 0.03, 0x22ff55);
   body.add(cluster);
 
+  // consola luminată, stropii de pe parbriz, reflexia roșie a bordului
+  const con = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.3), new THREE.MeshBasicMaterial({ map: consoleTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); con.position.set(0.006, 0.752, 0.236); con.rotation.set(0.16, PI + 0.16, 0); body.add(con);
+  // ștergătoarele se rotesc pe planul parbrizului; în urma lor sticla e curată, apoi se umple iar de stropi
+  const g0 = wsMap(0, 0.03), wUp = wsMap(0, 0.9).sub(g0).normalize(), wN = new THREE.Vector3(-1, 0, 0).cross(wUp).normalize(); if (wN.z < 0) wN.negate();
+  const piv = [0.42, -0.2].map((x) => wsMap(x / 0.7, 0.03).addScaledVector(wN, 0.014)), wipers = piv.map((p) => {
+    const f = new THREE.Group(), g = new THREE.Group(); f.position.copy(p); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), wUp, new THREE.Vector3(-1, 0, 0).cross(wUp)));
+    const arm = new THREE.Mesh(box(0.34, 0.012, 0.007, 0.002, 1), M.plastic), bl = new THREE.Mesh(box(0.44, 0.007, 0.011, 0.002, 1), M.plastic); arm.position.set(0.17, 0.006, 0); bl.position.set(0.31, -0.004, 0); g.add(arm, bl); f.add(g); body.add(f); return g;
+  });
+  const wu = { ang: { value: 0 }, age: { value: 9 }, up: { value: wUp }, p0: { value: piv[0] }, p1: { value: piv[1] } }, dropsMat = new THREE.MeshBasicMaterial({ map: dropsTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  dropsMat.onBeforeCompile = (q) => {
+    Object.assign(q.uniforms, { wAng: wu.ang, wAge: wu.age, wUp: wu.up, wP0: wu.p0, wP1: wu.p1 }); q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 dP;').replace('#include <begin_vertex>', '#include <begin_vertex>\ndP = position;');
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 dP; uniform float wAng, wAge; uniform vec3 wUp, wP0, wP1;
+      float wiped(vec3 c){ vec3 d=dP-c; vec2 q=vec2(-d.x,dot(d,wUp)); float r=length(q), a=atan(q.y,q.x); return step(.09,r)*step(r,.53)*step(.02,a)*step(a,1.72)*(wAge<=0.?step(a,wAng):1.); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      { float h=fract(sin(dot(floor(vMapUv*vec2(150.,75.)),vec2(12.99,78.23)))*43758.5); diffuseColor.a*=mix(1.,step(h,max(wAge,0.)*.085),max(wiped(wP0),wiped(wP1))); }`);
+  };
+  const drops = new THREE.Mesh(panel(SQ(0.012), (u, t) => wsMap(u, t).add(V(0, -0.006, -0.004)), { edge: 0.16, flange: 0, uv: (u, t) => [u * 0.5 + 0.5, t] }), dropsMat); drops.renderOrder = 7; drops.visible = false; body.add(drops);
+  const dashGlow = new THREE.PointLight(0xff3a14, 0, 1.1, 2); dashGlow.position.set(0.36, 1.0, -0.02); body.add(dashGlow);
+
   // schimbător și frână de mână
   const lever = new THREE.Group(); lever.position.set(0, 0.46, 0.1);
   { const k = new Kit(M); k.add('steel', cyl(0.006, 0.2, 10), { at: [0, 0.1, 0] }).add('leather', new THREE.SphereGeometry(0.024, 18, 14), { at: [0, 0.205, 0], scale: [1, 1.15, 1] }); k.build(lever); }
@@ -552,11 +602,24 @@ export function createCar() {
   // lumini reale (doar farurile proiectează lumină)
   const head = new THREE.SpotLight(0xfff0d6, 0, 60, 0.55, 0.7, 1.4); head.position.set(0, 0.68, 2.0); head.target.position.set(0, 0.1, 14); body.add(head, head.target);
 
-  const car = { root, body, M, doorL, doorR, steerSpin, steer, needles, warn, lightOn, lever, hbrake, wheels, mirrorFace, head, lights: false };
+  const red = new THREE.PointLight(0xff1a08, 0, 9, 2); red.position.set(0, 0.7, -2.6); body.add(red);
+  // orbirea farurilor privite din față, doar noaptea
+  const flareT = canvasTex(256, 256, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); const q = g.createRadialGradient(128, 128, 0, 128, 128, 128); [[0, '#fff'], [0.05, '#d8d2c4'], [0.14, '#4a4538'], [0.4, '#12100c'], [1, '#000']].forEach(([a, c]) => q.addColorStop(a, c)); g.fillStyle = q; g.fillRect(0, 0, 256, 256); });
+  const flares = [0.5, -0.5].map((x) => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false })); f.position.set(x, 0.66, 2.08); f.scale.setScalar(1.9); f.visible = false; body.add(f); return f; });
+  const car = { root, flares, drops, con, body, M, doorL, doorR, steerSpin, steer, needles, warn, lightOn, lever, hbrake, wheels, mirrorFace, head, lights: false };
   car.setPaint = (id) => { const p = PAINTS[id] || PAINTS.rosu; M.paint.color.setHex(p.color); M.paint.metalness = p.metal; M.paint.roughness = p.metal ? 0.36 : 0.45; };
+  /** t = secunde în ciclul ștergătoarelor (o cursă dus-întors ține 1,3 s, apoi pauză). */
+  car.setWipers = (t) => { const k = t < 1.3 ? 0.5 - 0.5 * Math.cos(t / 1.3 * PI * 2) : 0, a = 0.05 + k * 1.66; for (const w of wipers) w.rotation.z = a; wu.ang.value = a; wu.age.value = t < 0.65 ? 0 : t - 0.65; };
+  car.setWipers(9);
+  /** Noaptea: faruri cu fascicul și umbre, bord roșu-portocaliu ca la mașinile BMW vechi. */
+  car.setNight = (shadow) => {
+    car.night = true; M.gauge.color.setHex(0x1a1a1a); M.gauge.emissive.setHex(0xff5a30); M.needle.emissiveIntensity = 2.6; drops.visible = true;
+    head.angle = 0.72; head.penumbra = 0.3; head.distance = 130; head.decay = 1.15; head.color.setHex(0xffe9c8); head.target.position.set(0, 0.0, 14); head.castShadow = true; head.map = beamTexture(); head.shadow.mapSize.set(shadow, shadow); head.shadow.camera.near = 0.6; head.shadow.bias = -0.0015; head.shadow.normalBias = 0.02;
+  };
   car.setLights = (on, brake, ign) => {
+    const nt = car.night; con.visible = nt && ign; dashGlow.intensity = nt && ign ? 0.007 : 0; red.intensity = nt ? (on ? 0.7 : 0) + (brake ? 4 : 0) : 0; drops.material.color.setScalar(nt ? (on ? 0.95 : 0.25) : 1);
     car.lights = on; M.lamp.emissiveIntensity = on ? 3.2 : 0; M.tail.emissiveIntensity = (on ? 0.55 : 0) + (brake ? 2.4 : 0);
-    M.gauge.emissiveIntensity = on ? 0.85 : ign ? 0.22 : 0.06; head.intensity = on ? 90 : 0; lightOn.visible = on;
+    M.gauge.emissiveIntensity = nt ? (ign ? 2.6 : 0) : on ? 0.85 : ign ? 0.22 : 0.06; head.intensity = on ? (nt ? 520 : 90) : 0; lightOn.visible = on;
   };
   const dialA = (t) => -(PI * 0.78 + PI * 1.44 * Math.min(1.02, Math.max(0, t)));
   const smallA = (t) => -(PI * 1.1 + PI * 0.8 * t);

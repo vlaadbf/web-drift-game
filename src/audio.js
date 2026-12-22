@@ -14,12 +14,23 @@ export class Sound {
     this.engG = c.createGain(); this.engG.gain.value = 0; this.engLP.connect(this.engG).connect(this.cabin);
     this.layers = [850, 1700, 2700, 3900, 5200, 6700].map((r) => { const s = c.createBufferSource(); s.buffer = this.engineLoop(r); s.loop = true; const g = c.createGain(); g.gain.value = 0; s.connect(g).connect(this.engLP); s.start(); return { r, s, g }; });
     this.white = this.noise(2);
+    // spațiul: habitaclul mic și înfundat sau ecoul pădurii
+    const room = (sec, k, lp) => { const n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let y = 0; for (let i = 0; i < n; i++) { y += (Math.random() * 2 - 1 - y) * lp; d[i] = y * Math.exp(-i / n * k); } } const v = c.createConvolver(), g = c.createGain(); v.buffer = b; g.gain.value = 0; this.cabin.connect(v).connect(g).connect(this.master); return g; };
+    this.roomG = room(0.11, 5, 0.35); this.echoG = room(1.7, 6, 0.12);
     const loop = (type, f, q, dest = this.cabin) => { const s = c.createBufferSource(); s.buffer = this.white; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(dest); s.start(0, Math.random()); return { b, g, s }; };
     this.squeal = loop('bandpass', 950, 14); this.squeal2 = loop('bandpass', 1480, 18); this.scrub = loop('bandpass', 380, 0.8); this.wind = loop('lowpass', 500, 0.3); this.road = loop('lowpass', 160, 0.5); this.dirt = loop('bandpass', 260, 0.6);
+    this.crunch = loop('bandpass', 700, 0.5); this.crunch.s.stop(); { const s = c.createBufferSource(); s.buffer = this.crunchLoop(); s.loop = true; s.connect(this.crunch.b); s.start(); this.crunch.s = s; }
     const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 60; this.diffG = c.createGain(); this.diffG.gain.value = 0; const df = c.createBiquadFilter(); df.type = 'bandpass'; df.frequency.value = 700; df.Q.value = 2; o.connect(df).connect(this.diffG).connect(this.cabin); o.start(); this.whine = o;
   }
 
   noise(sec) { const c = this.ctx, b = c.createBuffer(1, c.sampleRate * sec, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+
+  /** Zăpadă strivită: mii de grăunțe scurte, inegale. */
+  crunchLoop() {
+    const sr = this.ctx.sampleRate, n = sr * 2, b = this.ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+    for (let k = 0; k < 900; k++) { const at = Math.floor(Math.random() * n), L = Math.floor(sr * (0.002 + Math.random() * 0.011)), a = Math.random() ** 3 * 1.6 + 0.08; for (let i = 0; i < L; i++) d[(at + i) % n] += (Math.random() * 2 - 1) * a * Math.exp(-i / L * 4); }
+    return b;
+  }
 
   /** Buclă de motor la o turație: șase aprinderi pe ciclu, fiecare excită rezonanțele evacuării. */
   engineLoop(rpm) {
@@ -39,13 +50,17 @@ export class Sound {
     const b = this.ctx.createBuffer(1, n, sr), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = out[i] * m; return b;
   }
 
-  update(p, { inside, dist, slip, dirt, kerb }) {
+  update(p, { inside, dist, slip, dirt, kerb, snow }) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (a, v, k = 0.04) => a.setTargetAtTime(v, t, k), rpm = Math.max(300, p.rpm), run = p.engine === 'run';
     const L = this.layers; let i = 0; while (i < L.length - 2 && rpm > L[i + 1].r) i++; const f = Math.min(1, Math.max(0, (rpm - L[i].r) / (L[i + 1].r - L[i].r)));
     L.forEach((l, j) => { const w = j === i ? Math.cos(f * 1.5708) : j === i + 1 ? Math.sin(f * 1.5708) : 0; set(l.g.gain, w, 0.03); set(l.s.playbackRate, Math.min(2.4, rpm / l.r), 0.02); });
     const att = 1 / (1 + (dist / 9) ** 1.5), ld = p.load; set(this.engG.gain, run ? (0.32 + 0.5 * ld + 0.22 * rpm / 6700) * att * (inside ? 0.85 : 1) : 0, 0.03); set(this.engLP.frequency, (420 + ld * 3300 + rpm * 0.45) * (inside ? 0.62 : 1), 0.03);
     set(this.cabin.frequency, inside ? 3600 : 18000, 0.08);
-    const v = p.speed, sq = Math.min(1, slip); set(this.squeal.g.gain, sq * 0.62 * att); set(this.squeal.b.frequency, 830 + v * 9 + Math.sin(t * 23) * 25); set(this.squeal2.g.gain, sq * sq * 0.34 * att); set(this.squeal2.b.frequency, 1320 + v * 13 + Math.sin(t * 17) * 40); set(this.scrub.g.gain, sq * 0.3 * att);
+    const v = p.speed, sl = Math.min(1, slip), sq = snow ? 0 : sl;
+    // pe zăpadă cauciucul nu scârțâie: scrâșnește și foșnește
+    set(this.crunch.g.gain, snow ? (Math.min(0.55, v * 0.05) + sl * 0.5) * (0.35 + 0.65 * att) : 0); set(this.crunch.s.playbackRate, 0.55 + Math.min(1.3, v * 0.055 + sl * 0.3)); set(this.crunch.b.frequency, 650 + v * 22 + sl * 500);
+    set(this.roomG.gain, inside ? 0.5 : 0, 0.1); set(this.echoG.gain, inside ? 0 : 0.22, 0.1);
+    set(this.squeal.g.gain, sq * 0.62 * att); set(this.squeal.b.frequency, 830 + v * 9 + Math.sin(t * 23) * 25); set(this.squeal2.g.gain, sq * sq * 0.34 * att); set(this.squeal2.b.frequency, 1320 + v * 13 + Math.sin(t * 17) * 40); set(this.scrub.g.gain, (snow ? sl * 0.4 + Math.min(0.1, v * 0.008) : sq * 0.3) * att);
     set(this.wind.g.gain, Math.min(0.32, v * v * 0.00028) * (inside ? 0.7 : 1)); set(this.road.g.gain, Math.min(0.5, v * 0.018) * att); set(this.dirt.g.gain, (dirt * Math.min(1, v / 8) * 0.55 + kerb * 0.5 * Math.min(1, v / 6)) * att);
     set(this.whine.frequency, Math.min(1800, Math.abs(p.wr) * 9)); set(this.diffG.gain, inside ? Math.min(0.018, Math.abs(p.wr) * 0.0002) : 0);
   }
@@ -66,7 +81,9 @@ export class Sound {
   fire() { this.burst({ f: 420, dur: 0.4, gain: 0.8, sweep: 0.5 }); this.thump(90, 0.3, 0.6); }
   pop() { this.burst({ f: 1500, dur: 0.07, gain: 0.8, sweep: 0.3 }); this.thump(130, 0.06, 0.6); }
   shift() { this.burst({ f: 1500, type: 'bandpass', q: 2, dur: 0.05, gain: 0.3 }); this.thump(150, 0.05, 0.25); }
+  wiper(back) { this.burst({ f: back ? 900 : 1250, type: 'bandpass', q: 1.2, dur: 0.6, gain: 0.07, sweep: back ? 1.5 : 0.7 }); this.thump(75, 0.09, 0.12, 0.58); }
+  creak(g) { this.burst({ f: 420 + Math.random() * 900, type: 'bandpass', q: 9, dur: 0.05, gain: g }); }
   crash(v) { const g = Math.min(1.4, 0.25 + v * 0.12); this.thump(85, 0.3, g); this.burst({ f: 1900, dur: 0.35, gain: g, sweep: 0.2 }); this.burst({ f: 4200, type: 'bandpass', q: 1, dur: 0.25, gain: g * 0.4, when: 0.03 }); }
-  step(run) { this.burst({ f: 650 + Math.random() * 250, dur: 0.07, gain: run ? 0.3 : 0.17, sweep: 0.4 }); }
+  step(run, snow) { if (snow) { for (let i = 0; i < 5; i++) this.burst({ f: 900 + Math.random() * 1500, type: 'bandpass', q: 1.5, dur: 0.05, gain: (run ? 0.34 : 0.2) * (0.5 + Math.random() * 0.5), when: i * 0.022 + Math.random() * 0.01 }); return; } this.burst({ f: 650 + Math.random() * 250, dur: 0.07, gain: run ? 0.3 : 0.17, sweep: 0.4 }); }
   setMuted(m) { this.muted = m; if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.85, this.ctx.currentTime, 0.03); }
 }
