@@ -1,0 +1,22 @@
+// Ține jocul în memorie ca să pornească și fără internet; versiunile noi se iau din rețea când există conexiune.
+const CACHE = 'drift-e30-v9';
+const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'vendor/three.module.min.js',
+  ...['sky.jpg', 'asphalt.jpg', 'asphalt_n.jpg', 'grass.jpg', 'dirt.jpg', 'bark_oak.jpg', 'bark_pine.jpg', 'leaves.webp', 'fir.webp', 'blades.webp', 'snow.jpg', 'snow_n.webp', 'pack_n.jpg'].map((f) => `assets/${f}`),
+  ...['human.bin', 'skin.webp', 'jacket.webp', 'jacket_n.webp', 'shoes.webp', 'hair.webp', 'eyes.webp', 'brows.webp', 'lashes.webp'].map((f) => `assets/human/${f}`),
+  ...['car.bin', ...['paint_ao', 'lens', 'lens_n', 'tail_e', 'lamp', 'emblems', 'rim', 'rim_n', 'rim_orm', 'tire', 'tire_n', 'brake', 'brake_n', 'caliper'].map((f) => f + '.webp')].map((f) => `assets/car/${f}`),
+  ...['main', 'geo', 'car', 'physics', 'textures', 'world', 'human', 'fx', 'film', 'audio', 'input'].map((f) => `src/${f}.js`),
+  ...['utils/BufferGeometryUtils', 'geometries/RoundedBoxGeometry', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/Pass', 'postprocessing/MaskPass', 'postprocessing/ShaderPass', 'postprocessing/UnrealBloomPass', 'shaders/CopyShader', 'shaders/LuminosityHighPassShader'].map((f) => `vendor/jsm/${f}.js`)];
+
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('drift-e30-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  // rețeaua întâi, ca fișierele să fie mereu din aceeași versiune; fără semnal, memoria locală
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000), r = await fetch(e.request, { signal: ctl.signal, cache: 'no-cache' }); clearTimeout(t);
+      if (r.ok) c.put(e.request, r.clone()); return r;
+    } catch { return (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await c.match('index.html')) || Response.error(); }
+  })());
+});

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Drift E30</title>
+<meta name="description" content="Simulator de drift cu un BMW E30: te urci în mașină, pornești motorul și derapezi. Merge pe telefon și pe calculator.">
+<meta name="theme-color" content="#0d0f12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Drift E30">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<link rel="preload" as="fetch" href="assets/human/human.bin" crossorigin>
+<link rel="preload" as="fetch" href="assets/car/car.bin" crossorigin>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="src/main.js">
+<link rel="modulepreload" href="src/world.js">
+<link rel="modulepreload" href="src/car.js">
+<link rel="modulepreload" href="src/geo.js">
+<link rel="modulepreload" href="src/physics.js">
+<link rel="modulepreload" href="src/textures.js">
+<link rel="modulepreload" href="src/human.js">
+<link rel="modulepreload" href="src/fx.js">
+<link rel="modulepreload" href="src/film.js">
+<link rel="modulepreload" href="src/audio.js">
+<link rel="modulepreload" href="src/input.js">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud" hidden>
+  <div id="score"><div id="combo"></div><div id="total">0</div></div>
+  <div id="msg"></div>
+  <canvas id="map" width="240" height="200"></canvas>
+  <div id="dash"><div id="gear">N</div><div><div id="kmh">0</div><small>km/h</small></div><div id="tyreBox" hidden><small>Cauciucuri spate</small><b id="tyre"></b></div><div id="rev"><i></i></div></div>
+  <div id="prompt"></div>
+  <div id="top">
+    <button data-act="menu" aria-label="Meniu">☰</button>
+    <button data-act="camera" class="car">Cameră</button>
+    <button data-act="lights" class="car">Faruri</button>
+    <button data-act="reset" class="car">Reset</button>
+    <button data-act="use" class="car">Coboară</button>
+  </div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <div id="steer" class="car"><svg viewBox="-50 -50 100 100"><g id="rim" fill="none" stroke="currentColor"><circle r="42" stroke-width="8"/><path d="M-38 4 L-10 2 M38 4 L10 2 M0 12 V38" stroke-width="9"/><circle r="11" fill="currentColor"/><path d="M0 -46 V-38" stroke="#e0301e" stroke-width="7"/></g></svg></div>
+    <div id="arrows"><div class="pad" data-pad="left" role="button" aria-label="Stânga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3.5v17L4 12z" fill="currentColor"/></svg></div><div class="pad" data-pad="right" role="button" aria-label="Dreapta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5v17L20 12z" fill="currentColor"/></svg></div></div>
+    <div id="pedals">
+      <div class="pad" data-pad="hand">Frână<br>de mână</div>
+      <div class="pad" data-pad="brake" role="button" aria-label="Frână, mers înapoi"><span>Frână</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7h17L12 20z" fill="currentColor"/></svg></div>
+      <div class="pad" data-pad="gas" role="button" aria-label="Accelerație, mers înainte"><span>Accel.</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17h17L12 4z" fill="currentColor"/></svg></div>
+    </div>
+    <div id="gears" class="car manual"><button data-act="down">−</button><button data-act="up">+</button></div>
+    <button id="run" class="foot" data-pad="run">Aleargă</button>
+  </div>
+  <button id="engine" class="car" data-act="engine"><b>START</b><small>motor</small></button>
+  <button id="use" data-act="use" hidden></button>
+</div>
+
+<div id="menu">
+  <div class="card">
+    <h1>DRIFT <em>E30</em></h1>
+    <p id="load">Se construiește mașina…</p>
+    <div id="bar"><i></i></div>
+    <div id="opts" hidden>
+      <fieldset><legend>Culoare</legend><div id="paints"></div></fieldset>
+      <fieldset><legend>Vreme</legend><div class="seg" data-opt="scene"><button value="noapte">Noapte, zăpadă</button><button value="zi">Zi, uscat</button></div></fieldset>
+      <fieldset><legend>Cutie de viteze</legend><div class="seg" data-opt="gearbox"><button value="auto">Automată</button><button value="manual">Manuală</button></div></fieldset>
+      <fieldset><legend>Motor</legend><div class="seg" data-opt="power"><button value="1">Serie, 171 CP</button><button value="1.45">Drift, 250 CP</button><button value="1.9">Turbo, 325 CP</button></div></fieldset>
+      <fieldset><legend>Asistență la drift</legend><div class="seg" data-opt="assist"><button value="on">Pornită</button><button value="off">Oprită</button></div><p class="tip">Intri în drift cu frâna de mână în viraj. Din volan alegi unghiul, iar când eliberezi săgeata mașina se îndreaptă.</p></fieldset>
+      <fieldset class="touch-only"><legend>Direcție pe telefon</legend><div class="seg" data-opt="steer"><button value="arrows">Săgeți</button><button value="wheel">Volan</button><button value="tilt">Înclinare</button></div></fieldset>
+      <fieldset><legend>Grafică</legend><div class="seg" data-opt="quality"><button value="low">Mică</button><button value="med">Medie</button><button value="high">Mare</button></div></fieldset>
+      <fieldset><legend>Sunet</legend><div class="seg" data-opt="sound"><button value="on">Pornit</button><button value="off">Oprit</button></div></fieldset>
+    </div>
+    <button id="play" hidden>Intră în joc</button>
+    <button id="install" class="ghost" hidden>Adaugă pe ecranul telefonului</button>
+    <p id="ios" hidden>Pe iPhone: în Safari apasă <b>Partajare</b>, apoi <b>Adaugă la ecranul principal</b>. Jocul se deschide apoi pe tot ecranul și merge și fără internet.</p>
+    <p class="credit">Mașina: <a href="https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422" target="_blank" rel="noopener">[FREE] BMW M3 E30</a> de TinoD2, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificată.</p>
+    <details id="keys" class="desk-only"><summary>Taste</summary><dl>
+      <dt>W A S D / săgeți</dt><dd>mers; accelerație, frână, volan</dd><dt>F</dt><dd>urcă / coboară</dd><dt>G</dt><dd>pornește / oprește motorul</dd><dt>Space</dt><dd>frână de mână</dd><dt>C</dt><dd>schimbă camera</dd><dt>Q / E</dt><dd>treaptă jos / sus</dd><dt>V</dt><dd>ambreiaj</dd><dt>L</dt><dd>faruri</dd><dt>R</dt><dd>reașază mașina</dd><dt>Shift</dt><dd>aleargă</dd><dt>Mouse</dt><dd>privește în jur</dd></dl></details>
+  </div>
+</div>
+<div id="rotate"><div>⟳</div>Întoarce telefonul pe orizontală</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

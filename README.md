@@ -1,1 +1,48 @@
-# web-drift-game
+# Drift E30
+
+Simulator de drift în browser, cu un BMW E30 M3 și o pistă de drift. Mergi până la mașină, te urci, pornești motorul și derapezi. Merge pe telefon (se poate adăuga pe ecranul principal și funcționează offline) și pe calculator.
+
+## Pornire locală
+
+Nu are pas de compilare. Orice server static e bun:
+
+```
+python3 -m http.server 8000
+```
+
+Apoi deschide `http://localhost:8000`.
+
+## Publicare pe GitHub Pages
+
+Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)`. Pentru un repo privat, GitHub cere un plan plătit; cu planul gratuit repo-ul trebuie să fie public.
+
+## Comenzi
+
+| | Calculator | Telefon |
+|---|---|---|
+| Mers / condus | WASD sau săgeți | săgeți pe ecran (din meniu: volan sau înclinare) |
+| Urcă, coboară | F | butonul de jos |
+| Pornește motorul | G | START |
+| Frână de mână | Space | pedala roșie |
+| Cameră (spate, interior, capotă, orbită) | C | Cameră |
+| Trepte (cutie manuală) | Q / E | − / + |
+| Ambreiaj | V | |
+| Faruri, reașezare | L, R | Faruri, Reset |
+
+Merge și cu gamepad.
+
+Din meniu alegi vremea: *Noapte, zăpadă* (implicit, aderență mică) sau *Zi, uscat*.
+
+## Structură
+
+- `src/car.js` – mașina: încarcă modelul din `assets/car/` și adaugă interiorul, luminile și ștergătoarele
+- `tools/build_car.py` – pregătește modelul mașinii pentru web
+- `src/physics.js` – anvelope, motor, ambreiaj, cutie, transfer de greutate; nu depinde de grafică
+- `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
+- `src/human.js` – personajul: schelet, mers, cinematică inversă; `tools/build_human.py` îi generează fișierele din `assets/human`
+- `src/fx.js`, `src/film.js` – fum, urme, ninsoare; aer luminat de faruri, umbre de contact, mișcare estompată, claritate și granulație
+- `src/audio.js` – sunet sintetizat
+- `src/main.js` – bucla jocului, camere, meniu, punctaj
+- `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
+
+Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`). Texturile din `assets/` (cer, asfalt, zăpadă, iarbă, frunze, scoarță) sunt prelucrate din fotografii [Poly Haven](https://polyhaven.com), licență CC0. Caroseria și roțile sunt adaptate după [„[FREE] BMW M3 E30”](https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422) de [TinoD2](https://sketchfab.com/TinoD2), licență [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modificat: separat pe piese, comprimat, cu alte materiale). Corpul, hainele și părul personajului vin din [MakeHuman](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), ale cărui resurse grafice sunt CC0.
