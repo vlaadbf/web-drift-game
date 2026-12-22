@@ -24,6 +24,7 @@ body:not(.driving) .car, body.driving .foot, body:not(.is-touch) #touch, body.au
 body.driving #dash { display: grid; }
 #gear { font-size: 40px; font-weight: 800; line-height: 1; color: #ffc24a; min-width: .8em; text-align: center; }
 #kmh { font-size: 32px; font-weight: 700; line-height: 1; min-width: 2.1em; text-align: right; }
+#tyreBox { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; } #tyreBox[hidden] { display: none; } #tyreBox small { text-align: left; }
 #dash small { display: block; text-align: right; color: var(--dim); font-size: 11px; }
 #rev { grid-column: 1 / -1; height: 6px; margin-top: 7px; border-radius: 3px; background: rgba(255, 255, 255, .15); overflow: hidden; }
 #rev i { display: block; height: 100%; width: 100%; transform-origin: 0 0; transform: scaleX(0); background: #f3f1ec; }

@@ -71,7 +71,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 /* ---------- starea jocului ---------- */
-const phys = new CarPhysics((x, z) => world.surfaceAt(x, z)); phys.reset(...SPAWN.car); if (NIGHT) { phys.grip = 0.6; phys.rough = 3.2; }
+const phys = new CarPhysics((x, z) => world.surfaceAt(x, z)); phys.reset(...SPAWN.car); if (NIGHT) { phys.grip = 0.6; phys.rough = 3.2; phys.ambient = -4; phys.cold = true; } else $('#tyreBox').hidden = false;
 const me = { x: SPAWN.player[0], z: SPAWN.player[1], yaw: SPAWN.player[2], v: 0, pose: null };
 const G = { mode: 'menu', t: 0, seq: 0, seqDir: 0, from: null, cam: NIGHT ? 'cockpit' : 'chase', camYaw: 0, camPitch: 0.12, lookYaw: 0, lookPitch: 0, lookIdle: 9, lights: NIGHT, wheelAng: 0, shiftAnim: 0, handAnim: 0, driving: false, door: 0, ignT: 0 };
 const score = { cur: 0, mult: 1, time: 0, idle: 9, total: 0, dir: 0, show: 0 };
@@ -202,7 +202,7 @@ function effects(dt) {
     const f = i < 2, [x, z] = toWorld((i % 2 ? -1 : 1) * (f ? CAR.trackF : CAR.trackR) / 2, f ? CAR.zF : CAR.zR), on = w.slip > 1.05 && w.vs > 1.6;
     const inten = on ? clamp((w.vs - 1.4) / 9, 0, 1) * clamp(w.load / 3200, 0.3, 1.4) : 0; if (w.surf === 2 && phys.speed > 1) dirt += 0.25; if (w.surf === 1) kerb += 0.25;
     skids.add(i, x, z, wx, wz, w.surf === 2 ? (phys.speed > 3 ? 0.35 : 0) : inten > 0.03 ? clamp(0.18 + inten * 0.75, 0, 0.85) * (NIGHT ? 0.4 : 1) : 0, w.surf === 2 && !NIGHT);
-    if (w.surf < 2) { sq = Math.max(sq, inten * (f ? 0.75 : 1)); emitAcc[i] += dt * inten * (f ? 14 : 44) * Q.smoke / 320; } else emitAcc[i] += dt * clamp(phys.speed / 14 + inten, 0, 1.4) * 14 * Q.smoke / 320;
+    if (w.surf < 2) { sq = Math.max(sq, inten * (f ? 0.75 : 1)); emitAcc[i] += dt * inten * (f ? 14 : 44) * Q.smoke / 320 * (NIGHT ? 1 : clamp((w.temp - 25) / 55, 0.35, 1.35)); } else emitAcc[i] += dt * clamp(phys.speed / 14 + inten, 0, 1.4) * 14 * Q.smoke / 320;
     while (emitAcc[i] > 1) { emitAcc[i]--; const spin = clamp(w.vs * 0.12, 0, 2.2), d = w.surf === 2 && !NIGHT, j = () => (Math.random() - 0.5) * 0.9; smoke.emit(x + j() * 0.25, 0.14, z + j() * 0.25, wx * 0.28 - s * spin + j(), 0.45 + Math.random() * 0.7, wz * 0.28 - k * spin + j(), NIGHT ? { size: 0.1 + Math.random() * 0.12, grow: 0.75, life: 0.55 + Math.random() * 0.7, alpha: 0.13 + inten * 0.2, fall: 3.2 } : d ? { size: 0.25, grow: 1.1, life: 1.1, alpha: 0.32, dirt: 1 } : { size: 0.28, grow: 1.35 + inten * 1.1, life: 1.5 + Math.random() * 1.3 + inten, alpha: 0.2 + inten * 0.3 }); }
   });
   if (phys.engine === 'run') { idleSm += dt * (5 + phys.load * 7); while (idleSm > 1) { idleSm--; if (phys.speed < 9) exhaust(0.09 + phys.load * 0.06); } }
@@ -212,7 +212,7 @@ function effects(dt) {
 function syncCar(dt, c) {
   car.root.position.set(phys.x, 0, phys.z); car.root.rotation.y = phys.h;
   const vib = phys.engine === 'run' ? Math.sin(G.t * phys.rpm * 0.02) * 0.0005 : 0;
-  car.body.position.y = CAR.drop + phys.heave; car.body.rotation.set(phys.pitch, 0, -phys.roll + vib);
+  car.body.position.y = CAR.drop + phys.heave; car.body.rotation.set(phys.pitch, 0, phys.roll + vib);
   car.wheels.forEach((w, i) => {
     w.hub.position.y = w.base.y + phys.wheels[i].bump; w.hub.rotation.y = w.front ? phys.steer : 0; w.ang = (w.ang || 0) + (w.front ? phys.wf[i] : phys.wr) * dt; w.spin.rotation.x = w.ang * w.dir; w.hub.rotation.z = (w.dir > 0 ? 1 : -1) * (w.front ? 0.045 : 0.025);
   });
@@ -280,7 +280,7 @@ const mp = (x, z) => [120 - x * 0.82, 100 - z * 0.8];
 { const g = base.getContext('2d'), S = world.field.S; g.lineJoin = 'round'; for (const [c, w] of [['rgba(0,0,0,.55)', 13], ['#f3f1ec', 7]]) { g.strokeStyle = g.fillStyle = c; g.lineWidth = w; g.beginPath(); S.forEach((p, i) => { const q = mp(p.x, p.z); i ? g.lineTo(...q) : g.moveTo(...q); }); g.closePath(); g.stroke(); } const [ax, ay] = mp(37, -80); g.fillStyle = 'rgba(243,241,236,.55)'; g.fillRect(ax, ay, 102, 30); }
 let hudN = 0;
 function hud() {
-  if (hudN++ % 3) return; const kmh = Math.round(phys.speed * 3.6); $('#kmh').textContent = kmh; $('#gear').textContent = phys.gear === 0 ? 'R' : phys.gear === 1 ? 'N' : phys.gear - 1; const r = phys.engine === 'off' ? 0 : phys.rpm / 7000; $('#rev i').style.transform = `scaleX(${clamp(r, 0, 1)})`; $('#rev').classList.toggle('hot', r > 0.89);
+  if (hudN++ % 3) return; const kmh = Math.round(phys.speed * 3.6); $('#kmh').textContent = kmh; if (!NIGHT) { const t = Math.round((phys.wheels[2].temp + phys.wheels[3].temp) / 2), e = $('#tyre'); e.textContent = `${t} °C`; e.style.color = t < 65 ? '#8db8ff' : t < 105 ? '#8fe08a' : t < 135 ? '#ffc24a' : '#ff5a3c'; } $('#gear').textContent = phys.gear === 0 ? 'R' : phys.gear === 1 ? 'N' : phys.gear - 1; const r = phys.engine === 'off' ? 0 : phys.rpm / 7000; $('#rev i').style.transform = `scaleX(${clamp(r, 0, 1)})`; $('#rev').classList.toggle('hot', r > 0.89);
   $('#total').textContent = score.total || opt.best ? `Total ${score.total.toLocaleString('ro-RO')} · Record ${opt.best.toLocaleString('ro-RO')}` : '';
   mg.clearRect(0, 0, 240, 200); mg.drawImage(base, 0, 0); const dot = (x, z, c, s) => { mg.fillStyle = c; mg.beginPath(); mg.arc(...mp(x, z), s, 0, 7); mg.fill(); }; dot(phys.x, phys.z, '#e0301e', 7); if (G.mode === 'foot') dot(me.x, me.z, '#2f8cff', 5);
   const e = $('#engine'); e.classList.toggle('on', phys.engine === 'run'); e.classList.toggle('crank', phys.engine === 'crank' || G.ignT > 0); e.firstElementChild.textContent = phys.engine === 'run' ? 'STOP' : 'START';
