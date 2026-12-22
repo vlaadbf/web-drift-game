@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js';
-import { CAR, createCar, PAINTS } from './car.js';
+import { CAR, createCar, loadCar, PAINTS } from './car.js';
 import { CarPhysics } from './physics.js';
 import { createWorld, environment, loadAssets, probe, SPAWN, SUN, WALL } from './world.js';
 import { Human, lerpPose, loadHuman, placePose } from './human.js';
@@ -39,9 +39,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.1, NIGHT ? 330 : 1800); scene.fog = new THREE.FogExp2(0xb6bdc2, NIGHT ? 0.0105 : 0.0019); if (NIGHT) scene.fog.color.setRGB(0.0135, 0.0137, 0.0155);
 
 await progress('Se construiește mașina…', 12);
-const car = createCar(); scene.add(car.root);
 await progress('Se așterne asfaltul…', 38);
-let photos, body3d; try { const an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); [photos, body3d] = await Promise.all([loadAssets(an, NIGHT), loadHuman(an)]); } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
+let photos, body3d, car; try { const an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); const got = await Promise.all([loadAssets(an, NIGHT), loadHuman(an), loadCar(an)]); [photos, body3d] = got; car = createCar(got[2]); scene.add(car.root); } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
 scene.environment = environment(renderer, photos, NIGHT, opt.quality === 'low' ? 256 : 512); scene.environmentIntensity = 1;
 const world = createWorld(renderer, Q, photos, NIGHT); scene.add(world.group);
 await progress('Se echipează pilotul…', 74);

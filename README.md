@@ -1,6 +1,6 @@
 # Drift E30
 
-Simulator de drift în browser, cu un BMW E30 coupé și o pistă de drift. Mergi până la mașină, te urci, pornești motorul și derapezi. Merge pe telefon (se poate adăuga pe ecranul principal și funcționează offline) și pe calculator.
+Simulator de drift în browser, cu un BMW E30 M3 și o pistă de drift. Mergi până la mașină, te urci, pornești motorul și derapezi. Merge pe telefon (se poate adăuga pe ecranul principal și funcționează offline) și pe calculator.
 
 ## Pornire locală
 
@@ -35,7 +35,8 @@ Din meniu alegi vremea: *Noapte, zăpadă* (implicit, aderență mică) sau *Zi,
 
 ## Structură
 
-- `src/car.js` – mașina, modelată din cod (caroserie, uși, interior, roți)
+- `src/car.js` – mașina: încarcă modelul din `assets/car/` și adaugă interiorul, luminile și ștergătoarele
+- `tools/build_car.py` – pregătește modelul mașinii pentru web
 - `src/physics.js` – anvelope, motor, ambreiaj, cutie, transfer de greutate; nu depinde de grafică
 - `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
 - `src/human.js` – personajul: schelet, mers, cinematică inversă; `tools/build_human.py` îi generează fișierele din `assets/human`
@@ -44,4 +45,4 @@ Din meniu alegi vremea: *Noapte, zăpadă* (implicit, aderență mică) sau *Zi,
 - `src/main.js` – bucla jocului, camere, meniu, punctaj
 - `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
 
-Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`). Texturile din `assets/` (cer, asfalt, zăpadă, iarbă, frunze, scoarță) sunt prelucrate din fotografii [Poly Haven](https://polyhaven.com), licență CC0. Corpul, hainele și părul personajului vin din [MakeHuman](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), ale cărui resurse grafice sunt CC0.
+Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`). Texturile din `assets/` (cer, asfalt, zăpadă, iarbă, frunze, scoarță) sunt prelucrate din fotografii [Poly Haven](https://polyhaven.com), licență CC0. Caroseria și roțile sunt adaptate după [„[FREE] BMW M3 E30”](https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422) de [TinoD2](https://sketchfab.com/TinoD2), licență [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modificat: separat pe piese, comprimat, cu alte materiale). Corpul, hainele și părul personajului vin din [MakeHuman](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), ale cărui resurse grafice sunt CC0.

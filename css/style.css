@@ -85,3 +85,4 @@ body:not(.is-touch) .touch-only, .is-touch .desk-only { display: none; }
 /* noaptea, din habitaclu, se citesc ceasurile mașinii, nu cele de pe ecran */
 .night.cockpit #dash { display: none; } .night.cockpit #map, .night.cockpit #top { opacity: .35; }
 .night.cockpit #steer, .night.cockpit .pad { opacity: .6; }
+.credit { font-size: 12px; color: var(--dim); margin-top: 14px; } .credit a { color: inherit; }

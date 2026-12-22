@@ -3,7 +3,7 @@
 const G = 9.81, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), PI = Math.PI;
 
 export const SPEC = {
-  mass: 1240, inertia: 1750, a: 1.24, b: 1.33, h: 0.47, tf: 0.715, tr: 0.72, R: 0.3,
+  mass: 1240, inertia: 1750, a: 1.24, b: 1.33, h: 0.47, tf: 0.705, tr: 0.71, R: 0.311,
   gears: [-3.46, 0, 3.83, 2.2, 1.4, 1.0, 0.81], final: 3.91,
   idle: 850, redline: 6700, Ie: 0.17, Iaxle: 2.6, Ifw: 1.1, maxSteer: 0.86,
 };
