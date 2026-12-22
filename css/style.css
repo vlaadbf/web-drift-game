@@ -56,6 +56,14 @@ body.tilt #steer { display: none !important; }
 
 .is-touch.cockpit #dash { display: none; }
 
+/* săgeți: stânga-dreapta sub degetul stâng, înainte-înapoi sub cel drept; aceleași și la mers pe jos */
+#arrows { position: absolute; left: var(--l); bottom: var(--b); display: none; gap: 12px; touch-action: none; }
+.arrows #arrows { display: flex; } .arrows #stick, .arrows #steer { display: none !important; }
+.pad svg { width: 44px; display: none; } #arrows svg, .arrows .pad svg { display: block; } .arrows #pedals span { display: none; }
+#arrows .pad { width: 92px; height: 104px; } .arrows .pad[data-pad=gas], .arrows .pad[data-pad=brake] { width: 84px; height: 104px; }
+body:not(.arrows):not(.driving) #pedals, body:not(.driving) .pad[data-pad=hand] { display: none; }
+.arrows #run { right: calc(var(--r) + 196px); bottom: calc(var(--b) + 6px); }
+
 /* meniu */
 #menu { position: fixed; inset: 0; display: flex; align-items: center; padding: var(--t) var(--r) var(--b) var(--l); background: linear-gradient(90deg, rgba(9, 10, 12, .9), rgba(9, 10, 12, .45) 48%, rgba(9, 10, 12, 0) 75%); }
 #menu.loading { background: var(--bg); }
@@ -71,8 +79,9 @@ body:not(.is-touch) .touch-only, .is-touch .desk-only { display: none; }
 #rotate { position: fixed; inset: 0; display: none; place-content: center; text-align: center; background: rgba(9, 10, 12, .93); font-size: 18px; } #rotate div { font-size: 54px; }
 @media (orientation: portrait) { .is-touch.playing #rotate { display: grid; } #menu { align-items: flex-end; background: linear-gradient(0deg, rgba(9, 10, 12, .95) 55%, rgba(9, 10, 12, .1)); } }
 @media (max-height: 430px) { h1 { font-size: 32px; } #map { width: 96px; height: 80px; } #engine.on { right: calc(var(--r) + 106px); } .pad { width: 66px; height: 88px; font-size: 12px; } .pad[data-pad=gas] { height: 128px; } #gears { right: calc(var(--r) + 232px); } .card { width: min(520px, 62vw); } }
+@media (max-height: 430px) { #arrows .pad { width: 84px; height: 92px; } .arrows .pad[data-pad=gas], .arrows .pad[data-pad=brake] { width: 76px; height: 92px; } .arrows #run { right: calc(var(--r) + 176px); width: 80px; height: 80px; } .arrows #gears { right: calc(var(--r) + 254px); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* noaptea, din habitaclu, se citesc ceasurile mașinii, nu cele de pe ecran */
 .night.cockpit #dash { display: none; } .night.cockpit #map, .night.cockpit #top { opacity: .35; }
-.night.cockpit #steer, .night.cockpit .pad { opacity: .5; }
+.night.cockpit #steer, .night.cockpit .pad { opacity: .6; }

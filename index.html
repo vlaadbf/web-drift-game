@@ -34,10 +34,11 @@
   <div id="touch">
     <div id="stick"><i></i></div>
     <div id="steer" class="car"><svg viewBox="-50 -50 100 100"><g id="rim" fill="none" stroke="currentColor"><circle r="42" stroke-width="8"/><path d="M-38 4 L-10 2 M38 4 L10 2 M0 12 V38" stroke-width="9"/><circle r="11" fill="currentColor"/><path d="M0 -46 V-38" stroke="#e0301e" stroke-width="7"/></g></svg></div>
-    <div id="pedals" class="car">
+    <div id="arrows"><div class="pad" data-pad="left" role="button" aria-label="Stânga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3.5v17L4 12z" fill="currentColor"/></svg></div><div class="pad" data-pad="right" role="button" aria-label="Dreapta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5v17L20 12z" fill="currentColor"/></svg></div></div>
+    <div id="pedals">
       <div class="pad" data-pad="hand">Frână<br>de mână</div>
-      <div class="pad" data-pad="brake">Frână</div>
-      <div class="pad" data-pad="gas">Accel.</div>
+      <div class="pad" data-pad="brake" role="button" aria-label="Frână, mers înapoi"><span>Frână</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7h17L12 20z" fill="currentColor"/></svg></div>
+      <div class="pad" data-pad="gas" role="button" aria-label="Accelerație, mers înainte"><span>Accel.</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17h17L12 4z" fill="currentColor"/></svg></div>
     </div>
     <div id="gears" class="car manual"><button data-act="down">−</button><button data-act="up">+</button></div>
     <button id="run" class="foot" data-pad="run">Aleargă</button>
@@ -57,7 +58,7 @@
       <fieldset><legend>Cutie de viteze</legend><div class="seg" data-opt="gearbox"><button value="auto">Automată</button><button value="manual">Manuală</button></div></fieldset>
       <fieldset><legend>Motor</legend><div class="seg" data-opt="power"><button value="1">Serie, 171 CP</button><button value="1.45">Drift, 250 CP</button><button value="1.9">Turbo, 325 CP</button></div></fieldset>
       <fieldset><legend>Asistență la drift</legend><div class="seg" data-opt="assist"><button value="on">Pornită</button><button value="off">Oprită</button></div></fieldset>
-      <fieldset class="touch-only"><legend>Direcție pe telefon</legend><div class="seg" data-opt="steer"><button value="wheel">Volan pe ecran</button><button value="tilt">Înclinare</button></div></fieldset>
+      <fieldset class="touch-only"><legend>Direcție pe telefon</legend><div class="seg" data-opt="steer"><button value="arrows">Săgeți</button><button value="wheel">Volan</button><button value="tilt">Înclinare</button></div></fieldset>
       <fieldset><legend>Grafică</legend><div class="seg" data-opt="quality"><button value="low">Mică</button><button value="med">Medie</button><button value="high">Mare</button></div></fieldset>
       <fieldset><legend>Sunet</legend><div class="seg" data-opt="sound"><button value="on">Pornit</button><button value="off">Oprit</button></div></fieldset>
     </div>

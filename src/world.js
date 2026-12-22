@@ -158,14 +158,16 @@ const NIGHT_SNOW = `
       float spark = step(.9965,hh(floor(wp*90.)))*(1.-gAsp*.7);
       asp = mix(packed, vec3(.10,.105,.115)*(.6+a1.r*.7), bare*.8); gWet = max(rut*.55, bare); grs = snowC+spark*.8;`;
 
-export function environment(renderer, A, night) {
+export function environment(renderer, A, night, size = 256) {
   // hartă de reflexii făcută din același cer + o linie de copaci și sol
   const s = new THREE.Scene(), m = night ? nightSky() : skyMaterial(A.sky, 5), dome = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 32), m); m.toneMapped = false; s.add(dome); if (night) m.uniforms.fog.value.setRGB(0.03, 0.032, 0.036);
   const g = new THREE.Mesh(new THREE.CircleGeometry(58, 40), new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(0.02, 0.021, 0.024) : new THREE.Color(0.13, 0.13, 0.125) })); g.rotation.x = -PI / 2; g.position.y = -1.2; s.add(g);
   const N = 120, pos = []; const top = (i) => 1.3 + vnoise(i * 0.7, 3) * 3.2 + vnoise(i * 0.13, 9) * 3.5;
   for (let i = 0; i < N; i++) { const a = i / N * 2 * PI, b = (i + 1) / N * 2 * PI, p = [Math.cos(a) * 50, Math.sin(a) * 50, Math.cos(b) * 50, Math.sin(b) * 50], h0 = top(i % N), h1 = top((i + 1) % N); pos.push(p[0], -2, p[1], p[2], -2, p[3], p[2], h1, p[3], p[0], -2, p[1], p[2], h1, p[3], p[0], h0, p[1]); }
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); s.add(new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: night ? new THREE.Color(0.004, 0.004, 0.005) : new THREE.Color(0.05, 0.075, 0.035), side: THREE.DoubleSide })));
-  const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(s, 0, 0.1, 100); p.dispose(); return rt.texture;
+  // noaptea, lămpile pistei dau sclipiri pe vopsea și pe geamuri
+  if (night) for (let i = 0; i < 11; i++) { const a = i / 11 * 2 * PI + vnoise(i, 5) * 0.4, l = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(26, 27, 29) })); l.position.set(Math.cos(a) * 46, 7 + vnoise(i, 2) * 7, Math.sin(a) * 46); s.add(l); }
+  const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(s, 0, 0.1, 100, { size }); p.dispose(); return rt.texture;
 }
 
 /* ---------- lumea ---------- */

@@ -1,6 +1,6 @@
 # Drift E30
 
-Simulator de drift în browser, cu un BMW E30 coupé și o pistă de drift. Mergi cu pilotul până la mașină, te urci, pornești motorul și derapezi. Merge pe telefon (se poate adăuga pe ecranul principal și funcționează offline) și pe calculator.
+Simulator de drift în browser, cu un BMW E30 coupé și o pistă de drift. Mergi până la mașină, te urci, pornești motorul și derapezi. Merge pe telefon (se poate adăuga pe ecranul principal și funcționează offline) și pe calculator.
 
 ## Pornire locală
 
@@ -20,7 +20,7 @@ Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)`. Pe
 
 | | Calculator | Telefon |
 |---|---|---|
-| Mers / condus | WASD sau săgeți | manetă / volan și pedale pe ecran, sau înclinare |
+| Mers / condus | WASD sau săgeți | săgeți pe ecran (din meniu: volan sau înclinare) |
 | Urcă, coboară | F | butonul de jos |
 | Pornește motorul | G | START |
 | Frână de mână | Space | pedala roșie |
@@ -38,10 +38,10 @@ Din meniu alegi vremea: *Noapte, zăpadă* (implicit, aderență mică) sau *Zi,
 - `src/car.js` – mașina, modelată din cod (caroserie, uși, interior, roți)
 - `src/physics.js` – anvelope, motor, ambreiaj, cutie, transfer de greutate; nu depinde de grafică
 - `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
-- `src/human.js` – pilotul, cu cinematică inversă
+- `src/human.js` – personajul: schelet, mers, cinematică inversă; `tools/build_human.py` îi generează fișierele din `assets/human`
 - `src/fx.js`, `src/film.js` – fum, urme, ninsoare; mișcare estompată și granulație
 - `src/audio.js` – sunet sintetizat
 - `src/main.js` – bucla jocului, camere, meniu, punctaj
 - `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
 
-Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`). Texturile din `assets/` (cer, asfalt, iarbă, frunze, scoarță) sunt prelucrate din fotografii [Poly Haven](https://polyhaven.com), licență CC0.
+Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`). Texturile din `assets/` (cer, asfalt, iarbă, frunze, scoarță) sunt prelucrate din fotografii [Poly Haven](https://polyhaven.com), licență CC0. Corpul, hainele și părul personajului vin din [MakeHuman](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), ale cărui resurse grafice sunt CC0.

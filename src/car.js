@@ -131,17 +131,6 @@ function weaveTexture(a, b, n = 64) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14); return t;
 }
 
-function lampTexture() {
-  // geam de far cu striații și reflector
-  return canvasTex(256, 256, (g) => {
-    const r = g.createRadialGradient(128, 118, 6, 128, 128, 128);
-    r.addColorStop(0, '#ffffff'); r.addColorStop(0.16, '#dfe6ec'); r.addColorStop(0.3, '#6d767e'); r.addColorStop(0.55, '#c3cbd2'); r.addColorStop(0.85, '#8b949c'); r.addColorStop(1, '#1e2226');
-    g.fillStyle = r; g.fillRect(0, 0, 256, 256); g.globalAlpha = 0.28;
-    for (let i = 0; i < 256; i += 11) { g.fillStyle = i % 22 ? '#fff' : '#39424a'; g.fillRect(i, 0, 5, 256); }
-    g.fillStyle = '#20262b'; g.globalAlpha = 0.35; g.fillRect(0, 124, 256, 5);
-  });
-}
-
 function tailTexture() {
   return canvasTex(256, 160, (g, W, H) => {
     g.fillStyle = '#8e0b0b'; g.fillRect(0, 0, W, H);
@@ -150,6 +139,68 @@ function tailTexture() {
     g.globalAlpha = 0.22; for (let i = 0; i < W; i += 6) { g.fillStyle = i % 12 ? '#fff' : '#000'; g.fillRect(i, 0, 2, H); }
     g.globalAlpha = 1; g.fillStyle = '#160505'; g.fillRect(0, 47, W, 4); g.fillRect(0, 100, W, 4); g.fillRect(147, 47, 4, 56);
   });
+}
+
+/** Lumina stopurilor: un bec în fiecare cameră, cu prisme mici în dispersor. */
+function tailGlow() {
+  return canvasTex(256, 160, (g, W, H) => {
+    g.fillStyle = '#1c0402'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
+    for (const [x, y, r, c] of [[70, 76, 92, '#ff2a12'], [70, 134, 80, '#d81c0c'], [200, 134, 80, '#c0160a']]) { const q = g.createRadialGradient(x, y, 2, x, y, r); q.addColorStop(0, c); q.addColorStop(0.35, '#8a1208'); q.addColorStop(1, '#000'); g.fillStyle = q; g.fillRect(0, 50, W, H - 50); }
+    g.globalCompositeOperation = 'multiply'; for (let y = 50; y < H; y += 5) for (let x = 0; x < W; x += 5) { g.fillStyle = (x + y) % 10 ? '#b8b8b8' : '#fff'; g.fillRect(x, y, 5, 5); } g.fillStyle = '#000'; g.fillRect(150, 52, 106, 48);
+  });
+}
+
+/** Inscripțiile și nervurile de pe flancul anvelopei. */
+function sidewallTexture() {
+  return canvasTex(1024, 1024, (g, W) => {
+    g.clearRect(0, 0, W, W); g.translate(W / 2, W / 2); g.strokeStyle = 'rgba(70,70,72,.8)'; for (const [r, w] of [[372, 3], [380, 2], [486, 4], [500, 2]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+    g.lineWidth = 1.5; for (let i = 0; i < 240; i++) { const a = i / 240 * PI * 2; g.beginPath(); g.moveTo(Math.cos(a) * 462, Math.sin(a) * 462); g.lineTo(Math.cos(a) * 480, Math.sin(a) * 480); g.stroke(); }
+    g.fillStyle = 'rgba(96,96,98,.95)'; g.textAlign = 'center'; const ring = (t, a0, size) => { g.font = `bold ${size}px Arial`; let a = a0; for (const c of t) { const w = g.measureText(c).width; a += w / 2 / 420; g.save(); g.rotate(a); g.translate(0, -404); g.fillText(c, 0, 0); g.restore(); a += (w / 2 + 3) / 420; } };
+    ring('ANVELOPA SPORT', -0.75, 52); ring('ANVELOPA SPORT', PI - 0.75, 52); ring('195/50 R15 82V', 1.12, 30); ring('TUBELESS RADIAL', 1.12 + PI, 30);
+  });
+}
+
+/** Far cu volum: raza de privire intră prin dispersorul striat și se oprește pe reflectorul parabolic, cu becul în centru. */
+function deepLamp(m) {
+  m.defines = { ...m.defines, USE_UV: '' };
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 lX, lY, lZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nlX=normalMatrix*vec3(1.,0.,0.); lY=normalMatrix*vec3(0.,1.,0.); lZ=normalMatrix*vec3(0.,0.,1.);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 lX, lY, lZ; vec2 lP; float lR;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 lV=normalize(vViewPosition), lT=vec3(dot(lV,normalize(lX)),dot(lV,normalize(lY)),max(dot(lV,normalize(lZ)),.15)); vec2 p0=vUv*2.-1., dv=-lT.xy/lT.z; dv.x+=sin(p0.x*46.)*.22; dv.y+=step(.5,fract(p0.y*3.5))*.05;
+        float t=0.; const float LH=.72; for(int i=0;i<12;i++){ vec2 q=p0+dv*t; t+=(LH*(1.-dot(q,q))-t)*.55; } lP=p0+dv*t; lR=length(lP);
+        float bulb=smoothstep(.2,.16,lR); diffuseColor.rgb=mix(vec3(.82,.85,.88)*(.72+.28*step(.5,fract(atan(lP.y,lP.x)*3.8))),vec3(.55,.53,.48),bulb); diffuseColor.rgb*=smoothstep(1.03,.9,length(p0))*.8+.2; diffuseColor.rgb*=.86+.14*sin(p0.x*92.);`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normalize(lX)*(-1.44*lP.x+sin(p0.x*92.)*.12)+normalize(lY)*(-1.44*lP.y)+normalize(lZ));')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=.22+3.2*exp(-lR*lR*9.)+.35*step(.5,fract(p0.x*7.3));');
+  };
+  return m;
+}
+
+/** Urmele drumului pe caroserie: praf sau sare jos, zăpadă pe fețele orizontale, umbrire dedesubt, vopsea ușor neuniformă. */
+const WEATHER = { snow: { value: 0 }, salt: { value: new THREE.Color(0.1, 0.085, 0.07) }, dirt: { value: 0.35 } };
+function weather(m, { snow = 0, coat = false } = {}) {
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { wSnow: WEATHER.snow, wSalt: WEATHER.salt, wDirt: WEATHER.dirt });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wB, wW, wN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwB=position; wW=(modelMatrix*vec4(position,1.)).xyz; wN=normalize(mat3(modelMatrix)*objectNormal);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 wB, wW, wN; uniform float wSnow, wDirt; uniform vec3 wSalt; float wK, wS;
+      float wh(vec3 p){ p=fract(p*vec3(.1031,.1130,.0973)); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
+      float wn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(wh(i),wh(i+vec3(1,0,0)),f.x),mix(wh(i+vec3(0,1,0)),wh(i+vec3(1,1,0)),f.x),f.y),mix(mix(wh(i+vec3(0,0,1)),wh(i+vec3(1,0,1)),f.x),mix(wh(i+vec3(0,1,1)),wh(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float n1=wn(wB*7.), n2=wn(wB*31.), n3=wn(vec3(wB.x*60.,wB.y*9.,wB.z*60.)), arch=min(length(wB.zy-vec2(1.285,.3)),length(wB.zy-vec2(-1.285,.3)));
+        wK=clamp((smoothstep(.78,.16,wW.y+(n1-.5)*.3)+smoothstep(.62,.36,arch)*.45)*(.45+n2*.45+n3*.35)*wDirt,0.,.9); diffuseColor.rgb=mix(diffuseColor.rgb,wSalt,wK);
+        float up=wN.y; wS=wSnow*${snow.toFixed(2)}*smoothstep(.72,.95,up)*smoothstep(.4,.6,n1*.5+n2*.3+wn(wB*vec3(3.,3.,1.6))*.42-smoothstep(.75,1.5,wB.z)*.12); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),wS);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.95,max(wK,wS));')
+      .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>\n${coat ? 'clearcoatNormal=normalize(clearcoatNormal+(vec3(wn(wB*85.),wn(wB*85.+9.),wn(wB*85.+17.))-.5)*.022);' : ''}`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${coat ? 'material.clearcoat*=1.-max(wK*1.05,wS);' : ''}`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float ao=mix(.3,1.,smoothstep(-.95,.15,wN.y))*mix(.55,1.,smoothstep(.12,.55,wW.y)); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=mix(ao,1.,.25); }');
+  };
+  m.customProgramCacheKey = () => 'weather' + snow + coat; return m;
+}
+
+/** Sticla reflectă mai mult la unghi mic, iar reflexia rămâne plină deși geamul e transparent. */
+function glassy(m) {
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '{ float a0=diffuseColor.a, sp=clamp(dot(totalSpecular,vec3(.3,.6,.1))*1.1,0.,.92), a=max(a0,1.-(1.-a0)*(1.-sp)); outgoingLight=(totalDiffuse*a0+totalSpecular)/max(a,.02); diffuseColor.a=a; }\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'glassy'; return m;
 }
 
 /** Fasciculul farurilor: două pete, limită netă sus (fază scurtă), mai lungă spre dreapta. */
@@ -210,8 +261,9 @@ function materials() {
     tire: S({ color: 0x141414, roughness: 0.92 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0x0f1a18, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.3, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false }),
     lampGlass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.16, envMapIntensity: 1.4, depthWrite: false }),
-    lamp: S({ map: lampTexture(), roughness: 0.18, metalness: 0.65, emissive: 0xfff1d0, emissiveMap: null, emissiveIntensity: 0 }),
-    lampHi: S({ map: lampTexture(), roughness: 0.18, metalness: 0.65 }),
+    lamp: S({ roughness: 0.14, metalness: 0.92, emissive: 0xfff1d0, emissiveIntensity: 0 }),
+    lampHi: S({ roughness: 0.14, metalness: 0.92 }),
+    wall: S({ map: sidewallTexture(), roughness: 0.8, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     amber: S({ color: 0xc45c08, roughness: 0.2, emissive: 0xff7a00, emissiveIntensity: 0.05 }),
     tail: new THREE.MeshPhysicalMaterial({ map: tailTexture(), roughness: 0.16, clearcoat: 1, emissive: 0xff1808, emissiveIntensity: 0 }),
     plate: S({ map: plateTexture(), roughness: 0.5 }),
@@ -229,7 +281,8 @@ function materials() {
     needle: S({ color: 0xff3a10, emissive: 0xff2a00, emissiveIntensity: 0.7, roughness: 0.5 }),
     disc: S({ color: 0x8b8d90, roughness: 0.35, metalness: 0.95 }),
   };
-  m.gauge.emissiveMap = m.gauge.map; m.tail.emissiveMap = m.tail.map; m.lamp.emissiveMap = m.lamp.map;
+  m.gauge.emissiveMap = m.gauge.map; m.tail.emissiveMap = tailGlow(); for (const k of ['lamp', 'lampHi']) deepLamp(m[k]);
+  weather(m.paint, { snow: 1, coat: true }); weather(m.rubber, { snow: 0.7 }); weather(m.tire); weather(m.alloy); weather(m.lip); weather(m.chrome); glassy(m.glass); glassy(m.lampGlass);
   return m;
 }
 
@@ -491,6 +544,7 @@ function wheelGeo(M) {
   const lathe = (pts, n = 56) => { const g = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), n); g.rotateZ(-PI / 2); return g; };
   const w = 0.105;
   k.add('tire', lathe([[rim - 0.004, -w + 0.012], [rim + 0.03, -w - 0.004], [R0 - 0.035, -w - 0.006], [R0 - 0.012, -w + 0.008], [R0 - 0.002, -w + 0.026], [R0, -0.03], [R0, 0.03], [R0 - 0.002, w - 0.026], [R0 - 0.012, w - 0.008], [R0 - 0.035, w + 0.006], [rim + 0.03, w + 0.004], [rim - 0.004, w - 0.012]]));
+  { const r = new THREE.RingGeometry(rim + 0.012, R0 - 0.014, 64, 3), q = r.attributes.position, uv = r.attributes.uv; for (let i = 0; i < q.count; i++) { const l = Math.hypot(q.getX(i), q.getY(i)); uv.setXY(i, 0.5 + q.getX(i) / R0 / 2, 0.5 + q.getY(i) / R0 / 2); q.setZ(i, 0.0075 * smooth(rim, rim + 0.03, l) - 0.012 * smooth(R0 - 0.036, R0 - 0.012, l)); } r.computeVertexNormals(); k.add('wall', r, { at: [w, 0, 0], rot: [0, PI / 2, 0] }); }
   for (const x of [-0.062, -0.022, 0.022, 0.062]) { const t = new THREE.TorusGeometry(R0 - 0.0015, 0.0035, 4, 56); t.rotateY(PI / 2); k.add('dark', t, { at: [x, 0, 0] }); }
   for (let i = 0; i < 64; i++) { const a = i / 64 * PI * 2; k.add('dark', box(0.034, 0.003, 0.005, 0.001, 1), { at: [0.086, Math.cos(a) * (R0 - 0.005), Math.sin(a) * (R0 - 0.005)], rot: [a, 0, 0] }); }
   k.add('lip', lathe([[rim - 0.004, w - 0.014], [rim + 0.007, w - 0.006], [rim + 0.007, w], [rim, w + 0.002], [rim - 0.01, w - 0.006], [rim - 0.018, w - 0.03], [rim - 0.02, w - 0.062], [rim - 0.03, w - 0.068]]));
@@ -613,7 +667,7 @@ export function createCar() {
   car.setWipers(9);
   /** Noaptea: faruri cu fascicul și umbre, bord roșu-portocaliu ca la mașinile BMW vechi. */
   car.setNight = (shadow) => {
-    car.night = true; M.gauge.color.setHex(0x1a1a1a); M.gauge.emissive.setHex(0xff5a30); M.needle.emissiveIntensity = 2.6; drops.visible = true;
+    car.night = true; WEATHER.snow.value = 1; WEATHER.salt.value.setRGB(0.3, 0.3, 0.31); WEATHER.dirt.value = 0.75; M.gauge.color.setHex(0x1a1a1a); M.gauge.emissive.setHex(0xff5a30); M.needle.emissiveIntensity = 2.6; drops.visible = true;
     head.angle = 0.72; head.penumbra = 0.3; head.distance = 130; head.decay = 1.15; head.color.setHex(0xffe9c8); head.target.position.set(0, 0.0, 14); head.castShadow = true; head.map = beamTexture(); head.shadow.mapSize.set(shadow, shadow); head.shadow.camera.near = 0.6; head.shadow.bias = -0.0015; head.shadow.normalBias = 0.02;
   };
   car.setLights = (on, brake, ign) => {
