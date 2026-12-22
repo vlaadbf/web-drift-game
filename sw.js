@@ -1,6 +1,7 @@
 // Ține jocul în memorie ca să pornească și fără internet; versiunile noi se iau din rețea când există conexiune.
-const CACHE = 'drift-e30-v1';
+const CACHE = 'drift-e30-v2';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'vendor/three.module.min.js',
+  ...['sky.jpg', 'asphalt.jpg', 'asphalt_n.jpg', 'grass.jpg', 'dirt.jpg', 'bark_oak.jpg', 'bark_pine.jpg', 'leaves.webp', 'fir.webp', 'blades.webp'].map((f) => `assets/${f}`),
   ...['main', 'geo', 'car', 'physics', 'textures', 'world', 'human', 'fx', 'audio', 'input'].map((f) => `src/${f}.js`),
   ...['utils/BufferGeometryUtils', 'geometries/RoundedBoxGeometry', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/Pass', 'postprocessing/MaskPass', 'postprocessing/ShaderPass', 'postprocessing/OutputPass', 'postprocessing/UnrealBloomPass', 'shaders/CopyShader', 'shaders/OutputShader', 'shaders/LuminosityHighPassShader'].map((f) => `vendor/jsm/${f}.js`)];
 

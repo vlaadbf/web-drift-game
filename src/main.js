@@ -5,7 +5,7 @@ import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
 import { CAR, createCar, PAINTS } from './car.js';
 import { CarPhysics } from './physics.js';
-import { createWorld, environment, SPAWN, SUN, WALL } from './world.js';
+import { createWorld, environment, loadAssets, SPAWN, SUN, WALL } from './world.js';
 import { Human, lerpPose, placePose } from './human.js';
 import { Skids, Smoke } from './fx.js';
 import { Sound } from './audio.js';
@@ -21,9 +21,9 @@ const store = (() => { try { return JSON.parse(localStorage.getItem('drift-e30')
 const opt = { paint: 'rosu', gearbox: 'auto', power: '1.45', assist: 'on', steer: 'wheel', quality: coarse ? 'med' : 'high', sound: 'on', best: 0, ...store };
 const save = () => { try { localStorage.setItem('drift-e30', JSON.stringify(opt)); } catch { /* mod privat */ } };
 const Q = {
-  low: { dpr: 1, tex: 256, aniso: 2, leaves: 45, trees: 120, farTrees: 2500, grass: 0, shadow: 1024, area: 17, smoke: 90, skids: 1200, mirror: 0, post: false },
-  med: { dpr: 1.6, tex: 512, aniso: 4, leaves: 75, trees: 200, farTrees: 5000, grass: 4000, shadow: 1536, area: 24, smoke: 170, skids: 2400, mirror: 3, post: false },
-  high: { dpr: 2, tex: 512, aniso: 12, leaves: 120, trees: 270, farTrees: 7000, grass: 11000, shadow: 2048, area: 34, smoke: 320, skids: 4000, mirror: 2, post: true },
+  low: { dpr: 1, aniso: 2, leaves: 45, trees: 120, farTrees: 2500, grass: 0, shadow: 1024, area: 17, smoke: 90, skids: 1200, mirror: 0, post: false },
+  med: { dpr: 1.6, aniso: 4, leaves: 75, trees: 200, farTrees: 5000, grass: 4000, shadow: 1536, area: 24, smoke: 170, skids: 2400, mirror: 3, post: false },
+  high: { dpr: 2, aniso: 12, leaves: 120, trees: 270, farTrees: 7000, grass: 11000, shadow: 2048, area: 34, smoke: 320, skids: 4000, mirror: 2, post: true },
 }[opt.quality] || null;
 const builtQuality = opt.quality;
 
@@ -39,12 +39,13 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.1
 await progress('Se construiește mașina…', 12);
 const car = createCar(); scene.add(car.root);
 await progress('Se așterne asfaltul…', 38);
-scene.environment = environment(renderer); scene.environmentIntensity = 1;
-const world = createWorld(renderer, Q); scene.add(world.group);
+let photos; try { photos = await loadAssets(Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy())); } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
+scene.environment = environment(renderer, photos); scene.environmentIntensity = 1;
+const world = createWorld(renderer, Q, photos); scene.add(world.group);
 await progress('Se echipează pilotul…', 74);
 const human = new Human(), smoke = new Smoke(Q.smoke, SUN), skids = new Skids(Q.skids), sound = new Sound(); scene.add(smoke.mesh, skids.mesh);
 
-const sun = new THREE.DirectionalLight(0xffe0b4, 4.1); sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow);
+const sun = new THREE.DirectionalLight(0xfff0da, 4); sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow);
 { const c = sun.shadow.camera; c.left = c.bottom = -Q.area; c.right = c.top = Q.area; c.near = 10; c.far = 190; } sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.025; scene.add(sun, sun.target);
 
 let composer = null;
@@ -265,7 +266,7 @@ function advance(dt) {
   if (G.mode === 'foot') walk(dt, c); else if (G.mode === 'enter') sequence(dt);
   const idle = { steer: 0, throttle: 0, brake: 0, hand: G.mode === 'drive' ? 0 : 1, clutch: 0 }, cc = G.mode === 'drive' ? c : idle;
   if (G.mode !== 'menu' || G.started) { drive(dt, cc); const fx = effects(dt); if (G.mode === 'drive') scoring(dt); syncCar(dt, cc); cameras(dt); sound.update(phys, fx); } else { syncCar(dt, idle); cameras(dt); }
-  world.updateCones(dt); world.sky.position.copy(camera.position); world.sky.material.uniforms.t.value = G.t * 0.0016; smoke.update(dt, camera.position); if (msgT > 0 && (msgT -= dt) <= 0) $('#msg').classList.remove('on'); if (G.mode !== 'menu') hud();
+  world.updateCones(dt); world.sky.position.copy(camera.position); smoke.update(dt, camera.position); if (msgT > 0 && (msgT -= dt) <= 0) $('#msg').classList.remove('on'); if (G.mode !== 'menu') hud();
   // umbra urmărește personajul / mașina, aliniată la pixelii hărții de umbre ca să nu tremure
   const fx = G.mode === 'foot' ? me : phys, tx = Q.area * 2 / Q.shadow, sx = V().crossVectors(UP, SUN).normalize(), sy = V().crossVectors(SUN, sx), ahead = G.mode === 'foot' ? G.camYaw : chase.yaw, p = V(fx.x + Math.sin(ahead) * Q.area * 0.45, 0, fx.z + Math.cos(ahead) * Q.area * 0.45), a = p.dot(sx), b = p.dot(sy);
   p.addScaledVector(sx, Math.round(a / tx) * tx - a).addScaledVector(sy, Math.round(b / tx) * tx - b); sun.target.position.copy(p); sun.position.copy(p).addScaledVector(SUN, 100);

@@ -41,4 +41,4 @@ Merge și cu gamepad.
 - `src/main.js` – bucla jocului, camere, meniu, punctaj
 - `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
 
-Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`).
+Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`). Texturile din `assets/` (cer, asfalt, iarbă, frunze, scoarță) sunt prelucrate din fotografii [Poly Haven](https://polyhaven.com), licență CC0.

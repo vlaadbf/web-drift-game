@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { lerp, smooth, sweepPlan, Kit } from './geo.js';
-import { bannerTexture, canvasTexture, grassBladeTexture, groundTextures, leafTexture, rng } from './textures.js';
+import { bannerTexture, canvasTexture, rng } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 const X0 = -190, Z0 = -170, NX = 381, NZ = 311; // grilă de 1 m
@@ -87,20 +87,18 @@ const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
 const vnoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let a = x - i, b = z - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); return lerp(lerp(hash(i, j), hash(i + 1, j), a), lerp(hash(i, j + 1), hash(i + 1, j + 1), a), b); };
 
 /* ---------- cer ---------- */
-export const SUN = V(-0.56, 0.4, 0.62).normalize();
+export const SUN = V(-0.56, 0.72, 0.62).normalize();
 const HORIZON = new THREE.Color(0.74, 0.76, 0.77);
-function skyMaterial(clouds = true) {
+// Cerul e o fotografie panoramică (jumătatea de sus), rotită ca soarele ei să cadă pe direcția SUN.
+const SUN_U = 0.6006, SKY_OFF = SUN_U - (Math.atan2(SUN.z, SUN.x) / (2 * PI) + 0.5);
+function skyMaterial(tex, boost = 0) {
   return new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, hor: { value: HORIZON }, t: { value: 0 } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { tex: { value: tex }, hor: { value: HORIZON } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 d; uniform vec3 sun, hor; uniform float t;
-      float h(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
-      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-      float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
-      void main(){ vec3 r=normalize(d); float y=max(r.y,0.), c=max(dot(r,sun),0.);
-        vec3 col=mix(hor, vec3(.12,.27,.56), pow(y,.42)); col=mix(col, vec3(1.,.86,.66), pow(c,5.)*.35*(1.-y*.6));
-        ${clouds ? 'if(r.y>.012){ vec2 u=r.xz/(r.y+.12)*1.15+t; float q=fbm(u), m=smoothstep(.47,.78,q), l=fbm(u+sun.xz*.16); vec3 cc=mix(vec3(1.05,1.02,.97), vec3(.56,.6,.67), clamp((l-.38)*2.2,0.,1.)); cc+=vec3(1.,.8,.55)*pow(c,8.)*.5; col=mix(col,cc,m*smoothstep(.012,.17,r.y)*.88); }' : ''}
-        col+=vec3(1.,.9,.72)*(pow(c,900.)*26.+pow(c,60.)*.2);
+    fragmentShader: `varying vec3 d; uniform sampler2D tex; uniform vec3 hor;
+      void main(){ vec3 r=normalize(d); float u=atan(r.z,r.x)/6.2831853+.5+${SKY_OFF.toFixed(5)}, v=1.-(.5-asin(clamp(r.y,-.06,1.))/3.14159265)/.53125;
+        vec3 col=texture2D(tex,vec2(fract(u),v)).rgb; float l=dot(col,vec3(.3,.6,.1)); col=col*1.3+col*pow(l,5.)*${(0.8 + boost).toFixed(1)};
+        col=mix(hor,col,smoothstep(-.01,.13,r.y)*.9+.1*step(.0,r.y));
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -108,9 +106,17 @@ function skyMaterial(clouds = true) {
   });
 }
 
-export function environment(renderer) {
+/** Fotografiile din assets/ (Poly Haven, CC0). */
+export async function loadAssets(aniso) {
+  const L = new THREE.TextureLoader(), url = (f) => new URL('../assets/' + f, import.meta.url).href;
+  const get = async (f, { srgb = true, repeat = true, mip = true } = {}) => { const t = await L.loadAsync(url(f)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = mip ? aniso : 1; if (!mip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; };
+  const [sky, asphalt, normal, grass, dirt, oakBark, pineBark, oak, pine, blades] = await Promise.all([get('sky.jpg', { repeat: false, mip: false }), get('asphalt.jpg', { srgb: false }), get('asphalt_n.jpg', { srgb: false }), get('grass.jpg'), get('dirt.jpg'), get('bark_oak.jpg'), get('bark_pine.jpg'), get('leaves.webp', { repeat: false }), get('fir.webp', { repeat: false }), get('blades.webp', { repeat: false })]);
+  sky.wrapS = THREE.RepeatWrapping; return { sky, asphalt, normal, grass, dirt, bark: { oak: oakBark, pine: pineBark }, leaf: { oak, pine }, blades };
+}
+
+export function environment(renderer, A) {
   // hartă de reflexii făcută din același cer + o linie de copaci și sol
-  const s = new THREE.Scene(), m = skyMaterial(), dome = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 32), m); m.toneMapped = false; s.add(dome);
+  const s = new THREE.Scene(), m = skyMaterial(A.sky, 5), dome = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 32), m); m.toneMapped = false; s.add(dome);
   const g = new THREE.Mesh(new THREE.CircleGeometry(58, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.13, 0.13, 0.125) })); g.rotation.x = -PI / 2; g.position.y = -1.2; s.add(g);
   const N = 120, pos = []; const top = (i) => 1.3 + vnoise(i * 0.7, 3) * 3.2 + vnoise(i * 0.13, 9) * 3.5;
   for (let i = 0; i < N; i++) { const a = i / N * 2 * PI, b = (i + 1) / N * 2 * PI, p = [Math.cos(a) * 50, Math.sin(a) * 50, Math.cos(b) * 50, Math.sin(b) * 50], h0 = top(i % N), h1 = top((i + 1) % N); pos.push(p[0], -2, p[1], p[2], -2, p[3], p[2], h1, p[3], p[0], -2, p[1], p[2], h1, p[3], p[0], h0, p[1]); }
@@ -119,8 +125,8 @@ export function environment(renderer) {
 }
 
 /* ---------- lumea ---------- */
-export function createWorld(renderer, quality) {
-  const F = buildField(), scene = new THREE.Group(), rand = rng(42), aniso = Math.min(quality.aniso, renderer.capabilities.getMaxAnisotropy());
+export function createWorld(renderer, quality, T) {
+  const F = buildField(), scene = new THREE.Group(), rand = rng(42);
   const sdf = (x, z) => sample(F.all, x, z), trackD = (x, z) => sample(F.track, x, z);
   const height = (x, z) => {
     const out = Math.max(0, Math.abs(x) - 186, Math.abs(z) - 166), d = sdf(x, z) + out;
@@ -128,20 +134,19 @@ export function createWorld(renderer, quality) {
     const m = smooth(12, 120, d); return m * (4 + vnoise(x * 0.011 + 5, z * 0.011) * 40 + vnoise(x * 0.035, z * 0.035) * 7) + smooth(9, 22, d) * vnoise(x * 0.09, z * 0.09) * 1.1;
   };
 
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), skyMaterial()); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), skyMaterial(T.sky)); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 
   // textură cu câmpul de distanțe, citită de shaderul solului
   const hf = new Uint16Array(NX * NZ * 4), H = THREE.DataUtils.toHalfFloat;
   for (let i = 0; i < NX * NZ; i++) { hf[i * 4] = H(F.all[i]); hf[i * 4 + 1] = H(Math.min(F.track[i], 200)); hf[i * 4 + 2] = H(F.bend[i]); hf[i * 4 + 3] = H(1); }
   const field = new THREE.DataTexture(hf, NX, NZ, THREE.RGBAFormat, THREE.HalfFloatType); field.minFilter = field.magFilter = THREE.LinearFilter; field.needsUpdate = true;
-  const T = groundTextures(quality.tex, aniso);
 
   const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, normalMap: T.normal, normalScale: new THREE.Vector2(0.55, 0.55) });
   gm.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tField: { value: field }, tAsp: { value: T.asphalt }, tGrass: { value: T.grass } });
+    Object.assign(s.uniforms, { tField: { value: field }, tAsp: { value: T.asphalt }, tGrass: { value: T.grass }, tDirt: { value: T.dirt } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 wp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = position.xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 wp; uniform sampler2D tField, tAsp, tGrass; float gAsp, gWet;
+      varying vec2 wp; uniform sampler2D tField, tAsp, tGrass, tDirt; float gAsp, gWet;
       float hh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       float nn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }`)
       .replace('#include <map_fragment>', `
@@ -163,11 +168,11 @@ export function createWorld(renderer, quality) {
       if(abs(pk.x)<30. && abs(pk.y)<2.6 && fd.g>1.) ln=max(ln, smoothstep(.06+w2,.06-w2,abs(mod(pk.x+1.5,3.)-1.5)));
       vec2 sl = wp-vec2(-8.,-68.2); if(abs(sl.x)<.8&&fd.g<-.4) ln=max(ln, step(.5,fract(floor(sl.x/.4)*.5+floor(sl.y/.4)*.5)));
       asp = mix(asp, vec3(.62,.62,.59), ln*(.55+.4*a1.r)*(1.-rub*.45));
-      vec3 g1 = texture2D(tGrass, wp*.21).rgb, g2 = texture2D(tGrass, wp.yx*.047+.2).rgb;
-      vec3 g3 = texture2D(tGrass, wp*.0113+.6).rgb; vec3 grs = g1*g1*.5*(.4+g2.g*1.3)*(.6+g3.g*.8)*mix(vec3(.92,1.,.8),vec3(.68,1.,.75),big);
-      float dirt = smoothstep(2.6,.1,fd.r+(mid-.5)*2.2)*.85; grs = mix(grs, vec3(.17,.13,.088)*(.5+a1.r*.8), dirt);
+      vec3 g1 = texture2D(tGrass, wp*.31).rgb, g2 = texture2D(tGrass, wp.yx*.071+.2).rgb;
+      vec3 grs = mix(g1, g2, .35+.3*big); float lum = dot(grs, vec3(.3,.6,.1)); grs = mix(vec3(lum), grs, 1.1)*mix(vec3(.44,.7,.3), vec3(.6,.76,.42), big)*(.72+mid*.25);
+      float dirt = smoothstep(2.6,.1,fd.r+(mid-.5)*2.2)*.9; grs = mix(grs, texture2D(tDirt, wp*.4).rgb*vec3(.72,.66,.56), dirt);
       diffuseColor.rgb = mix(grs, asp, gAsp);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(1., mix(.86,.62,gWet)-a1.a*.1, gAsp);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(1., mix(.88,.64,gWet)-a1.r*.06, gAsp);')
       .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*mix(1.6,.8,gAsp);'));
   };
   // plasă de teren: deasă aproape, uv în metri
@@ -255,8 +260,8 @@ export function createWorld(renderer, quality) {
   /* vegetație */
   // frunzele sunt planuri subțiri: păstrăm normala dinspre exterior pe ambele fețe, altfel spatele iese negru
   const foliage = (m) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); }; return m; };
-  const leafMat = (kind) => foliage(S({ map: leafTexture(kind), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95, color: 0xffffff }));
-  const lm = { oak: leafMat('oak'), pine: leafMat('pine') }, bark = S({ color: 0x4b3d2f, roughness: 1 });
+  const leafMat = (kind) => foliage(S({ map: T.leaf[kind], alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95, color: kind === 'oak' ? new THREE.Color(1.35, 1.5, 1.2) : new THREE.Color(1.3, 1.35, 1.25) }));
+  const lm = { oak: leafMat('oak'), pine: leafMat('pine') }, bark = { oak: S({ map: T.bark.oak, roughness: 1 }), pine: S({ map: T.bark.pine, color: 0xb0a8a0, roughness: 1 }) };
   const cards = (kind) => {
     const g = [], r = rng(kind === 'oak' ? 9 : 17), q = new THREE.Object3D();
     if (kind === 'oak') for (let i = 0; i < quality.leaves; i++) {
@@ -281,19 +286,21 @@ export function createWorld(renderer, quality) {
   const setT = (o, p) => { o.position.set(p[0], p[1], p[2]); o.rotation.y = p[3]; o.scale.setScalar(p[4]); };
   for (const kind of ['oak', 'pine']) {
     inst(cardG[kind], lm[kind], near[kind], (o, p, i, I) => { setT(o, p); const c = 0.8 + (i * 0.37 % 1) * 0.4; I.setColorAt(i, new THREE.Color(c * (0.9 + (i * 0.71 % 1) * 0.35), c, c * 0.85)); }, true);
-    inst(trunkG[kind], bark, near[kind], setT, false);
+    inst(trunkG[kind], bark[kind], near[kind], setT, false);
     // pădurea îndepărtată: imaginea randată a aceluiași copac, pusă pe planuri încrucișate
-    const ts = new THREE.Scene(); ts.add(new THREE.Mesh(cardG[kind], lm[kind]), new THREE.Mesh(trunkG[kind], bark), new THREE.HemisphereLight(0xc4d6f0, 0x4a4a30, 1.6)); const dl = new THREE.DirectionalLight(0xffe6c0, 2.6); dl.position.set(-3, 5, 6); ts.add(dl);
+    const ts = new THREE.Scene(); ts.add(new THREE.Mesh(cardG[kind], lm[kind]), new THREE.Mesh(trunkG[kind], bark[kind]), new THREE.HemisphereLight(0xc4d6f0, 0x4a4a30, 1.6)); const dl = new THREE.DirectionalLight(0xffe6c0, 2.6); dl.position.set(-3, 5, 6); ts.add(dl);
     const h = kind === 'oak' ? 9 : 10.6, rt = new THREE.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 });
     const cam = new THREE.OrthographicCamera(-h / 2, h / 2, h, 0, 0.1, 60); cam.position.set(0, 0, 25); const old = renderer.getClearAlpha(), oc = renderer.getClearColor(new THREE.Color()); const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(0x2c3a1c, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(ts, cam); renderer.setRenderTarget(null); renderer.setClearColor(oc, old); renderer.toneMapping = tm;
     const q1 = new THREE.PlaneGeometry(h, h).translate(0, h / 2, 0), ig = mergeGeometries([q1, q1.clone().rotateY(PI / 2)]);
     const im = new THREE.MeshBasicMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xc8c8c8 });
+    // imaginea are culoarea înmulțită cu transparența; o împărțim la loc, altfel copacii au contur negru
+    im.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb /= max(diffuseColor.a, .05);'); };
     const I = inst(ig, im, far[kind], (o, p, i, J) => { setT(o, p); const c = 0.62 + (i * 0.37 % 1) * 0.4; J.setColorAt(i, new THREE.Color(c, c, c * 0.95)); }, false); I.receiveShadow = false;
   }
   if (quality.grass) {
     const L = []; for (let i = 0; i < quality.grass * 6 && L.length < quality.grass; i++) { const p = F.S[Math.floor(rand() * F.n)], s = rand() < 0.5 ? 1 : -1, e = p.w + 1.4 + rand() ** 1.4 * 13, x = p.x + p.tz * s * e, z = p.z - p.tx * s * e, d = sdf(x, z); if (d > 1.6) L.push([x, d < 9 ? 0 : height(x, z), z, rand() * 6.28, (0.55 + rand() * 0.7) * (d > WALL ? 1.35 : 0.65)]); }
     const g = new THREE.PlaneGeometry(0.75, 0.3).translate(0, 0.14, 0), gg = mergeGeometries([g, g.clone().rotateY(1.57)]), n = gg.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-    inst(gg, foliage(S({ map: grassBladeTexture(), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1, color: 0xa9b088 })), L, setT, false);
+    inst(gg, foliage(S({ map: T.blades, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1, color: 0xd6dcb8 })), L, setT, false);
   }
 
   /* conuri care se pot lovi */
