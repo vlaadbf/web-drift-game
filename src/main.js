@@ -2,13 +2,12 @@ import * as THREE from 'three';
 import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
 import { CAR, createCar, PAINTS } from './car.js';
 import { CarPhysics } from './physics.js';
 import { createWorld, environment, loadAssets, SPAWN, SUN, WALL } from './world.js';
 import { Human, lerpPose, loadHuman, placePose } from './human.js';
 import { Skids, Smoke, Snowfall } from './fx.js';
-import { GrainPass, MotionBlurPass } from './film.js';
+import { CameraPass, ScreenPass } from './film.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { lerp, smooth } from './geo.js';
@@ -23,9 +22,9 @@ const opt = { paint: 'rosu', gearbox: 'auto', power: '1.45', assist: 'on', steer
 if (store && store.v !== 3) { opt.v = 3; opt.steer = 'arrows'; } // săgețile au devenit comanda implicită pe telefon
 const save = () => { try { localStorage.setItem('drift-e30', JSON.stringify(opt)); } catch { /* mod privat */ } };
 const Q = {
-  low: { dpr: 1, aniso: 2, leaves: 45, trees: 120, farTrees: 2500, grass: 0, shadow: 1024, area: 17, smoke: 90, skids: 1200, mirror: 0, post: false, snow: 800 },
-  med: { dpr: 1.4, aniso: 4, leaves: 75, trees: 200, farTrees: 5000, grass: 4000, shadow: 1536, area: 24, smoke: 170, skids: 2400, mirror: 3, post: true, msaa: 2, taps: 6, snow: 1600 },
-  high: { dpr: 2, aniso: 12, leaves: 120, trees: 270, farTrees: 7000, grass: 11000, shadow: 2048, area: 34, smoke: 320, skids: 4000, mirror: 2, post: true, msaa: 4, taps: 10, snow: 3200 },
+  low: { lamps: 2, dpr: 1, out: 1, lod: true, aniso: 2, leaves: 45, trees: 120, farTrees: 2500, grass: 0, shadow: 1024, area: 17, smoke: 90, skids: 1200, mirror: 0, post: false, snow: 800 },
+  med: { lamps: 2, dpr: 1.3, out: 2, lod: true, air: 5, ao: 6, aniso: 4, leaves: 75, trees: 200, farTrees: 5000, grass: 4000, shadow: 1536, area: 24, smoke: 170, skids: 2400, mirror: 2, post: true, msaa: 2, taps: 8, snow: 1600 },
+  high: { lamps: 3, dpr: 1.75, out: 2, air: 9, ao: 11, aniso: 12, leaves: 120, trees: 270, farTrees: 7000, grass: 11000, shadow: 2048, area: 34, smoke: 320, skids: 4000, mirror: 2, post: true, msaa: 4, taps: 10, snow: 3200 },
 }[opt.quality] || null;
 document.body.classList.toggle('night', opt.scene === 'noapte');
 const builtQuality = opt.quality, builtScene = opt.scene, NIGHT = opt.scene === 'noapte';
@@ -37,12 +36,12 @@ $('#menu').classList.add('loading');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: !Q.post, powerPreference: 'high-performance' }); } catch { $('#load').textContent = 'Browserul nu poate porni grafica 3D (WebGL 2). Încearcă altul sau actualizează-l.'; throw new Error('WebGL indisponibil'); }
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.06; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1800); scene.fog = new THREE.FogExp2(0xb6bdc2, NIGHT ? 0.0105 : 0.0019); if (NIGHT) scene.fog.color.setRGB(0.009, 0.01, 0.012);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.1, NIGHT ? 330 : 1800); scene.fog = new THREE.FogExp2(0xb6bdc2, NIGHT ? 0.0105 : 0.0019); if (NIGHT) scene.fog.color.setRGB(0.0135, 0.0137, 0.0155);
 
 await progress('Se construiește mașina…', 12);
 const car = createCar(); scene.add(car.root);
 await progress('Se așterne asfaltul…', 38);
-let photos, body3d; try { const an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); [photos, body3d] = await Promise.all([loadAssets(an), loadHuman(an)]); } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
+let photos, body3d; try { const an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); [photos, body3d] = await Promise.all([loadAssets(an, NIGHT), loadHuman(an)]); } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
 scene.environment = environment(renderer, photos, NIGHT, opt.quality === 'low' ? 256 : 512); scene.environmentIntensity = 1;
 const world = createWorld(renderer, Q, photos, NIGHT); scene.add(world.group);
 await progress('Se echipează pilotul…', 74);
@@ -52,21 +51,23 @@ const sun = new THREE.DirectionalLight(0xfff0da, 4); sun.castShadow = true; sun.
 { const c = sun.shadow.camera; c.left = c.bottom = -Q.area; c.right = c.top = Q.area; c.near = 10; c.far = 190; } sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.025; scene.add(sun, sun.target);
 let snowfall = null; const pool = [], fogDark = scene.fog.color.clone(), fogLit = new THREE.Color(0.022, 0.0235, 0.026);
 if (NIGHT) {
-  sun.color.setHex(0x8fa6d0); sun.intensity = 0.15; sun.castShadow = false; car.setNight(Q.shadow > 1100 ? 1024 : 512); smoke.m.uniforms.tint.value.setRGB(0.075, 0.07, 0.075);
-  for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xe8efff, 0, 45, 2); pool.push(l); scene.add(l); }
+  sun.color.setHex(0x8fa6d0); sun.intensity = 0.15; sun.castShadow = false; sun.layers.enable(1); car.setNight(Q.shadow > 1100 ? 1024 : 512); smoke.m.uniforms.tint.value.setRGB(0.075, 0.07, 0.075);
+  for (let i = 0; i < Q.lamps; i++) { const l = new THREE.PointLight(0xe8efff, 0, 45, 2); pool.push(l); scene.add(l); }
   snowfall = new Snowfall(Q.snow); scene.add(snowfall.mesh);
 }
 
 let composer = null, blur = null;
 if (Q.post) {
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q.msaa, depthTexture: new THREE.DepthTexture(4, 4) }); composer = new EffectComposer(renderer, rt);
-  blur = new MotionBlurPass(camera, Q.taps); composer.addPass(new RenderPass(scene, camera)); composer.addPass(blur);
-  composer.addPass(NIGHT ? new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.7, 0.8) : new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.55, 1.25)); composer.addPass(new OutputPass()); const gp = new GrainPass(); gp.m.uniforms.g.value = NIGHT ? 1 : 0.35; composer.addPass(gp);
+blur = new CameraPass(camera, { taps: Q.taps, air: NIGHT ? Q.air : 0, ao: Q.ao, night: NIGHT, count: Q.lamps }); composer.addPass(new RenderPass(scene, camera)); composer.addPass(blur);
+  const bloom = NIGHT ? new UnrealBloomPass(new THREE.Vector2(64, 64), 0.2, 0.7, 0.8) : new UnrealBloomPass(new THREE.Vector2(64, 64), 0.16, 0.55, 1.25), full = bloom.setSize; bloom.setSize = (w, h) => full.call(bloom, w >> 1, h >> 1); composer.addPass(bloom); // halourile sunt oricum moi: ajunge un sfert de rezoluție
+  composer.addPass(new ScreenPass(renderer.toneMappingExposure, NIGHT ? 1 : 0.35, 0.45));
 }
 let scale = 1;
 function resize() {
-  const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, Q.dpr) * scale); renderer.setSize(w, h, false);
-  if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); } camera.aspect = w / h;
+  // cu efecte, imaginea finală rămâne la rezoluția ecranului și doar scena 3D se randează mai mic
+  const w = innerWidth, h = innerHeight, inner = Math.min(devicePixelRatio, Q.dpr) * scale; renderer.setPixelRatio(composer ? Math.min(devicePixelRatio, Q.out) : inner); renderer.setSize(w, h, false);
+  if (composer) { composer.setPixelRatio(inner); composer.setSize(w, h); } camera.aspect = w / h;
 }
 addEventListener('resize', resize); resize();
 
@@ -220,7 +221,7 @@ function syncCar(dt, c) {
   G.shiftAnim = Math.max(0, G.shiftAnim - dt * 2.6); G.handAnim = damp(G.handAnim, c.hand > 0.2 || phys.hand > 0.3 ? 1 : 0, 14, dt);
   car.hbrake.rotation.x = 0.35 - phys.hand * 0.45; const gp = [[0.05, -0.18], [0, 0], [0.05, 0.16], [0.05, -0.16], [0, 0.16], [0, -0.16], [-0.05, 0.16]][phys.gear]; car.lever.rotation.z = damp(car.lever.rotation.z, -gp[0] * 3, 14, dt); car.lever.rotation.x = damp(car.lever.rotation.x, gp[1], 14, dt);
   car.doorL.rotation.y = G.door; car.setGauges(Math.abs(phys.vx) * 3.6, phys.engine === 'off' ? 0 : phys.rpm, phys.ignition, phys.engine === 'run');
-  car.setLights(G.lights && (!NIGHT || phys.ignition || G.mode !== 'drive'), phys.ignition && phys.brake > 0.1 && phys.gear !== 0, phys.ignition);
+  car.setLights(G.lights && (!NIGHT || phys.ignition || G.mode !== 'drive'), phys.ignition && phys.brake > 0.1 && phys.gear !== 0, phys.ignition, G.mode === 'drive' && G.cam === 'cockpit');
   if (G.mode === 'drive') human.apply(Human.drive({ wheel: G.wheelAng, throttle: phys.throttle, brake: phys.brake, clutch: phys.shiftT > 0 ? 1 : 0, shift: G.shiftAnim > 0 ? Math.sin(PI * G.shiftAnim) : 0, hand: G.handAnim, side: clamp(-phys.ay * 0.012, -0.1, 0.1) }));
 }
 
@@ -267,11 +268,11 @@ function cameras(dt) {
 }
 
 /* ---------- oglinda retrovizoare ---------- */
-const mir = Q.mirror ? { rt: new THREE.WebGLRenderTarget(384, 96, { samples: 2 }), cam: new THREE.PerspectiveCamera(17, 4.2, 0.3, 500), n: 0, mat: null } : null;
-if (mir) { mir.rt.texture.wrapS = THREE.RepeatWrapping; mir.rt.texture.repeat.x = -1; mir.mat = new THREE.MeshBasicMaterial({ map: mir.rt.texture }); }
+const mir = Q.mirror ? { rt: new THREE.WebGLRenderTarget(384, 96, { samples: 2 }), cam: new THREE.PerspectiveCamera(17, 4.2, 0.3, NIGHT ? 160 : 500), n: 0, mat: null } : null;
+if (mir) { mir.cam.layers.set(1); scene.traverse((o) => { if (o.isLight) o.layers.enable(1); }); for (const m of [skids.mesh, smoke.mesh]) m.layers.enable(1); mir.rt.texture.wrapS = THREE.RepeatWrapping; mir.rt.texture.repeat.x = -1; mir.mat = new THREE.MeshBasicMaterial({ map: mir.rt.texture }); }
 function mirror() {
   if (!mir) return; const on = G.mode === 'drive' && G.cam === 'cockpit'; car.mirrorFace.material = on ? mir.mat : car.M.mirror; if (!on || mir.n++ % Q.mirror) return;
-  mir.cam.position.copy(car.body.localToWorld(V(0, 1.18, -1.15))); car.body.getWorldQuaternion(mir.cam.quaternion); car.body.visible = false; const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(mir.rt); renderer.render(scene, mir.cam); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = sh; car.body.visible = true;
+  mir.cam.position.copy(car.body.localToWorld(V(0, 1.18, -1.15))); car.body.getWorldQuaternion(mir.cam.quaternion); const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(mir.rt); renderer.render(scene, mir.cam); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = sh;
 }
 
 /* ---------- afișaj ---------- */
@@ -307,19 +308,30 @@ function nightLights(dt) {
   car.root.updateMatrixWorld(true); fwd.set(0, -0.03, 1).transformDirection(car.body.matrixWorld); camera.getWorldDirection(camDir); const on = car.head.intensity > 0, s = Math.sin(phys.h), k = Math.cos(phys.h);
   const u = world.sky.material.uniforms, near = camera.position.distanceTo(car.root.position) < 14 ? 1 : 0.4; u.dir.value.copy(fwd); u.fog.value.copy(fogDark); u.glow.value.copy(fogLit).multiplyScalar(on ? near : 0); scene.fog.color.copy(fogDark).lerp(fogLit, on ? near * Math.max(0, camDir.dot(fwd)) ** 4 : 0);
   const face = on ? Math.max(0, -camDir.dot(fwd)) ** 3 : 0; for (const f of car.flares) { f.visible = face > 0.01; f.material.opacity = face * 1.6; }
+  const cast = G.mode !== 'drive'; if (human.cast !== cast) { human.cast = cast; for (const m of ['skin', 'jacket', 'shoes', 'hair']) human.mesh[m].castShadow = cast; }
   snowfall.update(dt, camera, car.body, fwd, G.mode === 'drive' ? s * phys.vx + k * phys.vy : 0, G.mode === 'drive' ? k * phys.vx - s * phys.vy : 0, on);
   const c = G.mode === 'foot' ? me : phys, L = world.lamps.map((l) => [(l.x - c.x) ** 2 + (l.z - c.z) ** 2, l]).sort((a, b) => a[0] - b[0]);
-  // lampa cea mai depărtată din cele trei scade treptat la zero, ca schimbarea să nu se vadă
-  const far = Math.sqrt(L[3][0]); pool.forEach((p, i) => { p.position.copy(L[i][1]); p.position.y -= 0.4; p.intensity = (L[i][1].y > 7 ? 420 : 170) * smooth(0, 10, far - Math.sqrt(L[i][0])); });
-  world.lamps.points.material.uniforms.h.value = renderer.domElement.height;
+  // lampa cea mai depărtată dintre cele aprinse scade treptat la zero, ca schimbarea să nu se vadă
+  const far = Math.sqrt(L[pool.length][0]); pool.forEach((p, i) => { p.position.copy(L[i][1]); p.position.y -= 0.4; p.intensity = (L[i][1].y > 7 ? 420 : 170) * smooth(0, 10, far - Math.sqrt(L[i][0])); });
+  world.lamps.points.material.uniforms.h.value = composer ? composer.readBuffer.height : renderer.domElement.height;
+  { const h = V(0, 0.68, 2); car.body.localToWorld(h); world.headAt.value.set(h.x, h.z); }
+  if (blur) { const a = blur.a.uniforms; a.L.value.set(0, 0.68, 2); car.body.localToWorld(a.L.value); a.D.value.copy(fwd); a.up.value.set(0, 1, 0).transformDirection(car.body.matrixWorld); a.on.value = on ? 1 : 0; pool.forEach((p, i) => a.lamps.value[i].set(p.position.x, p.position.y, p.position.z, p.intensity * 0.00006)); }
 }
 function draw() { mirror(); if (blur) blur.tick(G.dt, G.mode === 'drive' ? (G.cam === 'cockpit' ? 2.6 : G.cam === 'hood' ? 2 : camera.position.distanceTo(car.root.position) + 1.6) : G.mode === 'foot' ? 5 : 99); if (composer) composer.render(); else renderer.render(scene, camera); }
 
-let last = 0, slow = 0, n = 0;
+// Rezoluția scade singură dacă telefonul nu ține pasul. Fiecare pas e verificat: dacă nu ajută (de exemplu în modul de
+// economisire, unde iPhone-ul limitează totul la 30 de cadre), revine și nu mai încearcă.
+let last = 0, slow = 1 / 60, n = 0, cap = 1, trial = null, locked = false;
+function adapt(real) {
+  slow += (real - slow) * 0.04; if (++n < 100) return; n = 0;
+  if (trial) { const t = trial; trial = null; if (slow > t.slow * 0.93) { scale = t.scale; if (blur) blur.air = t.air; locked = true; resize(); return; } cap = Math.max(scale, t.scale - 0.06); }
+  if (locked) return;
+  if (slow > 1 / 48) { const t = { slow, scale, air: blur?.air }; if (scale > 0.62) scale = Math.max(0.6, scale - (slow > 1 / 32 ? 0.2 : 0.12)); else if (blur?.air) blur.air = false; else return; trial = t; resize(); }
+  else if (slow < 1 / 57 && scale < cap && (adapt.ok = (adapt.ok || 0) + 1) > 8) { adapt.ok = 0; scale = Math.min(cap, scale + 0.06); resize(); }
+}
 function frame(t) {
   requestAnimationFrame(frame); if (G.manual || document.hidden) { last = t; return; } const real = (t - last) / 1000, dt = Math.min(0.05, real); last = t; if (dt <= 0) return; advance(dt); draw();
-  // rezoluția scade singură dacă telefonul nu ține pasul
-  if (G.playing && real < 0.25) { slow = slow * 0.97 + real * 0.03; if (++n > 90) { if (slow > 1 / 42 && scale > 0.55) { scale = Math.max(0.55, scale - 0.12); resize(); n = 0; } else if (slow < 1 / 57 && scale < 1 && n > 900) { scale = Math.min(1, scale + 0.06); resize(); n = 0; } } }
+  if (G.playing && real < 0.25) adapt(real);
 }
 
 /* ---------- meniu ---------- */
@@ -352,7 +364,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' || location.h
 
 await progress('Se încălzesc cauciucurile…', 90);
 human.root.position.set(me.x, 0, me.z); human.root.rotation.y = me.yaw; human.apply(Human.stand(0)); syncCar(0.016, { hand: 1 }); cameras(0.016);
-try { await renderer.compileAsync(scene, camera); } catch { /* se compilează la primul cadru */ }
+try { if (composer) renderer.setRenderTarget(composer.readBuffer); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); } catch { /* se compilează la primul cadru */ }
 $('#bar').hidden = true; $('#load').textContent = 'Urcă la volan, dă cheia și ține-o de laterală.'; $('#opts').hidden = $('#play').hidden = false; $('#menu').classList.remove('loading'); applyOptions();
 window.game = { G, phys, me, input, score, car, human, world, camera, renderer, advance, draw, action, chase };
 requestAnimationFrame((t) => { last = t; frame(t); });

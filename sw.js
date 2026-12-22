@@ -1,10 +1,10 @@
 // Ține jocul în memorie ca să pornească și fără internet; versiunile noi se iau din rețea când există conexiune.
-const CACHE = 'drift-e30-v4';
+const CACHE = 'drift-e30-v5';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'vendor/three.module.min.js',
-  ...['sky.jpg', 'asphalt.jpg', 'asphalt_n.jpg', 'grass.jpg', 'dirt.jpg', 'bark_oak.jpg', 'bark_pine.jpg', 'leaves.webp', 'fir.webp', 'blades.webp'].map((f) => `assets/${f}`),
+  ...['sky.jpg', 'asphalt.jpg', 'asphalt_n.jpg', 'grass.jpg', 'dirt.jpg', 'bark_oak.jpg', 'bark_pine.jpg', 'leaves.webp', 'fir.webp', 'blades.webp', 'snow.jpg', 'snow_n.webp', 'pack_n.jpg'].map((f) => `assets/${f}`),
   ...['human.bin', 'skin.webp', 'jacket.webp', 'jacket_n.webp', 'shoes.webp', 'hair.webp', 'eyes.webp', 'brows.webp', 'lashes.webp'].map((f) => `assets/human/${f}`),
   ...['main', 'geo', 'car', 'physics', 'textures', 'world', 'human', 'fx', 'film', 'audio', 'input'].map((f) => `src/${f}.js`),
-  ...['utils/BufferGeometryUtils', 'geometries/RoundedBoxGeometry', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/Pass', 'postprocessing/MaskPass', 'postprocessing/ShaderPass', 'postprocessing/OutputPass', 'postprocessing/UnrealBloomPass', 'shaders/CopyShader', 'shaders/OutputShader', 'shaders/LuminosityHighPassShader'].map((f) => `vendor/jsm/${f}.js`)];
+  ...['utils/BufferGeometryUtils', 'geometries/RoundedBoxGeometry', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/Pass', 'postprocessing/MaskPass', 'postprocessing/ShaderPass', 'postprocessing/UnrealBloomPass', 'shaders/CopyShader', 'shaders/LuminosityHighPassShader'].map((f) => `vendor/jsm/${f}.js`)];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('drift-e30-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));

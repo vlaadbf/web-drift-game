@@ -1,6 +1,7 @@
 // BMW E30 325i coupé, construit integral din cod.
 // Axe locale: +X = stânga (partea șoferului), +Y = sus, +Z = înainte. Originea e la jumătatea ampatamentului, la sol.
 import * as THREE from 'three';
+import { NOISE, NOISE_GLSL } from './textures.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { arc, curve, Kit, lerp, panel, roundPoly, smooth, sweepPlan, trim, tube } from './geo.js';
 
@@ -180,12 +181,11 @@ function deepLamp(m) {
 const WEATHER = { snow: { value: 0 }, salt: { value: new THREE.Color(0.1, 0.085, 0.07) }, dirt: { value: 0.35 } };
 function weather(m, { snow = 0, coat = false } = {}) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { wSnow: WEATHER.snow, wSalt: WEATHER.salt, wDirt: WEATHER.dirt });
+    Object.assign(s.uniforms, { wSnow: WEATHER.snow, wSalt: WEATHER.salt, wDirt: WEATHER.dirt, tNoise: NOISE });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wB, wW, wN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwB=position; wW=(modelMatrix*vec4(position,1.)).xyz; wN=normalize(mat3(modelMatrix)*objectNormal);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 wB, wW, wN; uniform float wSnow, wDirt; uniform vec3 wSalt; float wK, wS;
-      float wh(vec3 p){ p=fract(p*vec3(.1031,.1130,.0973)); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
-      float wn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(wh(i),wh(i+vec3(1,0,0)),f.x),mix(wh(i+vec3(0,1,0)),wh(i+vec3(1,1,0)),f.x),f.y),mix(mix(wh(i+vec3(0,0,1)),wh(i+vec3(1,0,1)),f.x),mix(wh(i+vec3(0,1,1)),wh(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+      ${NOISE_GLSL} float wn(vec3 p){ return vn(p.xy+p.z*vec2(.83,.61)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float n1=wn(wB*7.), n2=wn(wB*31.), n3=wn(vec3(wB.x*60.,wB.y*9.,wB.z*60.)), arch=min(length(wB.zy-vec2(1.285,.3)),length(wB.zy-vec2(-1.285,.3)));
         wK=clamp((smoothstep(.78,.16,wW.y+(n1-.5)*.3)+smoothstep(.62,.36,arch)*.45)*(.45+n2*.45+n3*.35)*wDirt,0.,.9); diffuseColor.rgb=mix(diffuseColor.rgb,wSalt,wK);
@@ -627,7 +627,6 @@ export function createCar() {
       { float h=fract(sin(dot(floor(vMapUv*vec2(150.,75.)),vec2(12.99,78.23)))*43758.5); diffuseColor.a*=mix(1.,step(h,max(wAge,0.)*.085),max(wiped(wP0),wiped(wP1))); }`);
   };
   const drops = new THREE.Mesh(panel(SQ(0.012), (u, t) => wsMap(u, t).add(V(0, -0.006, -0.004)), { edge: 0.16, flange: 0, uv: (u, t) => [u * 0.5 + 0.5, t] }), dropsMat); drops.renderOrder = 7; drops.visible = false; body.add(drops);
-  const dashGlow = new THREE.PointLight(0xff3a14, 0, 1.1, 2); dashGlow.position.set(0.36, 1.0, -0.02); body.add(dashGlow);
 
   // schimbător și frână de mână
   const lever = new THREE.Group(); lever.position.set(0, 0.46, 0.1);
@@ -656,7 +655,8 @@ export function createCar() {
   // lumini reale (doar farurile proiectează lumină)
   const head = new THREE.SpotLight(0xfff0d6, 0, 60, 0.55, 0.7, 1.4); head.position.set(0, 0.68, 2.0); head.target.position.set(0, 0.1, 14); body.add(head, head.target);
 
-  const red = new THREE.PointLight(0xff1a08, 0, 9, 2); red.position.set(0, 0.7, -2.6); body.add(red);
+  // o singură lumină roșie: din habitaclu e bordul, din afară sunt stopurile
+  const red = new THREE.PointLight(0xff1a08, 0, 9, 2); body.add(red);
   // orbirea farurilor privite din față, doar noaptea
   const flareT = canvasTex(256, 256, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); const q = g.createRadialGradient(128, 128, 0, 128, 128, 128); [[0, '#fff'], [0.05, '#d8d2c4'], [0.14, '#4a4538'], [0.4, '#12100c'], [1, '#000']].forEach(([a, c]) => q.addColorStop(a, c)); g.fillStyle = q; g.fillRect(0, 0, 256, 256); });
   const flares = [0.5, -0.5].map((x) => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false })); f.position.set(x, 0.66, 2.08); f.scale.setScalar(1.9); f.visible = false; body.add(f); return f; });
@@ -667,13 +667,14 @@ export function createCar() {
   car.setWipers(9);
   /** Noaptea: faruri cu fascicul și umbre, bord roșu-portocaliu ca la mașinile BMW vechi. */
   car.setNight = (shadow) => {
-    car.night = true; WEATHER.snow.value = 1; WEATHER.salt.value.setRGB(0.3, 0.3, 0.31); WEATHER.dirt.value = 0.75; M.gauge.color.setHex(0x1a1a1a); M.gauge.emissive.setHex(0xff5a30); M.needle.emissiveIntensity = 2.6; drops.visible = true;
+    car.night = true; root.traverse((o) => { if (o.isMesh) o.castShadow = false; }); // noaptea singura umbră e a farurilor, iar mașina e în spatele lor
+    WEATHER.snow.value = 1; WEATHER.salt.value.setRGB(0.3, 0.3, 0.31); WEATHER.dirt.value = 0.75; M.gauge.color.setHex(0x1a1a1a); M.gauge.emissive.setHex(0xff5a30); M.needle.emissiveIntensity = 2.6; drops.visible = true;
     head.angle = 0.72; head.penumbra = 0.3; head.distance = 130; head.decay = 1.15; head.color.setHex(0xffe9c8); head.target.position.set(0, 0.0, 14); head.castShadow = true; head.map = beamTexture(); head.shadow.mapSize.set(shadow, shadow); head.shadow.camera.near = 0.6; head.shadow.bias = -0.0015; head.shadow.normalBias = 0.02;
   };
-  car.setLights = (on, brake, ign) => {
-    const nt = car.night; con.visible = nt && ign; dashGlow.intensity = nt && ign ? 0.007 : 0; red.intensity = nt ? (on ? 0.7 : 0) + (brake ? 4 : 0) : 0; drops.material.color.setScalar(nt ? (on ? 0.95 : 0.25) : 1);
+  car.setLights = (on, brake, ign, inside) => {
+    const nt = car.night; con.visible = nt && ign; red.position.set(inside ? 0.36 : 0, inside ? 1 : 0.7, inside ? -0.02 : -2.6); red.intensity = !nt ? 0 : inside ? (ign ? 0.007 : 0) : (on ? 0.7 : 0) + (brake ? 4 : 0); drops.material.color.setScalar(nt ? (on ? 0.95 : 0.25) : 1);
     car.lights = on; M.lamp.emissiveIntensity = on ? 3.2 : 0; M.tail.emissiveIntensity = (on ? 0.55 : 0) + (brake ? 2.4 : 0);
-    M.gauge.emissiveIntensity = nt ? (ign ? 2.6 : 0) : on ? 0.85 : ign ? 0.22 : 0.06; head.intensity = on ? (nt ? 520 : 90) : 0; lightOn.visible = on;
+    M.gauge.emissiveIntensity = nt ? (ign ? 2.6 : 0) : on ? 0.85 : ign ? 0.22 : 0.06; head.intensity = on ? (nt ? 780 : 90) : 0; lightOn.visible = on;
   };
   const dialA = (t) => -(PI * 0.78 + PI * 1.44 * Math.min(1.02, Math.max(0, t)));
   const smallA = (t) => -(PI * 1.1 + PI * 0.8 * t);

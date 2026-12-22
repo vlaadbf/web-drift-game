@@ -27,6 +27,11 @@ function canvas(w, h, draw, mip = true) {
 }
 export { canvas as canvasTexture };
 
+/** Zgomot comun pentru shadere: o citire de textură în locul a patru calcule de hash. */
+const noise = (() => { const r = rng(77), d = new Uint8Array(256 * 256).map(() => r() * 256), t = new THREE.DataTexture(d, 256, 256, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+export const NOISE = { value: noise };
+export const NOISE_GLSL = `uniform sampler2D tNoise; float vn(vec2 p){ vec2 i=floor(p), f=p-i; return texture2D(tNoise,(i+f*f*(3.-2.*f)+.5)/256.).r; }`;
+
 export function smokeTexture() {
   const n = 128, r = rng(21), a = tileNoise(n, 4, r), b = tileNoise(n, 8, r), c = tileNoise(n, 16, r);
   return toTex(n, (i) => {

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { lerp, smooth, sweepPlan, Kit } from './geo.js';
-import { bannerTexture, canvasTexture, rng } from './textures.js';
+import { bannerTexture, canvasTexture, rng, NOISE, NOISE_GLSL } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 const X0 = -190, Z0 = -170, NX = 381, NZ = 311; // grilă de 1 m
@@ -94,7 +94,7 @@ const SUN_U = 0.6006, SKY_OFF = SUN_U - (Math.atan2(SUN.z, SUN.x) / (2 * PI) + 0
 function skyMaterial(tex, boost = 0) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { tex: { value: tex }, hor: { value: HORIZON } },
-    vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = p.xyww; }',
+    vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = vec4(p.xy, p.w*.99999, p.w); }',
     fragmentShader: `varying vec3 d; uniform sampler2D tex; uniform vec3 hor;
       void main(){ vec3 r=normalize(d); float u=atan(r.z,r.x)/6.2831853+.5+${SKY_OFF.toFixed(5)}, v=1.-(.5-asin(clamp(r.y,-.06,1.))/3.14159265)/.53125;
         vec3 col=texture2D(tex,vec2(fract(u),v)).rgb; float l=dot(col,vec3(.3,.6,.1)); col=col*1.3+col*pow(l,5.)*${(0.8 + boost).toFixed(1)};
@@ -107,21 +107,24 @@ function skyMaterial(tex, boost = 0) {
 }
 
 /** Fotografiile din assets/ (Poly Haven, CC0). */
-export async function loadAssets(aniso) {
+export async function loadAssets(aniso, night) {
   const L = new THREE.TextureLoader(), url = (f) => new URL('../assets/' + f, import.meta.url).href;
   const get = async (f, { srgb = true, repeat = true, mip = true } = {}) => { const t = await L.loadAsync(url(f)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = mip ? aniso : 1; if (!mip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; };
-  const [sky, asphalt, normal, grass, dirt, oakBark, pineBark, oak, pine, blades] = await Promise.all([get('sky.jpg', { repeat: false, mip: false }), get('asphalt.jpg', { srgb: false }), get('asphalt_n.jpg', { srgb: false }), get('grass.jpg'), get('dirt.jpg'), get('bark_oak.jpg'), get('bark_pine.jpg'), get('leaves.webp', { repeat: false }), get('fir.webp', { repeat: false }), get('blades.webp', { repeat: false })]);
-  sky.wrapS = THREE.RepeatWrapping; return { sky, asphalt, normal, grass, dirt, bark: { oak: oakBark, pine: pineBark }, leaf: { oak, pine }, blades };
+  // se descarcă doar texturile vremii alese
+  const flat = { srgb: false }, card = { repeat: false }, day = (f, o) => night ? null : get(f, o), win = (f, o) => night ? get(f, o) : null;
+  const [asphalt, oakBark, pineBark, oak, pine, sky, normal, grass, dirt, blades, snow, snowN, packN] = await Promise.all([get('asphalt.jpg', flat), get('bark_oak.jpg'), get('bark_pine.jpg'), get('leaves.webp', card), get('fir.webp', card),
+    day('sky.jpg', { repeat: false, mip: false }), day('asphalt_n.jpg', flat), day('grass.jpg'), day('dirt.jpg'), day('blades.webp', card), win('snow.jpg', flat), win('snow_n.webp', flat), win('pack_n.jpg', flat)]);
+  if (sky) sky.wrapS = THREE.RepeatWrapping; return { sky, asphalt, normal, grass, dirt, snow, snowN, packN, bark: { oak: oakBark, pine: pineBark }, leaf: { oak, pine }, blades };
 }
 
 /** Cer de noapte: aproape negru, cu ceața luminată în direcția farurilor. */
 function nightSky() {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { fog: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, dir: { value: V(0, 0, 1) } },
-    vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = p.xyww; }',
+    vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = vec4(p.xy, p.w*.99999, p.w); }',
     fragmentShader: `varying vec3 d; uniform vec3 fog, glow, dir;
       void main(){ vec3 r=normalize(d); float h=exp(-max(r.y,0.)*2.6), b=pow(max(dot(normalize(r.xz),normalize(dir.xz)),0.),6.);
-        gl_FragColor=vec4(mix(vec3(.0035,.004,.0055),fog,h)+glow*b*exp(-max(r.y,0.)*3.6),1.);
+        gl_FragColor=vec4(mix(vec3(.0062,.0064,.0076),fog,h)+glow*b*exp(-max(r.y,0.)*3.6),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -132,7 +135,7 @@ function nightSky() {
 function snowOn(m, amount = 1, leafy = false) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
-    prev?.call(m, s, r);
+    prev?.call(m, s, r); s.uniforms.tNoise = NOISE;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 sWp; varying vec3 sWn;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 sP = vec4(transformed,1.); vec3 sN = objectNormal;
       #ifdef USE_INSTANCING
@@ -140,23 +143,45 @@ function snowOn(m, amount = 1, leafy = false) {
       #endif
       sWp = (modelMatrix*sP).xyz; sWn = mat3(modelMatrix)*sN;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 sWp; varying vec3 sWn; float sH(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-      float sNs(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(sH(i),sH(i+vec2(1,0)),f.x),mix(sH(i+vec2(0,1)),sH(i+vec2(1,1)),f.x),f.y); }`)
+      varying vec3 sWp; varying vec3 sWn; ${NOISE_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      { float n = sNs(sWp.xz*${leafy ? '3.1' : '2.2'}+sWp.y*1.7)*.6+sNs(sWp.zx*9.+sWp.y*5.)*.4; float k = smoothstep(${leafy ? '.1,.75' : '.35,.75'}, normalize(sWn).y+(n-.5)*${leafy ? '1.1' : '.5'})*${amount.toFixed(2)}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8,.83,.88), k); }`);
+      { float n = vn(sWp.xz*${leafy ? '3.1' : '2.2'}+sWp.y*1.7)*.6+vn(sWp.zx*9.+sWp.y*5.)*.4; float k = smoothstep(${leafy ? '.1,.75' : '.35,.75'}, normalize(sWn).y+(n-.5)*${leafy ? '1.1' : '.5'})*${amount.toFixed(2)}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8,.83,.88), k); }`);
   };
   m.customProgramCacheKey = () => 'snow' + amount + leafy + (prev ? 'f' : ''); return m;
 }
 
 const NIGHT_SNOW = `
-      float lump = nn(wp*.9)*.5+nn(wp*2.7)*.3+nn(wp*8.)*.2;
-      // zăpadă bătătorită pe pistă, cu făgașe lucioase; pe margine zăpadă adâncă
+      float mid = nn(wp*1.7), aa = fwidth(fd.r)+.015; gAsp = 1.-smoothstep(-aa,aa,fd.r+(mid-.5)*.22+(nn(wp*7.)-.5)*.12);
+      vec4 a1 = texture2D(tAsp, wp*.36); float s1 = texture2D(tSnow, wp*.21).r, s2 = texture2D(tSnow, wp.yx*.057+.3).r, s = (s1*.62+s2*.38)*1.7;
+      float lump = nn(wp*.9)*.6+nn(wp*2.7)*.4;
+      // zăpadă bătătorită pe pistă, cu făgașe lucioase; pe margine zăpadă adâncă, călcată
       float lane = fd.g+nn(wp*.13)*1.6, rut = smoothstep(.45,.0,abs(abs(mod(lane,3.4)-1.7)-.75))*step(fd.g,-.6);
-      float bare = smoothstep(.52,.78,nn(wp*.16+3.)*.55+nn(wp*.7)*.25+rut*.34)*gAsp;
-      vec3 packed = vec3(.60,.63,.68)*(.72+lump*.42)*(1.-rut*.24)*(.86+a1.r*.2);
-      vec3 snowC = mix(vec3(.80,.83,.88)*(.8+lump*.3), packed, gAsp);
-      float spark = step(.9965,hh(floor(wp*90.)))*(1.-gAsp*.7);
-      asp = mix(packed, vec3(.10,.105,.115)*(.6+a1.r*.7), bare*.8); gWet = max(rut*.55, bare); grs = snowC+spark*.8;`;
+      float bare = smoothstep(.52,.78,nn(wp*.16+3.)*.5+nn(wp*.7)*.2+rut*.34+(1.-s1)*.12)*gAsp;
+      vec3 packed = vec3(.60,.63,.68)*(.7+lump*.26)*(.55+s*.45)*(1.-rut*.24)*(.9+a1.r*.14);
+      vec3 grs = vec3(.80,.83,.88)*(.82+lump*.16)*(.5+s*.5), asp = mix(packed, vec3(.10,.105,.115)*(.6+a1.r*.7), bare*.8);
+      grs += step(.9965,hh(floor(wp*90.)))*.8/(1.+vViewPosition.z*.15); gWet = max(rut*.55, bare);`;
+
+const DAY_GROUND = `
+      float big = nn(wp*.07)*.6+nn(wp*.31)*.4, mid = nn(wp*1.7), aa = fwidth(fd.r)+.015;
+      float edgeN = (mid-.5)*.22+(nn(wp*7.)-.5)*.12;
+      gAsp = 1.-smoothstep(-aa,aa,fd.r+edgeN*step(.3,fd.g*0.+1.));
+      vec4 a1 = texture2D(tAsp, wp*.36), a2 = texture2D(tAsp, wp.yx*.083+.3);
+      vec3 asp = vec3(.092,.090,.088)*(.36+a1.r*1.05)*(.72+a2.r*.42)*(.8+big*.36);
+      // cauciuc depus pe trasa ideală, mai mult în viraje
+      float rub = smoothstep(-1.6,-5.,fd.g)*(.32+smoothstep(.012,.035,fd.b)*.5)*(.65+.5*nn(wp*vec2(.5,.45)));
+      asp *= 1.-rub*.62; gWet = rub;
+      // petice de reparații și fisuri
+      vec2 cell=floor(wp/vec2(13.,9.)); float pt=step(.8,hh(cell)); vec2 cf=abs(fract(wp/vec2(13.,9.))-.5); pt*=step(cf.x,.26+.1*hh(cell+3.))*step(cf.y,.2+.15*hh(cell+7.)); asp*=1.-pt*.2;
+      float cr=abs(nn(wp*.42+nn(wp*2.3)*.5)-.5); asp*=1.-.3*smoothstep(.004+fwidth(wp.x)*.03,.0,cr)*smoothstep(.55,.7,nn(wp*.09+4.));
+      // linii albe pe marginea pistei și locuri de parcare în paddock
+      float w = fwidth(fd.g)+.004, ln = smoothstep(.09+w,.09-w,abs(fd.g+.3))*step(fd.r,-.1);
+      vec2 pk = wp-vec2(${PADDOCK.x + 8}., ${PADDOCK.z - 14}.); float w2=fwidth(wp.x)+fwidth(wp.y)+.004;
+      if(abs(pk.x)<30. && abs(pk.y)<2.6 && fd.g>1.) ln=max(ln, smoothstep(.06+w2,.06-w2,abs(mod(pk.x+1.5,3.)-1.5)));
+      vec2 sl = wp-vec2(-8.,-68.2); if(abs(sl.x)<.8&&fd.g<-.4) ln=max(ln, step(.5,fract(floor(sl.x/.4)*.5+floor(sl.y/.4)*.5)));
+      asp = mix(asp, vec3(.62,.62,.59), ln*(.55+.4*a1.r)*(1.-rub*.45));
+      vec3 g1 = texture2D(tGrass, wp*.31).rgb, g2 = texture2D(tGrass, wp.yx*.071+.2).rgb;
+      vec3 grs = mix(g1, g2, .35+.3*big); float lum = dot(grs, vec3(.3,.6,.1)); grs = mix(vec3(lum), grs, 1.1)*mix(vec3(.44,.7,.3), vec3(.6,.76,.42), big)*(.72+mid*.25);
+      float dirt = smoothstep(2.6,.1,fd.r+(mid-.5)*2.2)*.9; grs = mix(grs, texture2D(tDirt, wp*.4).rgb*vec3(.72,.66,.56), dirt);`;
 
 export function environment(renderer, A, night, size = 256) {
   // hartă de reflexii făcută din același cer + o linie de copaci și sol
@@ -180,52 +205,33 @@ export function createWorld(renderer, quality, T, night = false) {
     const m = smooth(12, 120, d); return m * (4 + vnoise(x * 0.011 + 5, z * 0.011) * 40 + vnoise(x * 0.035, z * 0.035) * 7) + smooth(9, 22, d) * vnoise(x * 0.09, z * 0.09) * 1.1;
   };
 
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), night ? nightSky() : skyMaterial(T.sky)); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), night ? nightSky() : skyMaterial(T.sky)); sky.renderOrder = 6; /* după obiectele pline: se desenează doar unde nu acoperă nimic */ sky.frustumCulled = false; scene.add(sky);
 
   // textură cu câmpul de distanțe, citită de shaderul solului
   const hf = new Uint16Array(NX * NZ * 4), H = THREE.DataUtils.toHalfFloat;
   for (let i = 0; i < NX * NZ; i++) { hf[i * 4] = H(F.all[i]); hf[i * 4 + 1] = H(Math.min(F.track[i], 200)); hf[i * 4 + 2] = H(F.bend[i]); hf[i * 4 + 3] = H(1); }
   const field = new THREE.DataTexture(hf, NX, NZ, THREE.RGBAFormat, THREE.HalfFloatType); field.minFilter = field.magFilter = THREE.LinearFilter; field.needsUpdate = true;
 
-  const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, normalMap: T.normal, normalScale: new THREE.Vector2(0.55, 0.55) });
+  const headAt = { value: new THREE.Vector2() }, gm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, normalMap: night ? T.snowN : T.normal, normalScale: new THREE.Vector2(0.55, 0.55) });
   gm.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tField: { value: field }, tAsp: { value: T.asphalt }, tGrass: { value: T.grass }, tDirt: { value: T.dirt } });
+    Object.assign(s.uniforms, { tField: { value: field }, tAsp: { value: T.asphalt }, tGrass: { value: T.grass }, tDirt: { value: T.dirt }, tNoise: NOISE, tSnow: { value: T.snow }, tPack: { value: T.packN }, uHead: headAt });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 wp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp = position.xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 wp; uniform sampler2D tField, tAsp, tGrass, tDirt; float gAsp, gWet;
+      varying vec2 wp; uniform vec2 uHead; uniform sampler2D tField, tAsp, tGrass, tDirt, tSnow, tPack; float gAsp, gWet;
       float hh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-      float nn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }`)
+      ${NOISE_GLSL}
+      #define nn vn`)
       .replace('#include <map_fragment>', `
       vec4 fd = texture2D(tField, (wp - vec2(${(X0 - 0.5).toFixed(1)}, ${(Z0 - 0.5).toFixed(1)})) / vec2(${NX}., ${NZ}.));
-      float big = nn(wp*.07)*.6+nn(wp*.31)*.4, mid = nn(wp*1.7), aa = fwidth(fd.r)+.015;
-      float edgeN = (mid-.5)*.22+(nn(wp*7.)-.5)*.12;
-      gAsp = 1.-smoothstep(-aa,aa,fd.r+edgeN*step(.3,fd.g*0.+1.));
-      vec4 a1 = texture2D(tAsp, wp*.36), a2 = texture2D(tAsp, wp.yx*.083+.3);
-      vec3 asp = vec3(.092,.090,.088)*(.36+a1.r*1.05)*(.72+a2.r*.42)*(.8+big*.36);
-      // cauciuc depus pe trasa ideală, mai mult în viraje
-      float rub = smoothstep(-1.6,-5.,fd.g)*(.32+smoothstep(.012,.035,fd.b)*.5)*(.65+.5*nn(wp*vec2(.5,.45)));
-      asp *= 1.-rub*.62; gWet = rub;
-      // petice de reparații și fisuri
-      vec2 cell=floor(wp/vec2(13.,9.)); float pt=step(.8,hh(cell)); vec2 cf=abs(fract(wp/vec2(13.,9.))-.5); pt*=step(cf.x,.26+.1*hh(cell+3.))*step(cf.y,.2+.15*hh(cell+7.)); asp*=1.-pt*.2;
-      float cr=abs(nn(wp*.42+nn(wp*2.3)*.5)-.5); asp*=1.-.3*smoothstep(.004+fwidth(wp.x)*.03,.0,cr)*smoothstep(.55,.7,nn(wp*.09+4.));
-      // linii albe pe marginea pistei și locuri de parcare în paddock
-      float w = fwidth(fd.g)+.004, ln = smoothstep(.09+w,.09-w,abs(fd.g+.3))*step(fd.r,-.1);
-      vec2 pk = wp-vec2(${PADDOCK.x + 8}., ${PADDOCK.z - 14}.); float w2=fwidth(wp.x)+fwidth(wp.y)+.004;
-      if(abs(pk.x)<30. && abs(pk.y)<2.6 && fd.g>1.) ln=max(ln, smoothstep(.06+w2,.06-w2,abs(mod(pk.x+1.5,3.)-1.5)));
-      vec2 sl = wp-vec2(-8.,-68.2); if(abs(sl.x)<.8&&fd.g<-.4) ln=max(ln, step(.5,fract(floor(sl.x/.4)*.5+floor(sl.y/.4)*.5)));
-      asp = mix(asp, vec3(.62,.62,.59), ln*(.55+.4*a1.r)*(1.-rub*.45));
-      vec3 g1 = texture2D(tGrass, wp*.31).rgb, g2 = texture2D(tGrass, wp.yx*.071+.2).rgb;
-      vec3 grs = mix(g1, g2, .35+.3*big); float lum = dot(grs, vec3(.3,.6,.1)); grs = mix(vec3(lum), grs, 1.1)*mix(vec3(.44,.7,.3), vec3(.6,.76,.42), big)*(.72+mid*.25);
-      float dirt = smoothstep(2.6,.1,fd.r+(mid-.5)*2.2)*.9; grs = mix(grs, texture2D(tDirt, wp*.4).rgb*vec3(.72,.66,.56), dirt);
-      ${night ? NIGHT_SNOW : ''}
+      ${night ? NIGHT_SNOW : DAY_GROUND}
       diffuseColor.rgb = mix(grs, asp, gAsp);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(1., mix(${night ? '.8,.3' : '.88,.64'},gWet)-a1.r*.06, gAsp);`)
-      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*mix(1.6,.8,gAsp);'));
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', night ? 'vec3 pk = texture2D(tPack, wp*.55).xyz*2.-1.; float nf = 1./(1.+vViewPosition.z*vViewPosition.z*.0008); mapN.xy = (mapN.xy*mix(1.35,.5,gAsp)+pk.xy*mix(.25,.62,gAsp)*(1.-gWet*.8))*nf;' : 'mapN.xy *= normalScale*mix(1.6,.8,gAsp);') + (night ? '\n{ vec2 hd = uHead-wp; normal = normalize(normal+normalize((viewMatrix*vec4(hd.x, 0., hd.y, 0.)).xyz)*.13*smoothstep(3., 14., length(hd))); } // zăpada afânată întoarce lumina și la unghi razant' : ''));
   };
   // plasă de teren: deasă aproape, uv în metri
   const tn = 190, tg = new THREE.PlaneGeometry(1200, 1200, tn, tn); tg.rotateX(-PI / 2);
   { const p = tg.attributes.position, u = tg.attributes.uv; for (let i = 0; i < p.count; i++) { const w = (q) => q * (0.42 + 0.58 * (Math.abs(q) / 600) ** 1.5), x = w(p.getX(i)), z = w(p.getZ(i)); p.setXYZ(i, x, height(x, z), z); u.setXY(i, x * 0.36, z * 0.36); } tg.computeVertexNormals(); }
-  const ground = new THREE.Mesh(tg, gm); ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(tg, gm); ground.receiveShadow = true; ground.renderOrder = 5; scene.add(ground);
 
   const S = (o) => new THREE.MeshStandardMaterial(o);
   const banner = bannerTexture(); banner.wrapS = THREE.RepeatWrapping;
@@ -282,15 +288,21 @@ export function createWorld(renderer, quality, T, night = false) {
     }
   }
   const rail = new THREE.Mesh(mergeGeometries(rails), M.rail); rail.castShadow = rail.receiveShadow = true; scene.add(rail);
-  const inst = (g, m, list, set, cast = true) => { const I = new THREE.InstancedMesh(g, m, list.length), o = new THREE.Object3D(); list.forEach((p, i) => { o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); set(o, p, i, I); o.updateMatrix(); I.setMatrixAt(i, o.matrix); }); I.castShadow = cast; I.receiveShadow = true; I.computeBoundingSphere(); scene.add(I); return I; };
+  // obiectele repetate sunt împărțite pe pătrate de teren, ca placa grafică să primească doar ce e în cadru
+  const inst = (g, m, list, set, cast = true, cell = 140) => {
+    const all = new THREE.Group(), o = new THREE.Object3D(), cells = new Map(), M4 = [], pos = V(0, 0, 0);
+    list.forEach((p, i) => { o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); const col = {}; set(o, p, i, { setColorAt: (_, c) => { col.c = c.clone(); } }); o.updateMatrix(); M4[i] = [o.matrix.clone(), col.c]; pos.setFromMatrixPosition(o.matrix); const k = Math.floor(pos.x / cell) + ',' + Math.floor(pos.z / cell); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); });
+    for (const ids of cells.values()) { const I = new THREE.InstancedMesh(g, m, ids.length); ids.forEach((i, j) => { I.setMatrixAt(j, M4[i][0]); if (M4[i][1]) I.setColorAt(j, M4[i][1]); }); I.castShadow = cast; I.receiveShadow = true; I.computeBoundingSphere(); all.add(I); }
+    scene.add(all); return all;
+  };
   inst(new THREE.BoxGeometry(0.09, 0.8, 0.14).translate(0, 0.38, 0), M.post, posts, (o, p) => { o.position.set(p[0], 0, p[1]); o.rotation.y = p[2]; });
-  { const g = new THREE.TorusGeometry(0.22, 0.105, 5, 10).rotateX(PI / 2), c = [new THREE.Color(0x8e1410), new THREE.Color(0xc9c7c0)]; inst(g, night ? snowOn(S({ color: 0xffffff, roughness: 0.85 }), 0.9) : S({ color: 0xffffff, roughness: 0.85 }), tyres, (o, p, i, I) => { o.position.set(p[0], p[1], p[2]); I.setColorAt(i, c[p[3]]); }, false); }
+  { const g = new THREE.TorusGeometry(0.22, 0.105, 4, quality.lod ? 7 : 10).rotateX(PI / 2), c = [new THREE.Color(0x8e1410), new THREE.Color(0xc9c7c0)]; inst(g, night ? snowOn(S({ color: 0xffffff, roughness: 0.85 }), 0.9) : S({ color: 0xffffff, roughness: 0.85 }), tyres, (o, p, i, I) => { o.position.set(p[0], p[1], p[2]); I.setColorAt(i, c[p[3]]); }, false); }
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(banners.flatMap((b) => b.slice(0, 3)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(banners.flatMap((b) => b.slice(3, 5)), 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(banners.flatMap((b) => [b[5], 0, b[6]]), 3)); const m = new THREE.Mesh(g, M.banner); m.castShadow = m.receiveShadow = true; scene.add(m); }
 
   // nămeți strânși lângă parapet
   if (night) {
     const banks = contours(F.all, WALL - 0.3).map((L) => { const a = L[0], n = L[1]; if (sdf(a[0] + (n[1] - a[1]) * 0.3, a[1] - (n[0] - a[0]) * 0.3) > sdf(a[0], a[1])) L = L.slice().reverse(); const g = sweepPlan(L.filter((p) => !inBuilding(...p)), [[-0.7, -0.05], [0.95, -0.05], [0.7, 0.13], [0.35, 0.3], [0, 0.38], [-0.4, 0.34], [-0.7, 0.2]], { capEnds: false, crease: 1.5 }); const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, p.getY(i) * (0.45 + vnoise(p.getX(i) * 0.55, p.getZ(i) * 0.55) * 1.1)); g.computeVertexNormals(); return g; });
-    const m = new THREE.Mesh(mergeGeometries(banks), S({ color: 0xc9d0da, roughness: 0.95, normalMap: T.normal })); m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Mesh(mergeGeometries(banks), S({ color: 0xc9d0da, roughness: 0.95, normalMap: T.packN, normalScale: new THREE.Vector2(1.3, 1.3) })); m.receiveShadow = true; scene.add(m);
   }
 
   /* boxe, containere, portal, tribună */
@@ -361,7 +373,7 @@ export function createWorld(renderer, quality, T, night = false) {
     const im = night ? new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xb0b4ba }) : new THREE.MeshBasicMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xc8c8c8 });
     // imaginea are culoarea înmulțită cu transparența; o împărțim la loc, altfel copacii au contur negru
     im.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb /= max(diffuseColor.a, .05);'); };
-    const I = inst(ig, im, far[kind], (o, p, i, J) => { setT(o, p); const c = 0.62 + (i * 0.37 % 1) * 0.4; J.setColorAt(i, new THREE.Color(c, c, c * 0.95)); }, false); I.receiveShadow = false;
+    const I = inst(ig, im, far[kind], (o, p, i, J) => { setT(o, p); const c = 0.62 + (i * 0.37 % 1) * 0.4; J.setColorAt(i, new THREE.Color(c, c, c * 0.95)); }, false, 170); I.children.forEach((q) => { q.receiveShadow = false; q.layers.enable(1); });
   }
   if (quality.grass && !night) {
     const L = []; for (let i = 0; i < quality.grass * 6 && L.length < quality.grass; i++) { const p = F.S[Math.floor(rand() * F.n)], s = rand() < 0.5 ? 1 : -1, e = p.w + 1.4 + rand() ** 1.4 * 13, x = p.x + p.tz * s * e, z = p.z - p.tx * s * e, d = sdf(x, z); if (d > 1.6) L.push([x, d < 9 ? 0 : height(x, z), z, rand() * 6.28, (0.55 + rand() * 0.7) * (d > WALL ? 1.35 : 0.65)]); }
@@ -379,8 +391,12 @@ export function createWorld(renderer, quality, T, night = false) {
   const updateCones = (dt) => { let ch = false; C.forEach((c, i) => { if (!c.moved) return; ch = true; c.x += c.vx * dt; c.z += c.vz * dt; c.y += c.vy * dt; c.vy -= 9.8 * dt; if (c.y < 0) { c.y = 0; c.vy *= -0.3; c.vx *= 1 - 3 * dt; c.vz *= 1 - 3 * dt; } c.tilt = Math.min(PI / 2 - 0.2, c.tilt + c.vt * dt); if (Math.hypot(c.vx, c.vz) < 0.1 && c.y < 0.01) { c.vx = c.vz = 0; c.moved = false; } co.position.set(c.x, c.y + Math.sin(c.tilt) * 0.12, c.z); co.rotation.set(c.tilt, c.dir, 0, 'YXZ'); co.updateMatrix(); coneMesh.setMatrixAt(i, co.matrix); }); if (ch) coneMesh.instanceMatrix.needsUpdate = true; };
   updateCones(0);
 
+  // stratul 1 = ce se vede în oglindă; restul decorului nu se mai mută, deci nu-i mai recalculăm pozițiile
+  for (const o of [ground, sky, rail, kerb, lamps.points]) o?.layers.enable(1); scene.children.forEach((o) => { if (o.material === M.banner || o.material === M.wall || o.material === M.door) o.layers.enable(1); });
+  scene.updateMatrixWorld(true); scene.traverse((o) => { if (o !== sky && o !== coneMesh && o !== scene) o.matrixAutoUpdate = false; });
+
   return {
-    group: scene, sky, lamps, sdf, trackD, height, cones: C, resetCones, updateCones, field: F,
+    group: scene, sky, lamps, headAt, sdf, trackD, height, cones: C, resetCones, updateCones, field: F,
     grad(x, z) { const e = 0.6, gx = sdf(x + e, z) - sdf(x - e, z), gz = sdf(x, z + e) - sdf(x, z - e), l = Math.hypot(gx, gz) || 1; return [gx / l, gz / l]; },
     surfaceAt(x, z) { const i = Math.round(x - X0), j = Math.round(z - Z0); if (i < 1 || j < 1 || i >= NX || j >= NZ) return 2; const d = sdf(x, z); if (d > -0.1 && d < 1.05 && kerbs[j * NX + i]) return 1; return d < 0 ? 0 : 2; },
   };
