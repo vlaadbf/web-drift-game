@@ -1,1 +1,44 @@
-# web-drift-game
+# Drift E30
+
+Simulator de drift în browser, cu un BMW E30 coupé și o pistă de drift. Mergi cu pilotul până la mașină, te urci, pornești motorul și derapezi. Merge pe telefon (se poate adăuga pe ecranul principal și funcționează offline) și pe calculator.
+
+## Pornire locală
+
+Nu are pas de compilare. Orice server static e bun:
+
+```
+python3 -m http.server 8000
+```
+
+Apoi deschide `http://localhost:8000`.
+
+## Publicare pe GitHub Pages
+
+Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)`. Pentru un repo privat, GitHub cere un plan plătit; cu planul gratuit repo-ul trebuie să fie public.
+
+## Comenzi
+
+| | Calculator | Telefon |
+|---|---|---|
+| Mers / condus | WASD sau săgeți | manetă / volan și pedale pe ecran, sau înclinare |
+| Urcă, coboară | F | butonul de jos |
+| Pornește motorul | G | START |
+| Frână de mână | Space | pedala roșie |
+| Cameră (spate, interior, capotă, orbită) | C | Cameră |
+| Trepte (cutie manuală) | Q / E | − / + |
+| Ambreiaj | V | |
+| Faruri, reașezare | L, R | Faruri, Reset |
+
+Merge și cu gamepad.
+
+## Structură
+
+- `src/car.js` – mașina, modelată din cod (caroserie, uși, interior, roți)
+- `src/physics.js` – anvelope, motor, ambreiaj, cutie, transfer de greutate; nu depinde de grafică
+- `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
+- `src/human.js` – pilotul, cu cinematică inversă
+- `src/audio.js` – sunet sintetizat
+- `src/main.js` – bucla jocului, camere, meniu, punctaj
+- `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
+
+Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`).

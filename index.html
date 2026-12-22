@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Drift E30</title>
+<meta name="description" content="Simulator de drift cu un BMW E30: te urci în mașină, pornești motorul și derapezi. Merge pe telefon și pe calculator.">
+<meta name="theme-color" content="#0d0f12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Drift E30">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud" hidden>
+  <div id="score"><div id="combo"></div><div id="total">0</div></div>
+  <div id="msg"></div>
+  <canvas id="map" width="240" height="200"></canvas>
+  <div id="dash"><div id="gear">N</div><div><div id="kmh">0</div><small>km/h</small></div><div id="rev"><i></i></div></div>
+  <div id="prompt"></div>
+  <div id="top">
+    <button data-act="menu" aria-label="Meniu">☰</button>
+    <button data-act="camera" class="car">Cameră</button>
+    <button data-act="lights" class="car">Faruri</button>
+    <button data-act="reset" class="car">Reset</button>
+  </div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <div id="steer" class="car"><svg viewBox="-50 -50 100 100"><g id="rim" fill="none" stroke="currentColor"><circle r="42" stroke-width="8"/><path d="M-38 4 L-10 2 M38 4 L10 2 M0 12 V38" stroke-width="9"/><circle r="11" fill="currentColor"/><path d="M0 -46 V-38" stroke="#e0301e" stroke-width="7"/></g></svg></div>
+    <div id="pedals" class="car">
+      <div class="pad" data-pad="hand">Frână<br>de mână</div>
+      <div class="pad" data-pad="brake">Frână</div>
+      <div class="pad" data-pad="gas">Accel.</div>
+    </div>
+    <div id="gears" class="car manual"><button data-act="down">−</button><button data-act="up">+</button></div>
+    <button id="run" class="foot" data-pad="run">Aleargă</button>
+  </div>
+  <button id="engine" class="car" data-act="engine"><b>START</b><small>motor</small></button>
+  <button id="use" data-act="use" hidden></button>
+</div>
+
+<div id="menu">
+  <div class="card">
+    <h1>DRIFT <em>E30</em></h1>
+    <p id="load">Se construiește mașina…</p>
+    <div id="bar"><i></i></div>
+    <div id="opts" hidden>
+      <fieldset><legend>Culoare</legend><div id="paints"></div></fieldset>
+      <fieldset><legend>Cutie de viteze</legend><div class="seg" data-opt="gearbox"><button value="auto">Automată</button><button value="manual">Manuală</button></div></fieldset>
+      <fieldset><legend>Motor</legend><div class="seg" data-opt="power"><button value="1">Serie, 171 CP</button><button value="1.45">Drift, 250 CP</button><button value="1.9">Turbo, 325 CP</button></div></fieldset>
+      <fieldset><legend>Asistență la drift</legend><div class="seg" data-opt="assist"><button value="on">Pornită</button><button value="off">Oprită</button></div></fieldset>
+      <fieldset class="touch-only"><legend>Direcție pe telefon</legend><div class="seg" data-opt="steer"><button value="wheel">Volan pe ecran</button><button value="tilt">Înclinare</button></div></fieldset>
+      <fieldset><legend>Grafică</legend><div class="seg" data-opt="quality"><button value="low">Mică</button><button value="med">Medie</button><button value="high">Mare</button></div></fieldset>
+      <fieldset><legend>Sunet</legend><div class="seg" data-opt="sound"><button value="on">Pornit</button><button value="off">Oprit</button></div></fieldset>
+    </div>
+    <button id="play" hidden>Intră în joc</button>
+    <button id="install" class="ghost" hidden>Adaugă pe ecranul telefonului</button>
+    <p id="ios" hidden>Pe iPhone: în Safari apasă <b>Partajare</b>, apoi <b>Adaugă la ecranul principal</b>. Jocul se deschide apoi pe tot ecranul și merge și fără internet.</p>
+    <details id="keys" class="desk-only"><summary>Taste</summary><dl>
+      <dt>W A S D / săgeți</dt><dd>mers; accelerație, frână, volan</dd><dt>F</dt><dd>urcă / coboară</dd><dt>G</dt><dd>pornește / oprește motorul</dd><dt>Space</dt><dd>frână de mână</dd><dt>C</dt><dd>schimbă camera</dd><dt>Q / E</dt><dd>treaptă jos / sus</dd><dt>V</dt><dd>ambreiaj</dd><dt>L</dt><dd>faruri</dd><dt>R</dt><dd>reașază mașina</dd><dt>Shift</dt><dd>aleargă</dd><dt>Mouse</dt><dd>privește în jur</dd></dl></details>
+  </div>
+</div>
+<div id="rotate"><div>⟳</div>Întoarce telefonul pe orizontală</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
