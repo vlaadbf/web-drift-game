@@ -20,18 +20,18 @@ Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)`. Pe
 
 | | Calculator | Telefon |
 |---|---|---|
-| Mers / condus | WASD sau săgeți | săgeți pe ecran (din meniu: volan sau înclinare) |
-| Urcă, coboară | F | butonul de jos |
+| Mers / condus | WASD sau săgeți | săgeți pe ecran |
+| Urcă, coboară | F | „Urcă în mașină”, iar din mașină butonul cu ușă, sus în stânga |
 | Pornește motorul | G | START |
 | Frână de mână | Space | pedala roșie |
-| Cameră (spate, interior, capotă, orbită) | C | Cameră |
-| Trepte (cutie manuală) | Q / E | − / + |
+| Cameră (spate, interior, capotă, orbită) | C | butonul cu aparat foto |
 | Ambreiaj | V | |
-| Faruri, reașezare | L, R | Faruri, Reset |
+| Reașezare pe pistă | R | săgeata rotundă |
+| Faruri | L | |
 
 Merge și cu gamepad.
 
-Din meniu alegi harta: *Arena* sau *Ebisu Minami*, și vremea: *Noapte, zăpadă* (implicit, aderență mică) sau *Zi, uscat*.
+Pe ecranul de start alegi harta și apeși JOACĂ. Culoarea mașinii, vremea și sunetul sunt sub butonul din dreapta sus. Grafica are o singură treaptă, cea mare; rezoluția se reglează singură dacă telefonul nu ține pasul.
 
 ## Structură
 
@@ -41,6 +41,7 @@ Din meniu alegi harta: *Arena* sau *Ebisu Minami*, și vremea: *Noapte, zăpadă
 - `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
 - `src/maps.js` – hărțile: traseu, padoc, locul de pornire
 - `src/ebisu.js`, `src/japan.js` – cursul de sud (Minami) de la Ebisu: date reale (traseu, clădiri, relief) și decorul; `tools/build_ebisu.py` generează `src/ebisu.js` din `tools/ebisu_osm.json`
+- `src/life.js` – spectatorii, steagurile, mașinile parcate și corturile
 - `src/human.js` – personajul: schelet, mers, cinematică inversă; `tools/build_human.py` îi generează fișierele din `assets/human`
 - `src/fx.js`, `src/film.js` – fum, urme, ninsoare; aer luminat de faruri, umbre de contact, mișcare estompată, claritate și granulație
 - `src/audio.js` – sunet sintetizat

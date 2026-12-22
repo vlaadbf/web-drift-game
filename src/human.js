@@ -123,12 +123,24 @@ export class Human {
   }
 
   static stand(t = 0) {
-    const b = Math.sin(t * 1.6) * 0.003, sway = Math.sin(t * 0.47) * 0.012, l = Math.sin(t * 0.31) * Math.sin(t * 0.73);
-    return { yaw: 0, hip: V(0.012 + sway, 1.004 + b, 0), lean: 0.015 + b, look: 0.03, lookYaw: l * 0.3, tilt: -sway * 0.8, twist: l * 0.05, hipYaw: 0, hipRoll: sway * 1.5, sit: 0.35, knees: 0, handL: V(0.285, 0.935 + b, 0.045), handR: V(-0.275, 0.935 + b, 0.03), dirL: V(0, 0, 0), dirR: V(0, 0, 0), palmL: V(0, 0, 0), palmR: V(0, 0, 0), footL: V(0.125, 0.09, 0.05), footR: V(-0.115, 0.09, -0.03), toeL: 0, toeR: 0, bendL: 0, bendR: 0, elbow: 0.1, grip: 0.12 };
+    // greutatea trece încet de pe un picior pe altul, privirea se plimbă
+    const b = Math.sin(t * 1.6) * 0.004, q = Math.sin(t * 0.42), sway = q * (1.4 - 0.4 * q * q) * 0.024, l = Math.sin(t * 0.31) * Math.sin(t * 0.73);
+    return { yaw: 0, hip: V(0.012 + sway, 1.004 + b, 0), lean: 0.015 + b, look: 0.03, lookYaw: l * 0.45, tilt: -sway * 1.1, twist: l * 0.09, hipYaw: 0, hipRoll: sway * 1.9, sit: 0.35, knees: 0, handL: V(0.285, 0.935 + b, 0.045), handR: V(-0.275, 0.935 + b, 0.03), dirL: V(0, 0, 0), dirR: V(0, 0, 0), palmL: V(0, 0, 0), palmR: V(0, 0, 0), footL: V(0.125, 0.09, 0.05), footR: V(-0.115, 0.09, -0.03), toeL: 0, toeR: 0, bendL: 0, bendR: 0, elbow: 0.1, grip: 0.12 };
   }
 
-  walk(dt, speed, t) {
-    this.move += (Math.min(1, speed / 1.1) - this.move) * Math.min(1, dt * 8);
+  /** Gesturi când stă pe loc: își freacă mâinile (noaptea, la frig) sau le pune în șold. */
+  idle(p, dt, t, cold) {
+    const c = t % 13, on = smooth(4, 4.7, c) - smooth(8.4, 9.2, c); this.fidget = (this.fidget || 0) + ((this.move < 0.08 ? on : 0) - (this.fidget || 0)) * Math.min(1, dt * 7); const k = this.fidget; if (k < 0.004) return p;
+    const r = Math.sin(t * 13) * 0.035, q = { ...p, elbow: 0.45, grip: 0.1 };
+    if (cold) Object.assign(q, { handL: V(0.035, 1.2 + r, 0.3), handR: V(-0.035, 1.2 - r, 0.3), dirL: V(-0.35, 0.7, 0.5), dirR: V(0.35, 0.7, 0.5), palmL: V(-1, 0, 0), palmR: V(1, 0, 0), look: 0.16, lean: 0.05 });
+    else Object.assign(q, { handL: V(0.2, 1.06, 0.03), handR: V(-0.2, 1.06, 0.03), dirL: V(-0.7, -0.3, 0.5), dirR: V(0.7, -0.3, 0.5), palmL: V(-0.6, 0, -0.5), palmR: V(0.6, 0, -0.5), elbow: 1.3, twist: Math.sin(t * 0.9) * 0.08 });
+    return lerpPose(p, q, k);
+  }
+
+  walk(dt, speed, t, turn = 0, cold = false) {
+    // corpul se apleacă în față la plecare, pe spate la oprire și spre interior când se întoarce din mers
+    const acc = (speed - (this.v0 ?? speed)) / Math.max(dt, 1e-3); this.v0 = speed; this.acc = (this.acc || 0) + (Math.max(-6, Math.min(6, acc)) - (this.acc || 0)) * Math.min(1, dt * 7); this.bank = (this.bank || 0) + (Math.max(-3, Math.min(3, turn)) * Math.min(1, speed / 3) - (this.bank || 0)) * Math.min(1, dt * 6);
+    this.move += (Math.min(1, speed / 1.1) - this.move) * Math.min(1, dt * 6);
     const run = smooth(2.3, 4, speed), amp = lerp(lerp(0.72, 1.06, smooth(0.6, 2.2, speed)), 1, run), cycle = lerp(1.42 * amp, 2.75, run); this.phase += dt * speed / cycle * 2 * PI;
     const u = this.phase / (2 * PI), G = (k, x) => lerp(cyc(GAIT.walk[k], x), cyc(GAIT.run[k], x), run) * RAD, base = Human.stand(t), w = { ...base }, L1 = this.R.L.leg.l1, L2 = this.R.L.leg.l2, H = [];
     // cinematică directă pentru picioare; bazinul coboară cât să atingă solul talpa cea mai joasă
@@ -144,7 +156,8 @@ export class Human {
       const sw = G('arm', x) * amp, el = G('elbow', x), A = this.R.L.arm, sy = this.hipS + 0.468, up = V(g * 0.225, sy - Math.cos(sw) * A.l1, Math.sin(sw) * A.l1 + 0.02);
       w['hand' + s] = V(up.x + g * lerp(0.035, -0.09, run), up.y - Math.cos(sw + el) * A.l2, up.z + Math.sin(sw + el) * A.l2 + w.lean * 0.4);
     });
-    this.apply(lerpPose(base, w, this.move));
+    w.lean += this.acc * 0.022; w.look -= this.acc * 0.012; w.tilt -= this.bank * 0.055; w.hip.x += this.bank * 0.03; w.lookYaw += this.bank * 0.16; w.twist += this.bank * 0.05;
+    this.apply(lerpPose(this.idle(base, dt, t, cold), w, this.move));
   }
 
   /** Poza de condus, în spațiul caroseriei. */

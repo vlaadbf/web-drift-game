@@ -140,8 +140,18 @@ function nightSky() {
 }
 
 /** Zăpadă așezată pe fețele orientate în sus, pentru orice material standard. */
-function snowOn(m, amount = 1, leafy = false) {
-  const prev = m.onBeforeCompile;
+/** Timpul vântului, comun frunzelor, ierbii și steagurilor. */
+export const WIND = { value: 0 };
+export function windy(m, kind) {
+  const prev = m.onBeforeCompile, k = { leaf: `float a = min(1.,position.y*.13)*.09; transformed.xz += a*(vec2(sin(wT*1.3+wP.x*.09+wP.z*.05),cos(wT*1.1+wP.z*.08))+.35*vec2(sin(wT*4.1+position.x*3.+wP.x),cos(wT*3.7+position.z*3.)));`,
+    grass: `float a = max(0.,position.y)*.3; transformed.xz += a*vec2(sin(wT*2.2+wP.x*.35+wP.z*.2),cos(wT*1.9+wP.z*.33));`,
+    flag: `float a = position.z; transformed.x += a*(sin(wT*6.5-a*7.+position.y*1.3+wP.x+wP.z)*.2+sin(wT*2.1+wP.x)*.28); transformed.z *= .96;` }[kind];
+  m.onBeforeCompile = (s, r) => { prev?.call(m, s, r); s.uniforms.wT = WIND; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wT;').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ vec3 wP = vec3(0.);\n#ifdef USE_INSTANCING\nwP = instanceMatrix[3].xyz;\n#endif\n${k} }`); };
+  m.customProgramCacheKey = () => 'vânt' + kind + (prev ? 'p' : '') + (kind === 'grass' ? 'g' : ''); return m;
+}
+
+export function snowOn(m, amount = 1, leafy = false) {
+  const prev = m.onBeforeCompile, was = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : prev ? 'f' : '';
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r); s.uniforms.tNoise = NOISE;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 sWp; varying vec3 sWn;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -155,7 +165,7 @@ function snowOn(m, amount = 1, leafy = false) {
       .replace('#include <color_fragment>', `#include <color_fragment>
       { float n = vn(sWp.xz*${leafy ? '3.1' : '2.2'}+sWp.y*1.7)*.6+vn(sWp.zx*9.+sWp.y*5.)*.4; float k = smoothstep(${leafy ? '.1,.75' : '.35,.75'}, normalize(sWn).y+(n-.5)*${leafy ? '1.1' : '.5'})*${amount.toFixed(2)}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8,.83,.88), k); }`);
   };
-  m.customProgramCacheKey = () => 'snow' + amount + leafy + (prev ? 'f' : ''); return m;
+  m.customProgramCacheKey = () => 'snow' + amount + leafy + (was || ''); return m;
 }
 
 const NIGHT_SNOW = `
@@ -400,7 +410,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   /* vegetație */
   // frunzele sunt planuri subțiri: păstrăm normala dinspre exterior pe ambele fețe, altfel spatele iese negru
   const foliage = (m) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); }; return m; };
-  const leafMat = (kind) => foliage(S({ map: T.leaf[kind], alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95, color: night ? new THREE.Color(0.75, 0.75, 0.75) : kind === 'oak' ? new THREE.Color(1.35, 1.5, 1.2) : new THREE.Color(1.3, 1.35, 1.25) }));
+  const leafMat = (kind) => windy(foliage(S({ map: T.leaf[kind], alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95, color: night ? new THREE.Color(0.75, 0.75, 0.75) : kind === 'oak' ? new THREE.Color(1.35, 1.5, 1.2) : new THREE.Color(1.3, 1.35, 1.25) })), 'leaf');
   const lm = { oak: leafMat('oak'), pine: leafMat('pine') }, bark = { oak: S({ map: T.bark.oak, roughness: 1 }), pine: S({ map: T.bark.pine, color: 0xb0a8a0, roughness: 1 }) };
   const cards = (kind) => {
     const g = [], r = rng(kind === 'oak' ? 9 : 17), q = new THREE.Object3D();
@@ -443,7 +453,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
     const g = new THREE.PlaneGeometry(0.75, 0.3).translate(0, 0.14, 0), gg = mergeGeometries([g, g.clone().rotateY(1.57)]), n = gg.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
     const bm = foliage(S({ map: T.blades, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1, color: land ? new THREE.Color(2, 2.15, 1.4) : 0xd6dcb8 })), ob = bm.onBeforeCompile;
     // de departe, pixelii transparenți (negri) întunecă firele: împărțim culoarea la transparență
-    bm.onBeforeCompile = (q) => { ob(q); q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb /= max(diffuseColor.a, .1);'); }; bm.customProgramCacheKey = () => 'blades';
+    bm.onBeforeCompile = (q) => { ob(q); q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb /= max(diffuseColor.a, .1);'); }; windy(bm, 'grass');
     inst(gg, bm, L, setT, false);
   }
 
@@ -461,9 +471,11 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   for (const o of [ground, sky, rail, kerb, lamps.points]) o?.layers.enable(1); scene.children.forEach((o) => { if (o.material === M.banner || o.material === M.wall || o.material === M.door) o.layers.enable(1); });
   scene.updateMatrixWorld(true); scene.traverse((o) => { if (o !== sky && o !== coneMesh && o !== scene) o.matrixAutoUpdate = false; });
 
+  // obstacole pe care le adaugă decorul (mașini parcate, corturi): dreptunghiuri rotite, tratate ca pereți
+  const solids = [], wallD = (x, z) => { let d = wallS(x, z) - WALL; for (const o of solids) { const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > 25) continue; const a = Math.abs(dx * o.c - dz * o.s) - o.hx, b = Math.abs(dx * o.s + dz * o.c) - o.hz; d = Math.max(d, -(a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b))); } return d; };
   return {
-    group: scene, map, wall: WALL, wallD: (x, z) => wallS(x, z) - WALL, sky, lamps, headAt, sdf, trackD, height, cones: C, resetCones, updateCones, field: F,
-    grad(x, z) { const e = 0.6, gx = wallS(x + e, z) - wallS(x - e, z), gz = wallS(x, z + e) - wallS(x, z - e), l = Math.hypot(gx, gz) || 1; return [gx / l, gz / l]; },
+    group: scene, map, wall: WALL, wallD, solids, free: (x, z, m) => !land || !land.built(x, z, m), sky, lamps, headAt, sdf, trackD, height, cones: C, resetCones, updateCones, field: F,
+    grad(x, z) { const e = 0.6, gx = wallD(x + e, z) - wallD(x - e, z), gz = wallD(x, z + e) - wallD(x, z - e), l = Math.hypot(gx, gz) || 1; return [gx / l, gz / l]; },
     surfaceAt(x, z) { const i = Math.round(x - X0), j = Math.round(z - Z0); if (i < 1 || j < 1 || i >= NX || j >= NZ) return 2; const d = sdf(x, z); if (d > -0.1 && d < 1.05 && kerbs[j * NX + i]) return 1; return d < 0 ? 0 : 2; },
   };
 }
