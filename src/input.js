@@ -61,7 +61,7 @@ export class Input {
     const K = this.keys, k = (...c) => c.some((q) => K.has(q)) ? 1 : 0, o = { throttle: k('KeyW', 'ArrowUp'), brake: k('KeyS', 'ArrowDown'), hand: k('Space'), clutch: k('KeyV'), run: k('ShiftLeft', 'ShiftRight') || this.pads.run };
     const L = k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight') + (this.pads.left || 0) - (this.pads.right || 0); o.mx = clamp(-L + this.stick.x, -1, 1);
     // tastele sunt 0/1, deci volanul virează progresiv, mai lent la viteză mare
-    const rate = (L === 0 || Math.sign(L) !== Math.sign(this.kSteer) ? 6.5 : 3.6) / (1 + speed * 0.018); this.kSteer += clamp(L - this.kSteer, -rate * dt, rate * dt);
+    const rate = (L === 0 || Math.sign(L) !== Math.sign(this.kSteer) ? 6 : 2.8) / (1 + speed * 0.018); this.kSteer += clamp(L - this.kSteer, -rate * dt, rate * dt);
     o.steer = this.kSteer;
     if (this.touch && this.mode !== 'arrows') { let t = this.touchSteer; if (this.mode === 'tilt' && this.tilt !== null) { const q = this.tilt / 28; t = Math.sign(q) * Math.max(0, Math.abs(q) - 0.05); } o.steer += Math.sign(t) * Math.abs(t) ** 1.25; }
     o.throttle = Math.max(o.throttle, this.pads.gas || 0); o.brake = Math.max(o.brake, this.pads.brake || 0); o.hand = Math.max(o.hand, this.pads.hand || 0);

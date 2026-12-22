@@ -86,7 +86,7 @@ function action(a) {
   if (a === 'menu') { if (G.playing) openMenu(); else if (G.started) play(); return; }
   if (!G.playing) return; sound.unlock();
   const inCar = G.mode === 'drive';
-  if (a === 'use') { if (G.mode === 'foot' && nearDoor()) enter(); else if (inCar) { if (phys.speed > 1.2) say('Oprește mașina înainte să cobori'); else leave(); } }
+  if (a === 'use') { if (G.mode === 'foot' && nearDoor()) enter(); else if (inCar) { if (phys.speed > 6) say('Încetinește ca să poți coborî'); else G.stopping = true; } }
   if (!inCar) return;
   if (a === 'camera') { G.cam = CAMS[(CAMS.indexOf(G.cam) + 1) % CAMS.length]; G.lookYaw = G.lookPitch = 0; blendCam(0.35); say(CAM_NAMES[G.cam], 1.1); }
   if (a === 'engine') toggleEngine();
@@ -284,7 +284,7 @@ function hud() {
   $('#total').textContent = score.total || opt.best ? `Total ${score.total.toLocaleString('ro-RO')} · Record ${opt.best.toLocaleString('ro-RO')}` : '';
   mg.clearRect(0, 0, 240, 200); mg.drawImage(base, 0, 0); const dot = (x, z, c, s) => { mg.fillStyle = c; mg.beginPath(); mg.arc(...mp(x, z), s, 0, 7); mg.fill(); }; dot(phys.x, phys.z, '#e0301e', 7); if (G.mode === 'foot') dot(me.x, me.z, '#2f8cff', 5);
   const e = $('#engine'); e.classList.toggle('on', phys.engine === 'run'); e.classList.toggle('crank', phys.engine === 'crank' || G.ignT > 0); e.firstElementChild.textContent = phys.engine === 'run' ? 'STOP' : 'START';
-  const u = $('#use'); if (G.mode === 'drive') { const s = phys.speed < 1.2; u.hidden = !s; if (s) u.textContent = input.touch ? 'Coboară' : 'Coboară (F)'; }
+  if (G.mode === 'drive') $('#use').hidden = true;
   const far = G.mode === 'foot' && !nearDoor() && Math.hypot(me.x - phys.x, me.z - phys.z) < 6; $('#prompt').textContent = far && msgT <= 0 ? 'Mergi la ușa șoferului (stânga)' : '';
 }
 
@@ -292,7 +292,11 @@ function hud() {
 function advance(dt) {
   G.t += dt; G.dt = dt; const c = input.read(dt, phys.speed);
   if (G.mode === 'foot') walk(dt, c); else if (G.mode === 'enter') sequence(dt);
-  const idle = { steer: 0, throttle: 0, brake: 0, hand: G.mode === 'drive' ? 0 : 1, clutch: 0 }, cc = G.mode === 'drive' ? c : idle;
+  const idle = { steer: 0, throttle: 0, brake: 0, hand: G.mode === 'drive' ? 0 : 1, clutch: 0 }, stop = G.stopping && G.mode === 'drive', cc = stop ? { ...idle, brake: phys.gear && phys.vx > 0 ? 1 : 0, hand: 1 } : G.mode === 'drive' ? c : idle;
+  // „Coboară” la viteză mică: mașina frânează singură, apoi șoferul coboară; accelerația anulează
+  if (G.stopping) { if (!stop || c.throttle > 0.1) G.stopping = false; else if (phys.speed < 0.4) { G.stopping = false; leave(); } }
+  // cine ține volanul și accelerația la maximum fără să alunece află, o singură dată, cum se intră în drift
+  if (G.mode === 'drive' && phys.drift) G.hint = -1; else if (G.mode === 'drive' && phys.assist && G.hint !== -1 && phys.speed > 8 && Math.abs(c.steer) > 0.9 && c.throttle > 0.9 && (G.hint = (G.hint || 0) + dt) > 1.2) { G.hint = -1; say(input.touch ? 'Pentru drift, atinge scurt frâna de mână în viraj' : 'Pentru drift, apasă scurt Space în viraj', 4); }
   if (G.mode !== 'menu' || G.started) { drive(dt, cc); const fx = effects(dt); roadFeel(dt, fx); if (G.mode === 'drive') scoring(dt); syncCar(dt, cc); cameras(dt); sound.update(phys, fx); } else { syncCar(dt, idle); cameras(dt); }
   world.updateCones(dt); world.sky.position.copy(camera.position); smoke.update(dt, camera.position); if (msgT > 0 && (msgT -= dt) <= 0) $('#msg').classList.remove('on'); if (G.mode !== 'menu') hud();
   if (NIGHT) { nightLights(dt); if (G.mode === 'foot' && (G.breath = (G.breath || 2) - dt) < 0) { G.breath = me.v > 3 ? 1.3 : 3; const s = Math.sin(me.yaw), k = Math.cos(me.yaw); for (let i = 0; i < 6; i++) smoke.emit(me.x + s * 0.2, 1.6, me.z + k * 0.2, s * (0.5 + Math.random() * 0.4), 0.05, k * (0.5 + Math.random() * 0.4), { size: 0.03, grow: 0.28, life: 1.1, alpha: 0.12 }); } }

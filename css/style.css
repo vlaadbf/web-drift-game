@@ -52,7 +52,6 @@ body.tilt #steer { display: none !important; }
 #gears button { width: 58px; height: 58px; border-radius: 12px; border: 1px solid var(--line); background: var(--glass); font-size: 26px; font-weight: 700; } #gears [data-act=up] { order: -1; }
 #run { position: absolute; right: calc(var(--r) + 14px); bottom: calc(var(--b) + 14px); width: 92px; height: 92px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); font-weight: 600; touch-action: none; }
 .is-touch #dash { right: 50%; transform: translateX(50%); padding: 6px 14px; } .is-touch #gear { font-size: 30px; } .is-touch #kmh { font-size: 25px; }
-.is-touch.driving #use { bottom: calc(var(--b) + 88px); min-height: 42px; }
 .is-touch.driving #engine:not(.on) { bottom: calc(var(--b) + 142px); }
 
 .is-touch.cockpit #dash { display: none; }
@@ -87,3 +86,6 @@ body:not(.is-touch) .touch-only, .is-touch .desk-only { display: none; }
 .night.cockpit #dash { display: none; } .night.cockpit #map, .night.cockpit #top { opacity: .35; }
 .night.cockpit #steer, .night.cockpit .pad { opacity: .6; }
 .credit { font-size: 12px; color: var(--dim); margin-top: 14px; } .credit a { color: inherit; }
+.tip { margin: 5px 0 0; color: var(--dim); font-size: 13px; }
+.is-touch.driving #score { top: calc(var(--t) + 46px); }
+.is-touch.driving #msg { margin-top: 34px; }
