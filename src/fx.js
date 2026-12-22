@@ -32,7 +32,7 @@ export class Smoke {
     const L = [];
     for (const p of this.list) {
       if (p.life <= 0) continue; p.life -= dt; if (p.life <= 0) continue;
-      const d = Math.exp(-dt * 1.7); p.vx = p.vx * d + 0.35 * dt; p.vz = p.vz * d + 0.2 * dt; p.vy = p.vy * d + (0.35 - p.fall) * dt; p.x += p.vx * dt; p.y = Math.max(p.s * 0.35, p.y + p.vy * dt); p.z += p.vz * dt;
+      const d = Math.exp(-dt * 1.7); p.vx = p.vx * d + 0.35 * dt; p.vz = p.vz * d + 0.2 * dt; p.vy = p.vy * d + (0.35 - p.fall) * dt; p.x += p.vx * dt; p.y = Math.max(p.s * 0.35 + (this.floor ? this.floor(p.x, p.z) : 0), p.y + p.vy * dt); p.z += p.vz * dt;
       p.s += p.grow * dt * (0.35 + 0.65 * p.life / p.max); p.r += p.w * dt; p.d = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2; L.push(p);
     }
     L.sort((a, b) => b.d - a.d);
@@ -42,8 +42,8 @@ export class Smoke {
 }
 
 export class Skids {
-  constructor(max) {
-    this.max = max; this.i = 0; this.last = [null, null, null, null];
+  constructor(max, ground = () => 0) {
+    this.max = max; this.i = 0; this.ground = ground; this.last = [null, null, null, null];
     const g = new THREE.BufferGeometry(); this.pos = new THREE.BufferAttribute(new Float32Array(max * 12), 3); this.col = new THREE.BufferAttribute(new Float32Array(max * 16), 4);
     const idx = []; for (let i = 0; i < max; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
     g.setAttribute('position', this.pos); g.setAttribute('color', this.col); g.setIndex(idx);
@@ -58,7 +58,7 @@ export class Skids {
     if (!L) { this.last[w] = a; return; }
     const dist = Math.hypot(x - L[5], z - L[6]); if (dist < 0.14) return; if (dist > 3) { this.last[w] = a; return; }
     const i = this.i, y = 0.009, c = dirt ? [0.06, 0.04, 0.02] : [0.006, 0.006, 0.007];
-    this.pos.setXYZ(i * 4, L[0], y, L[1]); this.pos.setXYZ(i * 4 + 1, L[2], y, L[3]); this.pos.setXYZ(i * 4 + 2, a[0], y, a[1]); this.pos.setXYZ(i * 4 + 3, a[2], y, a[3]);
+    [[L[0], L[1]], [L[2], L[3]], [a[0], a[1]], [a[2], a[3]]].forEach(([u, v], j) => this.pos.setXYZ(i * 4 + j, u, y + this.ground(u, v), v));
     for (let j = 0; j < 4; j++) this.col.setXYZW(i * 4 + j, ...c, j < 2 ? L[4] : alpha);
     this.pos.addUpdateRange(i * 12, 12); this.col.addUpdateRange(i * 16, 16); this.pos.needsUpdate = this.col.needsUpdate = true;
     this.i = (i + 1) % this.max; this.last[w] = a;

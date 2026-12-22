@@ -40,7 +40,6 @@ export function smokeTexture() {
   }, false, 1);
 }
 
-export function bannerTexture() {
-  const words = [['DRIFT ARENA', '#b3140f', '#fff'], ['E30 LEGENDS', '#0d1b3a', '#fff'], ['OVERSTEER', '#f0b400', '#111'], ['TOUGE CLUB', '#f4f4f2', '#b3140f'], ['SIDEWAYS', '#111315', '#f0b400'], ['ANVELOPE & FUM', '#0f5a3a', '#fff']];
+export function bannerTexture(words = [['DRIFT ARENA', '#b3140f', '#fff'], ['E30 LEGENDS', '#0d1b3a', '#fff'], ['OVERSTEER', '#f0b400', '#111'], ['TOUGE CLUB', '#f4f4f2', '#b3140f'], ['SIDEWAYS', '#111315', '#f0b400'], ['ANVELOPE & FUM', '#0f5a3a', '#fff']]) {
   return canvas(2048, 64, (g) => words.forEach(([w, bg, fg], i) => { const x = i * 2048 / 6; g.fillStyle = bg; g.fillRect(x, 0, 2048 / 6 + 1, 64); g.fillStyle = fg; g.font = 'italic 900 40px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(w, x + 1024 / 6, 34, 300); }));
 }
