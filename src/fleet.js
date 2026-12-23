@@ -69,6 +69,18 @@ export const FLEET = {
       dials: { layout: 'vw', ring: '#b4b8bc', glow: '#ff2a1c', needle: 0xff2a18, lcd: '#ff2a1c' }, wheel: { spokes: [[0.08, 0.04, 0.022], [PI - 0.08, 0.04, 0.022], [PI * 1.5 - 0.3, 0.032, 0.02], [PI * 1.5 + 0.3, 0.032, 0.02]], hub: [0.13, 0.12, 0.65], thick: 0.0175 },
     },
   },
+  e92: {
+    id: 'e92', name: 'BMW E92 M3', dir: 'e92', tex: [], info: { year: 2009, hp: 420, kg: 1580, drive: 'spate' },
+    paints: { alb: { name: 'Alpinweiß', color: 0xe5e7e7, metal: 0 }, negru: { name: 'Jerezschwarz', color: 0x090b10, metal: 0.42 }, rosu: { name: 'Melbournerot', color: 0x8a0d10, metal: 0.4 }, albastru: { name: 'Interlagosblau', color: 0x14234f, metal: 0.45 }, gri: { name: 'Spacegrau', color: 0x3a3e44, metal: 0.55 } },
+    wheelbase: 2.737, zF: 1.3685, zR: -1.3685, trackF: 1.54, trackR: 1.54, wheelR: 0.334, drop: 0, ...seated(V(0, 0, 0)),
+    hood: V(0, 1.05, 0.8), hinge: V(0.82, 0, 0.74), handle: V(0.9, 0.78, -0.45), out: 0.08, hull: [0.9, 2.2, -2.36], exhaust: V(0.5, 0.29, -2.35),
+    ws: { z: screen(1.561, -0.02, -0.825, -0.203, -0.172), x: [0.69, 0.57], y: [0.88, 1.28], bow: [0.04, 0.05] }, slim: [[0.2, 1], [0.6, 1], [0.85, 0.98], [1.1, 0.87], [1.3, 0.78]],
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.72, -0.62], arch: 1.3685, plate: 'CT 92 AND', plates: [[0.43, 2.222, 0, 0], [0.69, -2.36, 0, 1]], badges: [[0.735, 1.99, -1.0], [0.795, -2.328, 0, 0.034]], lamp: V(0.6, 0.6, 1.95), beam: 2.2, dial: { kmh: 330, step: 30, rpm: 9, red: 8.3 },
+    look: {
+      make: 'bmw', sill: 0.82, doors: 2, hump: [0.09, 0.61, 0.08], yaw: 0, screen: 'cowl', vents: 'rect', stack: ['vents', 'radio', 'clima'], seat: 0x141517, side: 0x111214, leather: true, stitch: 0x2c2d30, post: -0.62, rear: -0.08, decor: 0x26282b,
+      dials: { layout: 'pair', ring: '#9a9ea3', glow: '#f2f4f6', needle: 0xff4a18 }, wheel: { spokes: [[0.08, 0.036, 0.022], [PI - 0.08, 0.036, 0.022], [PI * 1.5, 0.04, 0.026, 'decor']], hub: [0.12, 0.11, 0.75], thick: 0.0185, keys: true },
+    },
+  },
   f30: {
     id: 'f30', name: 'BMW F30 328i Sport Line', dir: 'f30', tex: [], info: { year: 2012, hp: 245, kg: 1430, drive: 'spate' },
     paints: { rosu: { name: 'Melbourne Rot', color: 0x8e0c0e, metal: 0.4 }, negru: { name: 'Saphirschwarz', color: 0x0a0c10, metal: 0.42 }, alb: { name: 'Alpinweiß', color: 0xe5e7e7, metal: 0 }, albastru: { name: 'Estorilblau', color: 0x103a8c, metal: 0.45 }, gri: { name: 'Mineralgrau', color: 0x33373c, metal: 0.55 } },
