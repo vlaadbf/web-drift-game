@@ -47,6 +47,10 @@ Sfert de milă (402 m) contra unui adversar, pe două culoare. Pilotul e deja la
 
 Locurile, cursele, adversarii și replicile lor sunt în `src/story.js`; o cursă a cărei mașină nu e încă în `CARS` e sărită, iar un loc care nu e încă în `MAPS` folosește o pistă existentă. Puterea adversarului se calculează la încărcare (`rivalPower` din `src/drag.js`): cele două mașini aleargă întâi fără grafică, iar adversarul e potrivit să ajungă la 1,3 secunde după un șofer aproape perfect în prima cursă și la 0,4 în ultima. Progresul e în `localStorage`, la cheia veche, `drift-e30`.
 
+## Bani și piese
+
+Driftul aduce un leu la fiecare 25 de puncte, iar o cursă câștigată de la 15 bastoane în sus (jumătate la revanșe și cu un prieten; 250 de lei dacă pierzi). Până la 99 sunt lei, suta e un baston. Sumele, prețurile și efectul pieselor sunt în `src/tuning.js`: motor, cauciucuri, suspensie, cutie și greutate, în câte trei trepte, plus jante, geamuri și eleron. Piesele se cumpără separat pentru fiecare mașină și schimbă doar mașina jucătorului; `SPECS` și adversarii rămân neatinși.
+
 ## Structură
 
 - `src/car.js` – mașinile: dimensiunile fiecăreia sunt în `CARS`; încarcă modelul din `assets/car/` (E30) sau `assets/r34/` și adaugă interiorul, luminile și ștergătoarele
@@ -54,6 +58,7 @@ Locurile, cursele, adversarii și replicile lor sunt în `src/story.js`; o curs�
 - `src/physics.js` – datele fiecărei mașini (`SPECS`), anvelope, motor, ambreiaj, cutie, transfer de greutate; nu depinde de grafică
 - `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
 - `src/maps.js` – hărțile: traseu, padoc, locul de pornire
+- `src/tuning.js`, `src/shop.js`, `src/looks.js` – banii și piesele; ecranul „Modifică mașina”; cum arată piesele pe mașină
 - `src/story.js` – povestea: locuri, curse, premii, ce s-a câștigat
 - `src/drag.js`, `src/strip.js` – cursa de drag: regulile, semaforul, adversarul și rezultatul; decorul pistei drepte
 - `src/city.js` – Constanța: orașul se construiește pe pătrate de 128 m în jurul jucătorului (străzi, borduri, marcaje, clădiri, copaci, mare, coliziuni); datele stau în `assets/city/constanta.json`, generat de `tools/build_constanta.py`

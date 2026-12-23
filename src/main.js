@@ -265,7 +265,7 @@ function cameras(dt) {
   const l = input.takeLook(); let fov = 55, near = 0.12; if (l.x || l.y) G.lookIdle = 0; else G.lookIdle += dt;
   const sp = phys.speed, port = camera.aspect < 1;
   if (G.mode === 'menu' && tuner.open) { // mașina din spate și dintr-o parte, împinsă spre locul rămas liber lângă listă
-    const a = phys.h + PI + 0.66 + Math.sin(G.t * 0.3) * 0.45, r = port ? 9 : 6.4, c = V(phys.x, tilt.y + 0.5, phys.z); lookAt(c.clone().add(V(Math.sin(a) * r, 1.15, Math.cos(a) * r)), c); if (port) camera.translateY(-1.7); else camera.translateX(1.25 * Math.min(1.25, camera.aspect / 1.8)); fov = 42; }
+    const a = phys.h + PI + 0.66 + Math.sin(G.t * 0.3) * 0.45, r = port ? 11 : 6.6, c = V(phys.x, tilt.y + 0.5, phys.z); lookAt(c.clone().add(V(Math.sin(a) * r, 2.1, Math.cos(a) * r)), /* peste capetele trecătorilor */ port ? c.add(V(0, -1.8, 0)) : c); if (!port) camera.translateX(1.6 * Math.min(1.25, camera.aspect / 1.8)); fov = 42; }
   else if (G.mode === 'menu') { const a = drag && !NIGHT ? phys.h - 0.75 + Math.sin(G.t * 0.17) * 0.4 : NIGHT ? phys.h + PI + 0.62 + Math.sin(G.t * 0.17) * 0.5 : phys.h + 0.75 + G.t * 0.09, /* noaptea, din spate: farurile bat înainte și stopurile luminează zăpada */ r = port ? 8.5 : 6.1; const c = V(phys.x, tilt.y, phys.z); lookAt(c.clone().add(V(Math.sin(a) * r, 1.25 + Math.sin(G.t * 0.13) * 0.35, Math.cos(a) * r)), c.add(V(0, port ? -0.6 : 0.12, 0))); fov = 42; }
   else {
     if (G.lookIdle > 1.6 && G.cam !== 'far') { G.lookYaw = damp(G.lookYaw, 0, 3, dt); G.lookPitch = damp(G.lookPitch, 0, 3, dt); } G.lookYaw -= l.x; G.lookPitch = clamp(G.lookPitch + l.y, -0.5, 1.1);

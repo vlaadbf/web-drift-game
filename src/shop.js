@@ -6,8 +6,8 @@ const css = (c) => c ? `rgb(${c.map((v) => Math.round(255 * Math.min(1, v) ** (1
 
 /** root: elementul gol din pagină; car(): { id, name, info } pentru mașina aleasă; onChange(tune): îmbracă mașina, inclusiv la probă. */
 export function createShop(root, { shop, car, onChange, onBuy = () => {} }) {
-  let trial = null; // aspectul probat, încă necumpărat: { kind, item }
-  const preview = () => { const t = shop.of(car().id); onChange(trial ? { ...t, look: { ...t.look, [trial.kind]: trial.item } } : t); };
+  let trial = {}; // aspectele probate, încă necumpărate: { jante: 'aurii' }
+  const preview = () => { const t = shop.of(car().id); onChange({ ...t, look: { ...t.look, ...trial } }); };
   const done = (ok) => { if (ok) onBuy(); preview(); render(); };
 
   function part(id, key) {
@@ -17,12 +17,12 @@ export function createShop(root, { shop, car, onChange, onBuy = () => {} }) {
     return row;
   }
   function look(id, key) {
-    const L = LOOKS[key], on = trial?.kind === key ? trial.item : shop.of(id).look[key], row = el('div', 'part look'), info = el('div'), chips = el('div', 'chips'); info.append(el('b', '', L.name), el('small', '', L.items[on].name)); row.append(info, chips);
+    const L = LOOKS[key], on = trial[key] || shop.of(id).look[key], row = el('div', 'part look'), info = el('div'), chips = el('div', 'chips'); info.append(el('b', '', L.name), el('small', '', L.items[on].name)); row.append(info, chips);
     for (const [k, it] of Object.entries(L.items)) {
       const b = el('button', k === on ? 'on' : '', key === 'jante' ? '' : it.name); if (key === 'jante') { b.classList.add('dot'); b.style.background = css(it.color); } b.setAttribute('aria-label', `${L.name}: ${it.name}`); b.setAttribute('aria-pressed', k === on);
-      b.onclick = () => { if (shop.owns(id, key, k)) { trial = null; done(shop.wear(id, key, k)); } else { trial = { kind: key, item: k }; done(false); } }; chips.append(b);
+      b.onclick = () => { if (shop.owns(id, key, k)) { delete trial[key]; done(shop.wear(id, key, k)); } else { trial[key] = k; done(false); } }; chips.append(b);
     }
-    if (trial?.kind === key) { const p = L.items[trial.item].price, b = el('button', 'buy', cash(p)); b.disabled = p > shop.money; b.setAttribute('aria-label', `Cumpără ${L.name}: ${L.items[trial.item].name}, ${cash(p)}`); b.onclick = () => { const t = trial; trial = null; done(shop.wear(id, t.kind, t.item)); }; row.append(b); }
+    if (trial[key]) { const p = L.items[on].price, b = el('button', 'buy', cash(p)); b.disabled = p > shop.money; b.setAttribute('aria-label', `Cumpără ${L.name}: ${L.items[on].name}, ${cash(p)}`); b.onclick = () => { delete trial[key]; done(shop.wear(id, key, on)); }; row.append(b); }
     return row;
   }
   function render() {
@@ -30,7 +30,7 @@ export function createShop(root, { shop, car, onChange, onBuy = () => {} }) {
     const t = el('div'); t.append(el('h2', '', c.name)); if (c.info) t.append(el('small', '', `${Math.round(c.info.hp * e.power)} CP · ${Math.round(c.info.kg * e.mass)} kg`)); head.append(t, w);
     root.replaceChildren(head, ...Object.keys(UPGRADES).map((k) => part(c.id, k)), ...Object.keys(LOOKS).filter((k) => !LOOKS[k].not?.includes(c.id)).map((k) => look(c.id, k))); root.scrollTop = top;
   }
-  return { get open() { return !root.hidden; }, show() { trial = null; root.hidden = false; root.scrollTop = 0; render(); },
+  return { get open() { return !root.hidden; }, show() { trial = {}; root.hidden = false; root.scrollTop = 0; render(); },
     /** Închide lista; ce era doar la probă se dă jos. */
-    hide() { if (root.hidden) return; trial = null; preview(); root.hidden = true; } };
+    hide() { if (root.hidden) return; trial = {}; preview(); root.hidden = true; } };
 }
