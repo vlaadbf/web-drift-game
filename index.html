@@ -21,8 +21,14 @@
 <link rel="modulepreload" href="src/world.js">
 <link rel="modulepreload" href="src/maps.js">
 <link rel="modulepreload" href="src/ebisu.js">
+<link rel="modulepreload" href="src/strip.js">
+<link rel="modulepreload" href="src/drag.js">
 <link rel="modulepreload" href="src/japan.js">
 <link rel="modulepreload" href="src/life.js">
+<link rel="modulepreload" href="src/city.js">
+<link rel="modulepreload" href="src/facades.js">
+<link rel="modulepreload" href="src/landmarks.js">
+<link rel="modulepreload" href="src/traffic.js">
 <link rel="modulepreload" href="src/car.js">
 <link rel="modulepreload" href="src/geo.js">
 <link rel="modulepreload" href="src/physics.js">
@@ -40,9 +46,11 @@
 
 <div id="hud" hidden>
   <div id="score"><div id="combo"></div><div id="total">0</div></div>
+  <div id="tree" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="msg"></div>
   <div id="mate" hidden></div>
   <canvas id="map" width="240" height="200"></canvas>
+  <div id="street"></div>
   <div id="dash"><svg viewBox="0 0 120 104" aria-hidden="true"><path class="track" d="M20.4 95 A52 52 0 1 1 99.6 95" pathLength="100"/><path class="redline" d="M20.4 95 A52 52 0 1 1 99.6 95" pathLength="100"/><path id="revs" d="M20.4 95 A52 52 0 1 1 99.6 95" pathLength="100"/></svg><div id="gear">N</div><div id="kmh">0</div><small>km/h</small></div>
   <div id="prompt"></div>
   <div id="top">
@@ -62,6 +70,8 @@
   </div>
   <button id="engine" class="car" data-act="engine"><b>START</b></button>
   <button id="use" data-act="use" hidden></button>
+  <button id="shift" data-act="shift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h4.5v7h5v-7H19L12 4z" fill="currentColor"/></svg>Treapta<small class="desk-only">Space</small></button>
+  <div id="result" role="status" hidden><b id="verdict"></b><p id="note"></p><dl id="times"></dl><button id="again" data-act="reset"></button></div>
 </div>
 
 <div id="menu" class="loading">
@@ -69,7 +79,7 @@
   <button id="gearbtn" class="round" hidden aria-label="Setări" aria-expanded="false"><svg class="o" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><svg class="x" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div id="loading"><p id="load">Se încarcă…</p><div id="bar"><i></i></div></div>
   <div id="home" hidden>
-    <div id="maps" data-opt="map"><button value="arena"><img src="assets/ui/arena.webp" alt="" width="320" height="180"><b>Arena</b></button><button value="ebisu"><img src="assets/ui/ebisu.webp" alt="" width="320" height="180"><b>Ebisu, Japonia</b></button></div>
+    <div id="maps" data-opt="map"><button value="arena"><img src="assets/ui/arena.webp" alt="" width="320" height="180"><b>Arena</b></button><button value="ebisu"><img src="assets/ui/ebisu.webp" alt="" width="320" height="180"><b>Ebisu, Japonia</b></button><button value="constanta"><img src="assets/ui/constanta.webp" alt="" width="320" height="180"><b>Constanța</b></button><button value="drag"><img src="assets/ui/drag.webp" alt="" width="320" height="180"><b>Cursă de drag</b></button></div>
     <div id="go">
       <p id="duonote" role="status" hidden></p>
       <div id="cars" class="seg" data-opt="car" role="group" aria-label="Mașina"><button value="m3">BMW M3</button><button value="r34">Skyline R34</button></div>
@@ -85,7 +95,7 @@
     <p id="ios" hidden>Ca să-l ai pe ecranul iPhone-ului: în Safari apasă <b>Partajare</b>, apoi <b>Adaugă la ecranul principal</b>.</p>
     <div class="desk-only"><dl>
       <dt>W A S D / săgeți</dt><dd>mers; accelerație, frână, volan</dd><dt>F</dt><dd>urcă / coboară</dd><dt>G</dt><dd>pornește / oprește motorul</dd><dt>Space</dt><dd>frână de mână</dd><dt>C</dt><dd>schimbă camera</dd><dt>V</dt><dd>ambreiaj</dd><dt>L</dt><dd>faruri</dd><dt>R</dt><dd>reașază mașina</dd><dt>Shift</dt><dd>aleargă</dd><dt>Mouse</dt><dd>privește în jur</dd></dl></div>
-    <p class="credit">Mașinile: <a href="https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422" target="_blank" rel="noopener">[FREE] BMW M3 E30</a> de TinoD2, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificată; <a href="https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c" target="_blank" rel="noopener">Nissan Skyline R34 GT-R</a> de Lexyc16, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificată. Harta Ebisu: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>; relief: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a>. Sunetul motorului: înregistrări de C-R-I-X-U-S, jackthemurray și joanfelipsound pe <a href="https://freesound.org/s/718130/" target="_blank" rel="noopener">Freesound</a>, CC0.</p>
+    <p class="credit">Mașinile: <a href="https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422" target="_blank" rel="noopener">[FREE] BMW M3 E30</a> de TinoD2, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificată; <a href="https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c" target="_blank" rel="noopener">Nissan Skyline R34 GT-R</a> de Lexyc16, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificată. Hărțile Ebisu și Constanța: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a>; relief: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a>. Sunetul motorului: înregistrări de C-R-I-X-U-S, jackthemurray și joanfelipsound pe <a href="https://freesound.org/s/718130/" target="_blank" rel="noopener">Freesound</a>, CC0.</p>
   </div>
 </div>
 <div id="rotate"><div>⟳</div>Întoarce telefonul pe orizontală</div>

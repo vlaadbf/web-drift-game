@@ -83,7 +83,7 @@ export class Room {
     if (m.k === 'bye') { this.lose(); return; }
     this.seen = performance.now();
     if (m.k === 'hello') { if (m.b !== this.peerBoot) { this.peerBoot = m.b; this.heard = false; this.hang(); this.tries = 0; this.callAt = 0; this.said = -1e9; } if (m.p === this.boot && !this.heard) { this.heard = true; this.callAt = 0; } this.on('hello', m); }
-    else if (m.k === 'state') { if (m.n > this.top) { this.top = m.n; this.on('state', m.s); } }
+    else if (m.k === 'state') { if (m.n > this.top) { this.top = m.n; this.on('state', m); } }
     else if (m.k === 'sdp' || m.k === 'ice') this.signal(m).catch(() => {});
   }
 

@@ -18,7 +18,7 @@ export function pack(p, me, { mode, seq, lights, still }) {
 }
 
 export class Mate {
-  /** env: scene, land, smoke, skids, night, files(id) → datele mașinii, enterPose(t, from, spec) → { pose, door } */
+  /** env: scene, land, smoke, skids, night, side (deplasare laterală), files(id) → datele mașinii, enterPose(t, from, spec) → { pose, door } */
   constructor(body3d, env) {
     this.env = env; const near = {};
     // aceeași geometrie, dar cu decupaj propriu: la mine capul dispare în vederea din interior, la el nu
@@ -42,7 +42,7 @@ export class Mate {
   hide() { this.visible = false; this.list = []; this.s = null; this.off = null; this.mode = -1; this.car?.root.removeFromParent(); this.human.root.removeFromParent(); this.sound.setMuted(true); }
 
   push(a) {
-    if (!Array.isArray(a) || a.length !== KEYS.length || !a.every(Number.isFinite)) return; const q = {}; KEYS.forEach((k, i) => { q[k] = a[i]; });
+    if (!Array.isArray(a) || a.length !== KEYS.length || !a.every(Number.isFinite)) return; const q = {}; KEYS.forEach((k, i) => { q[k] = a[i]; }); q.z += this.env.side; q.pz += this.env.side; // la drag, amândoi conduc pe culoarul întâi; pe celălalt îl arăt pe al doilea
     const L = this.list, last = L[L.length - 1], d = performance.now() - q.t; if (last && q.t <= last.t) return;
     // ceasurile telefoanelor diferă: diferența cea mai mică văzută e drumul fără întârziere; crește încet, ca să se corecteze
     this.off = this.off === null || Math.abs(d - this.off) > 4000 ? d : Math.min(d, this.off + 0.05);
