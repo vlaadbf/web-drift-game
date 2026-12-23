@@ -103,7 +103,7 @@ export function createCity(renderer, Q, T, night, map, D) {
         #define wp wq.xz`)
         .replace('#include <map_fragment>', `
         vec4 fq = texture2D(tField, (wp-org+${(PAD + 0.5).toFixed(1)})/${FN}.), inf = texture2D(tInfo, (wp-org+${PAD.toFixed(1)})/${FN}.); if(fq.g>0. && wq.y>${(SEA + 0.32).toFixed(2)}) discard;
-        ${night ? `vec4 fd = vec4(fq.r, fq.r, 0., 0.); ${map.strip ? CLEARED : NIGHT_SNOW} gSun = 1.; grs *= mix(1., .82, smoothstep(2.4,2.2,fq.a));`
+        ${night ? `vec4 fd = vec4(fq.r, fq.r, 0., 0.); ${map.strip || map.cleared ? CLEARED : NIGHT_SNOW} gSun = 1.; grs *= mix(1., .82, smoothstep(2.4,2.2,fq.a));`
     : `gSun = inf.r; float big = nn(wp*.07)*.6+nn(wp*.31)*.4, mid = nn(wp*1.7), aa = fwidth(fq.r)+.015; gAsp = 1.-smoothstep(-aa,aa,fq.r);
         vec4 a1 = texture2D(tAsp, wp*.36), a2 = texture2D(tAsp, wp.yx*.083+.3);
         vec3 asp = vec3(.104,.103,.101)*(.4+a1.r*1.0)*(.74+a2.r*.42)*(.8+big*.34);
