@@ -101,6 +101,8 @@ export class Sound {
     const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(b).connect(g).connect(this.cabin); s.start(t, Math.random()); s.stop(t + dur + 0.02);
   }
   thump(f, dur, gain, when = 0) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + when, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + dur); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g).connect(this.cabin); o.start(t); o.stop(t + dur); }
+  doorOpen() { this.burst({ f: 2600, type: 'bandpass', q: 3, dur: 0.05, gain: 0.7 }); this.burst({ f: 900, type: 'bandpass', q: 2, dur: 0.08, gain: 0.6, when: 0.05 }); }
+  doorClose() { this.thump(115, 0.22, 0.9); this.burst({ f: 700, dur: 0.13, gain: 0.9 }); this.burst({ f: 2200, type: 'bandpass', q: 3, dur: 0.05, gain: 0.5, when: 0.03 }); }
   key() { this.burst({ f: 3800, type: 'bandpass', q: 5, dur: 0.03, gain: 0.5 }); this.burst({ f: 3000, type: 'bandpass', q: 5, dur: 0.03, gain: 0.5, when: 0.09 }); }
   starter(dur) {
     if (!this.ctx) return;
@@ -117,5 +119,6 @@ export class Sound {
   wiper(back) { this.burst({ f: back ? 900 : 1250, type: 'bandpass', q: 1.2, dur: 0.6, gain: 0.07, sweep: back ? 1.5 : 0.7 }); this.thump(75, 0.09, 0.12, 0.58); }
   creak(g) { this.burst({ f: 420 + Math.random() * 900, type: 'bandpass', q: 9, dur: 0.05, gain: g }); }
   crash(v) { const g = Math.min(1.4, 0.25 + v * 0.12); this.thump(85, 0.3, g); this.burst({ f: 1900, dur: 0.35, gain: g, sweep: 0.2 }); this.burst({ f: 4200, type: 'bandpass', q: 1, dur: 0.25, gain: g * 0.4, when: 0.03 }); }
+  step(run, snow) { if (snow) { for (let i = 0; i < 5; i++) this.burst({ f: 900 + Math.random() * 1500, type: 'bandpass', q: 1.5, dur: 0.05, gain: (run ? 0.34 : 0.2) * (0.5 + Math.random() * 0.5), when: i * 0.022 + Math.random() * 0.01 }); return; } this.burst({ f: 650 + Math.random() * 250, dur: 0.07, gain: run ? 0.3 : 0.17, sweep: 0.4 }); }
   setMuted(m) { this.muted = m; if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.85, this.ctx.currentTime, 0.03); }
 }
