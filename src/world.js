@@ -4,10 +4,11 @@ import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { lerp, smooth, sweepPlan, Kit } from './geo.js';
 import { MAPS } from './maps.js';
 import { japanDecor } from './japan.js';
+import { inStands, stripDecor } from './strip.js';
 import { bannerTexture, canvasTexture, rng, NOISE, NOISE_GLSL } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
-const X0 = -190, Z0 = -170, NX = 381, NZ = 311; // grilă de 1 m
+let X0 = -190, Z0 = -170, NX = 381, NZ = 311, OX = 186, OZ = 166; // grilă de 1 m; o hartă poate cere alta (map.grid)
 
 /** Puncte egale pe o linie [x, z, semilățime, înălțime?], cu lățime, tangentă și curbură. */
 function spaced(line, closed, n) {
@@ -28,7 +29,7 @@ function spaced(line, closed, n) {
 }
 
 function buildField(map) {
-  const n = 900, { S, len } = spaced(map.loop, true, n), cut = map.cut ? spaced(map.cut, false, 60).S : null;
+  const n = map.open ? 899 : 900, { S, len } = spaced(map.loop, !map.open, n), cut = map.cut ? spaced(map.cut, false, 60).S : null;
   const track = new Float32Array(NX * NZ).fill(1e3), all = new Float32Array(NX * NZ), bend = new Float32Array(NX * NZ);
   const R = 70;
   const raster = (S, n, segs) => { for (let q = 0; q < segs; q++) {
@@ -39,7 +40,7 @@ function buildField(map) {
       if (d < track[k]) { track[k] = d; bend[k] = Math.abs(p.k); }
     }
   } };
-  raster(S, n, n); if (cut) raster(cut, cut.length, cut.length - 1);
+  raster(S, S.length, map.open ? S.length - 1 : n); if (cut) raster(cut, cut.length, cut.length - 1);
   const P = map.pad, ca = Math.cos(P.a), sa = Math.sin(P.a);
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const k = j * NX + i, ux = i + X0 - P.x, uz = j + Z0 - P.z, qx = Math.abs(ux * ca + uz * sa) - P.hx + P.r, qz = Math.abs(uz * ca - ux * sa) - P.hz + P.r;
@@ -53,7 +54,7 @@ function buildField(map) {
     while (stack.length) { const k = stack.pop(), i = k % NX; for (const q of [i ? k - 1 : -1, i < NX - 1 ? k + 1 : -1, k - NX, k + NX]) if (q >= 0 && q < out.length && !out[q] && all[q] > map.wall) { out[q] = 1; stack.push(q); } }
     for (let k = 0; k < out.length; k++) if (!out[k] && wall[k] > map.wall - 0.6) wall[k] = map.wall - 0.6;
   }
-  return { S, cut, n, len, track, all, wall, bend };
+  return { S, cut, n: S.length, len, track, all, wall, bend };
 }
 
 const sample = (f, x, z) => {
@@ -92,14 +93,14 @@ function resample(p, step) {
 }
 
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
-const vnoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let a = x - i, b = z - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); return lerp(lerp(hash(i, j), hash(i + 1, j), a), lerp(hash(i, j + 1), hash(i + 1, j + 1), a), b); };
+export const vnoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let a = x - i, b = z - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); return lerp(lerp(hash(i, j), hash(i + 1, j), a), lerp(hash(i, j + 1), hash(i + 1, j + 1), a), b); };
 
 /* ---------- cer ---------- */
 export const SUN = V(-0.56, 0.72, 0.62).normalize();
 const HORIZON = new THREE.Color(0.74, 0.76, 0.77);
 // Cerul e o fotografie panoramică (jumătatea de sus), rotită ca soarele ei să cadă pe direcția SUN.
 const SUN_U = 0.6006, SKY_OFF = SUN_U - (Math.atan2(SUN.z, SUN.x) / (2 * PI) + 0.5);
-function skyMaterial(tex, boost = 0) {
+export function skyMaterial(tex, boost = 0) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { tex: { value: tex }, hor: { value: HORIZON }, boost: { value: 0.8 + boost } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = vec4(p.xy, p.w*.99999, p.w); }',
@@ -126,7 +127,7 @@ export async function loadAssets(aniso, night) {
 }
 
 /** Cer de noapte: aproape negru, cu ceața luminată în direcția farurilor. */
-function nightSky() {
+export function nightSky() {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { fog: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, dir: { value: V(0, 0, 1) } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = vec4(p.xy, p.w*.99999, p.w); }',
@@ -168,7 +169,7 @@ export function snowOn(m, amount = 1, leafy = false) {
   m.customProgramCacheKey = () => 'snow' + amount + leafy + (was || ''); return m;
 }
 
-const NIGHT_SNOW = `
+export const NIGHT_SNOW = `
       float mid = nn(wp*1.7), aa = fwidth(fd.r)+.015; gAsp = 1.-smoothstep(-aa,aa,fd.r+(mid-.5)*.22+(nn(wp*7.)-.5)*.12);
       vec4 a1 = texture2D(tAsp, wp*.36); float s1 = texture2D(tSnow, wp*.21).r, s2 = texture2D(tSnow, wp.yx*.057+.3).r, s = (s1*.62+s2*.38)*1.7;
       float lump = nn(wp*.9)*.6+nn(wp*2.7)*.4;
@@ -261,13 +262,56 @@ function realLand(F, map, sdf) {
   return { at, mesh, houses, built, paved };
 }
 
+/** Haloul lămpilor aprinse, câte un punct pentru fiecare. */
+export const lampGlow = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { h: { value: 800 } },
+      vertexShader: 'uniform float h; varying float k; void main(){ vec4 v=modelViewMatrix*vec4(position,1.); float d=length(v.xyz); k=exp(-d*.011); gl_Position=projectionMatrix*v; gl_PointSize=min(500.,h*(7./d+.035)); }',
+      fragmentShader: 'varying float k; void main(){ vec2 p=gl_PointCoord*2.-1.; float r=length(p); float a=exp(-r*r*260.)*14.+exp(-r*9.)*1.1+pow(max(0.,1.-r),3.)*.09+exp(-abs(p.y)*70.)*exp(-abs(p.x)*4.5)*.5; a*=smoothstep(1.,.75,r); gl_FragColor=vec4(vec3(.93,.96,1.)*a*k,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+
+/** Copacii: coroană din planuri cu frunze, trunchi și, pentru depărtare, imaginea randată a aceluiași copac. */
+export function treeKit(renderer, T, night, leaves) {
+  const S = (o) => new THREE.MeshStandardMaterial(o);
+  // frunzele sunt planuri subțiri: păstrăm normala dinspre exterior pe ambele fețe, altfel spatele iese negru
+  const foliage = (m) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); }; return m; };
+  const leafMat = (kind) => windy(foliage(S({ map: T.leaf[kind], alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95, color: night ? new THREE.Color(0.75, 0.75, 0.75) : kind === 'oak' ? new THREE.Color(1.35, 1.5, 1.2) : new THREE.Color(1.3, 1.35, 1.25) })), 'leaf');
+  const lm = { oak: leafMat('oak'), pine: leafMat('pine') }, bark = { oak: S({ map: T.bark.oak, roughness: 1 }), pine: S({ map: T.bark.pine, color: 0xb0a8a0, roughness: 1 }) };
+  const cards = (kind) => {
+    const g = [], r = rng(kind === 'oak' ? 9 : 17), q = new THREE.Object3D();
+    if (kind === 'oak') for (let i = 0; i < leaves; i++) {
+      const u = r() * 2 - 1, a = r() * 2 * PI, rr = 0.62 + 0.38 * r(), s = Math.sqrt(1 - u * u), c = V(Math.cos(a) * s * 2.7 * rr, 5.4 + u * 2.35 * rr, Math.sin(a) * s * 2.7 * rr);
+      const p = new THREE.PlaneGeometry(2.1, 2.1); q.position.copy(c); q.rotation.set(r() * 6, r() * 6, r() * 6); q.updateMatrix(); p.applyMatrix4(q.matrix);
+      const n = p.attributes.normal, w = p.attributes.position; for (let j = 0; j < 4; j++) { const d = V(w.getX(j), (w.getY(j) - 4.6) * 1.1, w.getZ(j)).normalize(); n.setXYZ(j, d.x, d.y, d.z); } g.push(p);
+    } else for (let l = 0; l < 15; l++) {
+      const t = l / 15, cnt = Math.round(lerp(8, 4, t)), len = lerp(2.7, 0.7, t);
+      for (let i = 0; i < cnt; i++) { const a = (i + r() * 0.5) / cnt * 2 * PI + l, p = new THREE.PlaneGeometry(len * 0.95, len * 1.15).translate(0, len * 0.55, 0); q.position.set(0, 1.5 + t * 8.2, 0); q.rotation.set(1.75 + r() * 0.35, 0, 0); q.rotation.order = 'YXZ'; q.rotation.y = a; q.updateMatrix(); p.applyMatrix4(q.matrix); const n = p.attributes.normal, w = p.attributes.position; for (let j = 0; j < 4; j++) { const d = V(w.getX(j), 0.9, w.getZ(j)).normalize(); n.setXYZ(j, d.x, d.y, d.z); } g.push(p); }
+    }
+    return mergeGeometries(g);
+  };
+  const trunkG = { oak: mergeGeometries([new THREE.CylinderGeometry(0.1, 0.24, 5, 7).translate(0, 2.4, 0), ...[0, 2.1, 4.2].map((a) => new THREE.CylinderGeometry(0.04, 0.1, 2.6, 5).translate(0, 1.2, 0).rotateZ(0.7).rotateY(a).translate(0, 3.3, 0))]), pine: new THREE.CylinderGeometry(0.03, 0.2, 10, 7).translate(0, 5, 0) };
+  if (night) { snowOn(lm.oak, 0.95, true); snowOn(lm.pine, 0.95, true); }
+  const cardG = { oak: cards('oak'), pine: cards('pine') };
+  const setT = (o, p) => { o.position.set(p[0], p[1], p[2]); o.rotation.y = p[3]; o.scale.setScalar(p[4]); };
+  const far = (kind) => {
+    // pădurea îndepărtată: imaginea randată a aceluiași copac, pusă pe planuri încrucișate
+    const ts = new THREE.Scene(); ts.add(new THREE.Mesh(cardG[kind], lm[kind]), new THREE.Mesh(trunkG[kind], bark[kind]), new THREE.HemisphereLight(0xc4d6f0, 0x4a4a30, 1.6)); const dl = new THREE.DirectionalLight(0xffe6c0, 2.6); dl.position.set(-3, 5, 6); ts.add(dl);
+    const h = kind === 'oak' ? 9 : 10.6, rt = new THREE.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 });
+    const cam = new THREE.OrthographicCamera(-h / 2, h / 2, h, 0, 0.1, 60); cam.position.set(0, 0, 25); const old = renderer.getClearAlpha(), oc = renderer.getClearColor(new THREE.Color()); const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(0x2c3a1c, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(ts, cam); renderer.setRenderTarget(null); renderer.setClearColor(oc, old); renderer.toneMapping = tm;
+    const q1 = new THREE.PlaneGeometry(h, h).translate(0, h / 2, 0), ig = mergeGeometries([q1, q1.clone().rotateY(PI / 2)]); if (night) { const n = ig.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
+    const im = night ? new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xb0b4ba }) : new THREE.MeshBasicMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xc8c8c8 });
+    // imaginea are culoarea înmulțită cu transparența; o împărțim la loc, altfel copacii au contur negru
+    im.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb /= max(diffuseColor.a, .05);'); };
+    return { ig, im };
+  };
+  return { foliage, lm, bark, cardG, trunkG, setT, far };
+}
+
 /* ---------- lumea ---------- */
 export function createWorld(renderer, quality, T, night = false, map = MAPS.arena) {
+  if (map.grid) { [X0, Z0, NX, NZ] = map.grid; OX = -X0 - 4; OZ = -Z0 - 4; }
   const WALL = map.wall, F = buildField(map), scene = new THREE.Group(), rand = rng(42);
   const sdf = (x, z) => sample(F.all, x, z), trackD = (x, z) => sample(F.track, x, z), wallS = (x, z) => sample(F.wall, x, z);
   const land = map.data ? realLand(F, map, sdf) : null;
   const height = land ? land.at : (x, z) => {
-    const out = Math.max(0, Math.abs(x) - 186, Math.abs(z) - 166), d = sdf(x, z) + out;
+    const out = Math.max(0, Math.abs(x) - OX, Math.abs(z) - OZ), d = sdf(x, z) + out;
     if (d < 9) return 0;
     const m = smooth(12, 120, d); return m * (4 + vnoise(x * 0.011 + 5, z * 0.011) * 40 + vnoise(x * 0.035, z * 0.035) * 7) + smooth(9, 22, d) * vnoise(x * 0.09, z * 0.09) * 1.1;
   };
@@ -290,7 +334,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
       #define nn vn`)
       .replace('#include <map_fragment>', `
       vec4 fd = texture2D(tField, (wp - vec2(${(X0 - 0.5).toFixed(1)}, ${(Z0 - 0.5).toFixed(1)})) / vec2(${NX}., ${NZ}.));
-      ${night ? NIGHT_SNOW : dayGround(map)}
+      ${night ? map.strip ? NIGHT_SNOW.replace('*gAsp;\n      vec3 packed', '*gAsp; bare = max(bare, smoothstep(-1.1,-2.6,fd.g+(nn(wp*.6)-.5)*1.6)*(.86+.14*s1)*gAsp);\n      vec3 packed') : NIGHT_SNOW : dayGround(map)}
       ${map.data ? `{ float o = smoothstep(.4,-.4,fd.a+(mid-.5)*.6)*(1.-gAsp); grs = mix(grs, ${night ? 'grs*.86' : 'vec3(.1,.099,.096)*(.5+a1.r*.9)'}, o); }` : ''}
       diffuseColor.rgb = mix(grs, asp, gAsp);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(1., mix(${night ? '.8,.3' : '.88,.64'},gWet)-a1.r*.06, gAsp);`)
@@ -335,7 +379,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   const kerbM = S({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }); if (night) snowOn(kerbM, 0.72); const kerb = new THREE.Mesh(drape(kg), kerbM); kerb.receiveShadow = true; scene.add(kerb);
 
   /* parapet, stâlpi, anvelope, bannere */
-  const loops = contours(F.wall, WALL + 0.12), PADDOCK = map.pad, inBuilding = (x, z) => !land && z < PADDOCK.z - 20 && Math.abs(x - PADDOCK.x) < 34;
+  const loops = contours(F.wall, WALL + 0.12), PADDOCK = map.pad, inBuilding = (x, z) => !land && !map.strip && z < PADDOCK.z - 20 && Math.abs(x - PADDOCK.x) < 34;
   const rails = [], posts = [], tyres = [], banners = [];
   for (let L of loops) {
     const mid = L[0], nx = L[1][0] - mid[0], nz = L[1][1] - mid[1]; // „în afară” pentru sweepPlan = (tz, -tx)
@@ -378,6 +422,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   /* boxe, containere, portal, tribună */
   const k = new Kit(M), B = (w, h, d) => new THREE.BoxGeometry(w, h, d), bz = PADDOCK.z - PADDOCK.hz - WALL - 5, bx = PADDOCK.x;
   if (land) japanDecor({ k, S, M, scene, map, F, height, wallS, inst, night, land });
+  else if (map.strip) stripDecor({ k, M, scene, map, night });
   else {
   k.add('wall', B(66, 0.9, 10), { at: [bx, 4.55, bz] }).add('wall', B(66, 5, 0.3), { at: [bx, 2.5, bz - 4.9] }).add('roof', B(67.5, 0.22, 12.4), { at: [bx, 5.1, bz + 0.8] }).add('concrete', B(66, 0.06, 10), { at: [bx, 0.03, bz] });
   k.add('red', B(66.1, 0.3, 0.06), { at: [bx, 4.25, bz + 5.02] });
@@ -400,52 +445,24 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   // lămpile aprinse: halou în ceață; luminile reale (puține) le mută bucla jocului la cele mai apropiate
   const lamps = [];
   if (night) {
-    poles.forEach(([x, z, r]) => lamps.push(V(x + Math.sin(r) * 1.7, height(x, z) + 10.75, z + Math.cos(r) * 1.7))); if (!land) for (const x of [-60, -12]) { const l = V(x, 5.6, bz + 7); l.low = true; lamps.push(l); }
-    const g = new THREE.BufferGeometry().setFromPoints(lamps), m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { h: { value: 800 } },
-      vertexShader: 'uniform float h; varying float k; void main(){ vec4 v=modelViewMatrix*vec4(position,1.); float d=length(v.xyz); k=exp(-d*.011); gl_Position=projectionMatrix*v; gl_PointSize=min(500.,h*(7./d+.035)); }',
-      fragmentShader: 'varying float k; void main(){ vec2 p=gl_PointCoord*2.-1.; float r=length(p); float a=exp(-r*r*260.)*14.+exp(-r*9.)*1.1+pow(max(0.,1.-r),3.)*.09+exp(-abs(p.y)*70.)*exp(-abs(p.x)*4.5)*.5; a*=smoothstep(1.,.75,r); gl_FragColor=vec4(vec3(.93,.96,1.)*a*k,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
-    const P = new THREE.Points(g, m); P.frustumCulled = false; P.renderOrder = 6; scene.add(P); lamps.points = P;
+    poles.forEach(([x, z, r]) => lamps.push(V(x + Math.sin(r) * 1.7, height(x, z) + 10.75, z + Math.cos(r) * 1.7))); if (!land && !map.strip) for (const x of [-60, -12]) { const l = V(x, 5.6, bz + 7); l.low = true; lamps.push(l); }
+    const P = new THREE.Points(new THREE.BufferGeometry().setFromPoints(lamps), lampGlow()); P.frustumCulled = false; P.renderOrder = 6; scene.add(P); lamps.points = P;
   }
 
   /* vegetație */
-  // frunzele sunt planuri subțiri: păstrăm normala dinspre exterior pe ambele fețe, altfel spatele iese negru
-  const foliage = (m) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); }; return m; };
-  const leafMat = (kind) => windy(foliage(S({ map: T.leaf[kind], alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95, color: night ? new THREE.Color(0.75, 0.75, 0.75) : kind === 'oak' ? new THREE.Color(1.35, 1.5, 1.2) : new THREE.Color(1.3, 1.35, 1.25) })), 'leaf');
-  const lm = { oak: leafMat('oak'), pine: leafMat('pine') }, bark = { oak: S({ map: T.bark.oak, roughness: 1 }), pine: S({ map: T.bark.pine, color: 0xb0a8a0, roughness: 1 }) };
-  const cards = (kind) => {
-    const g = [], r = rng(kind === 'oak' ? 9 : 17), q = new THREE.Object3D();
-    if (kind === 'oak') for (let i = 0; i < quality.leaves; i++) {
-      const u = r() * 2 - 1, a = r() * 2 * PI, rr = 0.62 + 0.38 * r(), s = Math.sqrt(1 - u * u), c = V(Math.cos(a) * s * 2.7 * rr, 5.4 + u * 2.35 * rr, Math.sin(a) * s * 2.7 * rr);
-      const p = new THREE.PlaneGeometry(2.1, 2.1); q.position.copy(c); q.rotation.set(r() * 6, r() * 6, r() * 6); q.updateMatrix(); p.applyMatrix4(q.matrix);
-      const n = p.attributes.normal, w = p.attributes.position; for (let j = 0; j < 4; j++) { const d = V(w.getX(j), (w.getY(j) - 4.6) * 1.1, w.getZ(j)).normalize(); n.setXYZ(j, d.x, d.y, d.z); } g.push(p);
-    } else for (let l = 0; l < 15; l++) {
-      const t = l / 15, cnt = Math.round(lerp(8, 4, t)), len = lerp(2.7, 0.7, t);
-      for (let i = 0; i < cnt; i++) { const a = (i + r() * 0.5) / cnt * 2 * PI + l, p = new THREE.PlaneGeometry(len * 0.95, len * 1.15).translate(0, len * 0.55, 0); q.position.set(0, 1.5 + t * 8.2, 0); q.rotation.set(1.75 + r() * 0.35, 0, 0); q.rotation.order = 'YXZ'; q.rotation.y = a; q.updateMatrix(); p.applyMatrix4(q.matrix); const n = p.attributes.normal, w = p.attributes.position; for (let j = 0; j < 4; j++) { const d = V(w.getX(j), 0.9, w.getZ(j)).normalize(); n.setXYZ(j, d.x, d.y, d.z); } g.push(p); }
-    }
-    return mergeGeometries(g);
-  };
-  const trunkG = { oak: mergeGeometries([new THREE.CylinderGeometry(0.1, 0.24, 5, 7).translate(0, 2.4, 0), ...[0, 2.1, 4.2].map((a) => new THREE.CylinderGeometry(0.04, 0.1, 2.6, 5).translate(0, 1.2, 0).rotateZ(0.7).rotateY(a).translate(0, 3.3, 0))]), pine: new THREE.CylinderGeometry(0.03, 0.2, 10, 7).translate(0, 5, 0) };
-  if (night) { snowOn(lm.oak, 0.95, true); snowOn(lm.pine, 0.95, true); }
-  const cardG = { oak: cards('oak'), pine: cards('pine') }, near = { oak: [], pine: [] }, far = { oak: [], pine: [] };
+  const { foliage, lm, bark, cardG, trunkG, setT, far: farTree } = treeKit(renderer, T, night, quality.leaves);
+  const near = { oak: [], pine: [] }, far = { oak: [], pine: [] };
   for (let i = 0; i < 26000; i++) {
-    const x = (rand() - 0.5) * 760, z = (rand() - 0.5) * 700, out = Math.abs(x) > 186 || Math.abs(z) > 166, d = out ? 99 : sdf(x, z);
-    if (land ? (!out && wallS(x, z) < WALL + 2.5) || land.built(x, z, 2.2) || land.paved(x, z) < 2.5 : d < WALL + 3.5 || (Math.abs(x - bx) < 40 && z < bz + 8 && z > bz - 12) || (Math.abs(x - 22) < 21 && Math.abs(z + 46) < 9)) continue;
+    const x = (rand() - 0.5) * 760, z = (rand() - 0.5) * 700, out = Math.abs(x) > OX || Math.abs(z) > OZ, d = out ? 99 : sdf(x, z);
+    if (land ? (!out && wallS(x, z) < WALL + 2.5) || land.built(x, z, 2.2) || land.paved(x, z) < 2.5 : d < WALL + 3.5 || (map.strip && inStands(map, x, z, 5)) || (Math.abs(x - bx) < 40 && z < bz + 8 && z > bz - 12) || (Math.abs(x - 22) < 21 && Math.abs(z + 46) < 9)) continue;
     const kind = vnoise(x * 0.018, z * 0.018 + 7) + (rand() - 0.5) * 0.35 > (land ? 0.3 : 0.47) ? 'pine' : 'oak', it = [x, height(x, z) - 0.15, z, rand() * 6.28, 0.75 + rand() * 0.75];
     const dens = vnoise(x * 0.03 + 9, z * 0.03) + (land ? 0.22 : 0);
     if (d < 34) { if (near.oak.length + near.pine.length < quality.trees * (land ? 0.8 : 1) && dens > 0.42 && rand() < 0.55) near[kind].push(it); } else if (far.oak.length + far.pine.length < quality.farTrees && dens > 0.4 + (d < 60 ? 0.12 : 0)) far[kind].push(it);
   }
-  const setT = (o, p) => { o.position.set(p[0], p[1], p[2]); o.rotation.y = p[3]; o.scale.setScalar(p[4]); };
   for (const kind of ['oak', 'pine']) {
     inst(cardG[kind], lm[kind], near[kind], (o, p, i, I) => { setT(o, p); const c = 0.8 + (i * 0.37 % 1) * 0.4; I.setColorAt(i, new THREE.Color(c * (0.9 + (i * 0.71 % 1) * 0.35), c, c * 0.85)); }, true);
     inst(trunkG[kind], bark[kind], near[kind], setT, false);
-    // pădurea îndepărtată: imaginea randată a aceluiași copac, pusă pe planuri încrucișate
-    const ts = new THREE.Scene(); ts.add(new THREE.Mesh(cardG[kind], lm[kind]), new THREE.Mesh(trunkG[kind], bark[kind]), new THREE.HemisphereLight(0xc4d6f0, 0x4a4a30, 1.6)); const dl = new THREE.DirectionalLight(0xffe6c0, 2.6); dl.position.set(-3, 5, 6); ts.add(dl);
-    const h = kind === 'oak' ? 9 : 10.6, rt = new THREE.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 });
-    const cam = new THREE.OrthographicCamera(-h / 2, h / 2, h, 0, 0.1, 60); cam.position.set(0, 0, 25); const old = renderer.getClearAlpha(), oc = renderer.getClearColor(new THREE.Color()); const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(0x2c3a1c, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(ts, cam); renderer.setRenderTarget(null); renderer.setClearColor(oc, old); renderer.toneMapping = tm;
-    const q1 = new THREE.PlaneGeometry(h, h).translate(0, h / 2, 0), ig = mergeGeometries([q1, q1.clone().rotateY(PI / 2)]); if (night) { const n = ig.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
-    const im = night ? new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xb0b4ba }) : new THREE.MeshBasicMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xc8c8c8 });
-    // imaginea are culoarea înmulțită cu transparența; o împărțim la loc, altfel copacii au contur negru
-    im.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb /= max(diffuseColor.a, .05);'); };
+    const { ig, im } = farTree(kind);
     const I = inst(ig, im, far[kind], (o, p, i, J) => { setT(o, p); const c = 0.62 + (i * 0.37 % 1) * 0.4; J.setColorAt(i, new THREE.Color(c, c, c * 0.95)); }, false, 170); I.children.forEach((q) => { q.receiveShadow = false; q.layers.enable(1); });
   }
   if (quality.grass && !night) {
@@ -460,7 +477,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   /* conuri care se pot lovi */
   const coneG = mergeGeometries([new THREE.CylinderGeometry(0.03, 0.14, 0.52, 16, 4).translate(0, 0.28, 0).toNonIndexed(), B(0.38, 0.04, 0.38).translate(0, 0.02, 0).toNonIndexed()]);
   { const p = coneG.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, w = y > 0.27 && y < 0.42; for (let j = 0; j < 3; j++) c.set(w ? [0.85, 0.85, 0.82] : [0.86, 0.16, 0.02], (i + j) * 3); } coneG.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-  const cones = []; if (land) for (let i = 0; i < 5; i++) cones.push([-46 + i * 2.2, 6.6 + i * 1.1]); else for (const [cx, cz, n, r] of [[14, -96, 8, 5.5]]) for (let i = 0; i < n; i++) cones.push([cx + Math.cos(i / n * 2 * PI) * r, cz + Math.sin(i / n * 2 * PI) * r]); if (!land) for (let i = 0; i < 6; i++) cones.push([-72 + i * 5, -88 + (i % 2) * 3]);
+  const cones = []; if (land) for (let i = 0; i < 5; i++) cones.push([-46 + i * 2.2, 6.6 + i * 1.1]); else if (map.strip) for (let i = 0; i < 8; i++) cones.push([-344 + (i >> 1) * 6, i % 2 ? 9 : -9]); else for (const [cx, cz, n, r] of [[14, -96, 8, 5.5]]) for (let i = 0; i < n; i++) cones.push([cx + Math.cos(i / n * 2 * PI) * r, cz + Math.sin(i / n * 2 * PI) * r]); if (!land && !map.strip) for (let i = 0; i < 6; i++) cones.push([-72 + i * 5, -88 + (i % 2) * 3]);
   const coneMesh = new THREE.InstancedMesh(coneG, S({ vertexColors: true, roughness: 0.6 }), cones.length); coneMesh.castShadow = coneMesh.receiveShadow = true; coneMesh.frustumCulled = false; scene.add(coneMesh);
   const C = cones.map(([x, z]) => ({ x0: x, z0: z })), co = new THREE.Object3D();
   const resetCones = () => C.forEach((c) => Object.assign(c, { x: c.x0, z: c.z0, y: 0, vx: 0, vy: 0, vz: 0, tilt: 0, vt: 0, dir: 0, moved: true })); resetCones();
