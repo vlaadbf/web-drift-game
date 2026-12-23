@@ -34,9 +34,9 @@ Merge și cu gamepad.
 
 Pe ecranul de start alegi cursa la care ai ajuns sau plimbarea liberă, apoi apeși JOACĂ. La curse ești deja la volan; la plimbarea liberă mergi până la mașină, te urci și pornești motorul. Mașinile câștigate sunt în garaj, unde se vede și de la cine se câștigă celelalte. Culoarea mașinii, vremea și sunetul sunt sub butonul din dreapta sus. Grafica are o singură treaptă, cea mare; rezoluția se reglează singură dacă telefonul nu ține pasul.
 
-## Joc în doi
+## Joc cu prietenii
 
-Pe ecranul de start apeși „Joacă în doi” și trimiți linkul. Cine îl deschide intră în aceeași sesiune, pe aceeași hartă; dacă unul schimbă harta sau vremea, celălalt îl urmează. Intră cel mult doi. La drag, prietenul ia locul adversarului; în Constanța, traficul e separat pe fiecare telefon.
+Pe ecranul de start îți scrii numele, apeși „Joacă cu prietenii” și trimiți linkul. Cine îl deschide intră în aceeași sesiune, pe aceeași hartă; dacă unul schimbă harta sau vremea, ceilalți îl urmează. Încap cel mult șase. Numele se vede deasupra omului și a mașinii. La drag pornesc toți la același verde, pe culoarul al doilea se vede un singur prieten, iar la final apare clasamentul. În Constanța, traficul e separat pe fiecare telefon.
 
 Nu există server propriu. Jucătorii se găsesc prin două brokere MQTT publice și gratuite (EMQX și HiveMQ, adresele sunt în `src/net.js`), apoi telefoanele vorbesc direct, prin WebRTC. Dacă rețeaua nu permite legătura directă, pozițiile trec prin broker, de zece ori pe secundă. Ce trece prin broker e criptat cu secretul din link. Brokerele publice sunt făcute pentru teste și nu promit că merg mereu; dacă jocul ajunge să fie folosit mult, trebuie înlocuite cu unul propriu.
 
@@ -80,8 +80,9 @@ Pe străzile acelorași locuri. La cursă, adversarul conduce singur pe traseu, 
 - `src/fx.js`, `src/film.js` – fum, urme, ninsoare; aer luminat de faruri, umbre de contact, mișcare estompată, claritate și granulație
 - `src/audio.js` – motorul din înregistrări reale (`assets/sound/motor.mp3`), restul sunetelor sintetizate
 - `src/main.js` – bucla jocului, camere, meniu, punctaj
-- `src/net.js` – legătura în doi: găsire prin MQTT, WebRTC, rezerva prin broker
-- `src/duo.js` – mașina și omul prietenului: mișcare lină din pachete, urme, fum, sunet, ciocniri
+- `src/net.js` – legătura dintre jucători: găsire prin MQTT, WebRTC, rezerva prin broker
+- `src/friends.js` – camera comună, numele, invitația, locul de pornire
+- `src/duo.js` – mașina și omul unui prieten: mișcare lină din pachete, urme, fum, sunet, ciocniri
 - `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
 
 Harta Constanța și locurile curselor: străzile, clădirile, plajele, trecerile de pietoni și o parte din copaci vin din [Overture Maps](https://docs.overturemaps.org/attribution/) (ediția 2026-12-16), adică © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licență ODbL, plus amprente de clădiri din Esri Community Maps și Microsoft ML Buildings. Relieful vine din Terrain Tiles, netezit și cu panta străzilor limitată. Înălțimea clădirilor e cea reală doar unde e trecut numărul de etaje; în rest e estimată după tipul clădirii. Culorile, vitrinele, mașinile parcate și cei mai mulți stâlpi și copaci sunt așezați automat.

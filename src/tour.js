@@ -56,13 +56,21 @@ export function createTour({ scene, phys, world, route, kind, rival, night, smok
     const t = c.currentTime, far = Math.hypot(rp.x - phys.x, rp.z - phys.z); engine.s.playbackRate.setTargetAtTime(clamp(rp.rpm / engine.r, 0.2, 2.2), t, 0.03); engine.f.frequency.setTargetAtTime(500 + rp.load * 2400, t, 0.03); engine.g.gain.setTargetAtTime(party ? 0 : (0.16 + 0.34 * rp.load) / (1 + (far / 14) ** 1.5), t, 0.05);
   }
 
+  /* startul comun: îl dă telefonul cu identificatorul cel mai mic, iar ceilalți îl urmează, ca la drag */
+  let link = null, round = 0, last = [0, 0, 0], waited = 0;
+  function meet(dt) {
+    if (race.state !== 'wait' || race.go) return; const P = link.peers().filter((q) => q.p); waited += dt; const lead = P.find(({ p }) => p[1] === 2 && p[0] > round && p[5] < 2); if (lead) { round = lead.p[0]; race.go = true; return; }
+    const here = P.filter(({ p }) => p[1] === 1), busy = P.some(({ p }) => p[1] === 2 || p[1] === 3 && waited < 12); if (here.length && !busy && race.t > 1.5 && here.every((q) => link.id < q.id)) { round = Math.max(round, ...P.map(({ p }) => p[0])) + 1; race.go = true; }
+    else if (!here.length || busy) { if (race.t > 5) { race.t = 0; say('Aștept prietenii pe linia de start', 2.5); } }
+  }
+
   /* afișaj */
   const panel = $('#result'), dots = [...$('#tree').children];
   const lights = () => dots.forEach((d, i) => d.classList.toggle('on', i < 3 ? race.lights > i && race.lights < 4 : i === 3 && race.lights === 4));
   const beep = (f, d) => { const c = sound.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.frequency.value = f; g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(sound.master); o.start(t); o.stop(t + d); };
   function restart() {
     if (drift) goal = driftGoal(route, rival.level, phys.spec.drive === 'fwd', night);
-    race.reset(party?.slot || 0, !!party); driver?.reset(route.line - 4); if (driver) stuck = 0; next = null; showT = lost = flash = 0; shown = ''; panel.hidden = true; $('#tree').hidden = false; onReset(); lights(); showRival(0);
+    waited = 0; race.reset(party?.slot || 0, !!party); if (party) party.paid = false; driver?.reset(route.line - 4); if (driver) stuck = 0; next = null; showT = lost = flash = 0; shown = ''; panel.hidden = true; $('#tree').hidden = false; onReset(); lights(); showRival(0);
     if (helped++ < 2) say(drift ? (party ? 'Fă cât mai multe puncte din drift până la sosire' : `Fă ${num(goal)} de puncte din drift până la sosire`) : 'Urmează săgețile roșii până la sosire', 4);
   }
   /** Înapoi pe traseu, de pe loc, unde ai rămas. */
@@ -75,7 +83,7 @@ export function createTour({ scene, phys, world, route, kind, rival, night, smok
     $('#times').replaceChildren(...rows.flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
   }
   const value = (q) => q.out ? 'descalificat' : q.phase !== 3 ? 'pe traseu' : drift ? num(q.result) + ' puncte' : clock(q.result);
-  const mine = () => { const [phase, progress, result, out] = api.report(); return { me: true, name: 'Tu', phase, progress, result, out }; };
+  const mine = () => { const a = race.cars[0], phase = PHASE[race.state], progress = Math.round(drift ? race.score.total : race.progress), result = drift ? race.score.total : a.time ?? 0, out = race.state === 'done' && !drift && a.time === null ? 1 : 0; return { me: true, name: opt.name || 'Tu', phase, progress, result, out }; };
   /** Panoul cursei între prieteni: se reface cât timp ceilalți sunt încă pe traseu. */
   function partyResult() {
     const all = ranking([mine(), ...party.others().filter((q) => q.phase)], kind), key = JSON.stringify(all.map((q) => [q.name, q.phase, q.result, q.out])); if (key === shown) return; const first = !shown; shown = key;
@@ -105,16 +113,27 @@ export function createTour({ scene, phys, world, route, kind, rival, night, smok
   const api = {
     race, rival: rp, car2, restart, back, kind,
     again() { if (next) next(); else if (party?.again) party.again(); else restart(); },
-    shift() {}, versus() {},
+    shift() {},
+    /** Prieteni conectați, prin același pachet ca la drag: [cursa, faza, rezultatul, descalificat, cursa lui, cât a trecut de la primul galben]. */
+    versus(l, playing) {
+      if (!l) { if (!link) return; link = null; party = null; if (playing) restart(); else { race.reset(0); showRival(0); } return; }
+      const had = !!link; link = l; const slot = Math.min(5, l.peers().filter((q) => q.id < l.id).length); if (had && party.slot === slot) return; if (!had) { round = 0; last = [0, 0, 0]; }
+      if (had && race.state !== 'wait') { party.slot = slot; return; } // cine e în cursă își termină cursa
+      party = { slot, others: () => link.peers().filter((q) => q.p).map(({ name, p }) => p[4] === round && round ? { name, phase: 3, progress: 0, result: p[2], out: p[3] } : { name, phase: p[0] === round && p[1] === 2 ? 2 : 0, progress: null, result: 0, out: 0 }) };
+      if (playing) restart(); else { race.reset(slot, true); showRival(0); }
+    },
     /** Cursă între prieteni, fără adversar de la calculator. slot: locul pe grilă, 0-5; others(): [{ name, phase, progress, result, out }]; again: ce face butonul de la final. */
     party(slot, others, again) { party = { slot, others, again }; restart(); },
     /** Pornește semaforul, când sunt toți pe grilă. */
     start() { race.go = true; },
     leave() { if (!party) return; party = null; restart(); },
     /** [faza: 1 pe grilă, 2 în cursă, 3 gata; progresul în metri sau puncte; timpul ori punctele finale; descalificat] */
-    report() { const a = race.cars[0]; return [PHASE[race.state], Math.round(drift ? race.score.total : race.progress), race.state !== 'done' ? 0 : drift ? race.score.total : a.time ?? 0, 0]; },
+    report(here) {
+      if (link) { if (race.state === 'done') last = [drift ? race.score.total : race.cars[0].time ?? 0, 0, round]; return [round, !here ? 0 : PHASE[race.state], ...last, race.state === 'tree' ? race.t : 9]; }
+      const a = race.cars[0]; return [PHASE[race.state], Math.round(drift ? race.score.total : race.progress), race.state !== 'done' ? 0 : drift ? race.score.total : a.time ?? 0, 0];
+    },
     control(dt, c) {
-      on(race.tick(dt, !party)); const a = race.cars[0];
+      if (link) meet(dt); on(race.tick(dt, !party)); const a = race.cars[0];
       if (race.state === 'wait' || race.state === 'tree') return { steer: c.steer, throttle: c.throttle, brake: 0, hand: 1, clutch: 1 };
       return race.state === 'done' ? { steer: c.steer, throttle: 0, brake: phys.gear && phys.vx > 0.3 ? 0.7 : 0, hand: phys.vx > 0.3 ? 0 : 1, clutch: 0 } : a.off > 14 ? { ...c, throttle: c.throttle * 0.8 } : c;
     },
@@ -137,7 +156,7 @@ export function createTour({ scene, phys, world, route, kind, rival, night, smok
         if (flash > 0) { main = note; bad = note === 'Lovit!'; } else if (T.cur > 20) { main = num(T.cur); small = `×${T.mult.toLocaleString('ro-RO')} · ${Math.round(T.angle * 57.3)}°`; } else main = num(T.total);
         sub = `${num(T.total)}${party ? ' puncte' : ` din ${num(goal)} · ${rival.name}`} · ${Math.max(0, Math.ceil(race.limit - t))} s`;
       } else { main = clock(t); if (!party) { const d = a.s - b.s, first = a.time !== null ? race.win : d >= 0; sub = `Locul ${first ? 1 : 2} din 2 · ${rival.name} ${run ? `${d >= 0 ? '−' : '+'}${Math.abs(Math.round(d))} m` : ''}`; } }
-      if (party && !drift) { const all = ranking([mine(), ...party.others().filter((q) => q.phase)], kind); sub = `Locul ${all.findIndex((q) => q.me) + 1} din ${all.length}`; }
+      if (party && !drift) { const o = party.others().filter((q) => q.phase), all = ranking([mine(), ...o], kind); sub = o.some((q) => q.progress === null) ? 'Cu prietenii' : `Locul ${all.findIndex((q) => q.me) + 1} din ${all.length}`; }
       el.classList.toggle('bad', bad); el.textContent = main; if (small) el.append(Object.assign(document.createElement('small'), { textContent: small })); $('#total').textContent = sub;
     },
     /** Traseul și adversarul pe harta mică; g e deja mutat în coordonatele orașului. */

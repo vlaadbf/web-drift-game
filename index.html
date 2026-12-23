@@ -47,6 +47,7 @@
 <link rel="modulepreload" href="src/input.js">
 <link rel="modulepreload" href="src/net.js">
 <link rel="modulepreload" href="src/duo.js">
+<link rel="modulepreload" href="src/friends.js">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -55,7 +56,7 @@
   <div id="score"><div id="combo"></div><div id="total">0</div></div>
   <div id="tree" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="msg"></div>
-  <div id="mate" hidden></div>
+  <div id="tags"></div>
   <canvas id="map" width="240" height="200"></canvas>
   <div id="street"></div>
   <div id="dash"><svg viewBox="0 0 120 104" aria-hidden="true"><path class="track" d="M20.4 95 A52 52 0 1 1 99.6 95" pathLength="100"/><path class="redline" d="M20.4 95 A52 52 0 1 1 99.6 95" pathLength="100"/><path id="revs" d="M20.4 95 A52 52 0 1 1 99.6 95" pathLength="100"/></svg><div id="gear">N</div><div id="kmh">0</div><small>km/h</small></div>
@@ -96,8 +97,9 @@
     <div id="go">
       <p id="duonote" role="status" hidden></p>
       <button id="carbtn"><img alt="" width="320" height="180"><span><b></b><small></small></span></button>
+      <input id="name" type="text" class="name" placeholder="Scrie-ți numele" aria-label="Numele tău" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done">
       <button id="tunebtn">Modifică mașina</button>
-      <div id="duorow"><button id="duo">Joacă în doi</button><button id="duoend" hidden aria-label="Ieși din jocul în doi">✕</button></div>
+      <div id="duorow"><button id="duo">Joacă cu prietenii</button><button id="duoend" hidden aria-label="Ieși din jocul cu prietenii">✕</button></div>
       <button id="play">JOACĂ</button>
     </div>
   </div>
@@ -106,6 +108,7 @@
   <div id="garage" role="group" aria-label="Garaj" hidden></div>
   <div id="settings" hidden>
     <div><h2>Culoarea mașinii</h2><div id="paints"></div></div>
+    <div><h2>Numele tău, văzut de prieteni</h2><input id="myname" class="name" type="text" placeholder="Fără nume" aria-label="Numele tău" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></div>
     <div class="half"><h2>Vreme</h2><div class="seg" data-opt="scene"><button value="zi">Zi</button><button value="noapte">Noapte, zăpadă</button></div></div>
     <div class="half"><h2>Sunet</h2><div class="seg" data-opt="sound"><button value="on">Pornit</button><button value="off">Oprit</button></div></div>
     <button id="install" class="ghost" hidden>Adaugă pe ecranul telefonului</button>

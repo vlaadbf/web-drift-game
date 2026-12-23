@@ -1,4 +1,4 @@
-// Celălalt jucător: mașina și omul lui, mișcate lin din pozițiile primite prin rețea, plus ciocnirea cu el.
+// Un prieten: mașina și omul lui, mișcate lin din pozițiile primite prin rețea, plus ciocnirea cu el.
 import * as THREE from 'three';
 import { CARS, createCar } from './car.js';
 import { SPECS } from './physics.js';
@@ -6,6 +6,7 @@ import { dress } from './looks.js';
 import { cleanTune } from './tuning.js';
 import { Hands, Human, placePose } from './human.js';
 import { Sound } from './audio.js';
+import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { smooth } from './geo.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, ang = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), mix = (a, b, k) => a + (b - a) * k;
@@ -15,6 +16,19 @@ const round = (x) => Math.round(x * 1000) / 1000, ENGINE = ['off', 'crank', 'run
 const KEYS = ['t', 'mode', 'x', 'z', 'h', 'wx', 'wz', 'steer', 'wf', 'wr', 'heave', 'pitch', 'roll', 'engine', 'rpm', 'gear', 'throttle', 'brake', 'hand', 'lights', 'ign', 'load', 's0', 's1', 's2', 's3', 'px', 'pz', 'yaw', 'pv', 'seq', 'beta', 'boost'];
 const LERP = ['steer', 'wf', 'wr', 'heave', 'pitch', 'roll', 'rpm', 'throttle', 'brake', 'hand', 'load', 'px', 'pz', 'pv', 'seq', 'beta', 'boost'];
 
+/** Unește vârfurile apropiate care privesc în aceeași direcție: mașina văzută de departe are de câteva ori mai puține triunghiuri. */
+function simplify(g, cell) {
+  const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, map = new Map(), P = [], N = [], U = [], C = [], id = new Uint32Array(p.count), I = [];
+  for (let i = 0; i < p.count; i++) {
+    const k = [Math.round(p.getX(i) / cell), Math.round(p.getY(i) / cell), Math.round(p.getZ(i) / cell), Math.round(n.getX(i) * 1.3), Math.round(n.getY(i) * 1.3), Math.round(n.getZ(i) * 1.3)].join(); let j = map.get(k);
+    if (j === undefined) { j = C.length; map.set(k, j); C.push(0); P.push(0, 0, 0); N.push(0, 0, 0); U.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0); }
+    C[j]++; P[j * 3] += p.getX(i); P[j * 3 + 1] += p.getY(i); P[j * 3 + 2] += p.getZ(i); N[j * 3] += n.getX(i); N[j * 3 + 1] += n.getY(i); N[j * 3 + 2] += n.getZ(i); id[i] = j;
+  }
+  C.forEach((c, j) => { for (let k = 0; k < 3; k++) P[j * 3 + k] /= c; const l = Math.hypot(N[j * 3], N[j * 3 + 1], N[j * 3 + 2]) || 1; for (let k = 0; k < 3; k++) N[j * 3 + k] /= l; });
+  const x = g.index, c = x ? x.count : p.count, seen = new Set(); for (let i = 0; i < c; i += 3) { const a = id[x ? x.getX(i) : i], b = id[x ? x.getX(i + 1) : i + 1], d = id[x ? x.getX(i + 2) : i + 2]; if (a === b || b === d || a === d) continue; const k = [a, b, d].sort((q, w) => q - w).join(); if (seen.has(k)) continue; seen.add(k); I.push(a, b, d); }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); o.setIndex(I); return o;
+}
+
 /** Starea mea, împachetată pentru trimis. */
 export function pack(p, me, { mode, seq, lights, still }) {
   const s = Math.sin(p.h), c = Math.cos(p.h), W = p.wheels, k = still ? 0 : 1;
@@ -22,13 +36,21 @@ export function pack(p, me, { mode, seq, lights, still }) {
     ENGINE.indexOf(p.engine), Math.round(p.rpm), p.gear, p.throttle, p.brake, p.hand, lights ? 1 : 0, p.ignition ? 1 : 0, p.load, ...W.map((w) => (w.slip > 1.05 && w.vs > 1.6 ? clamp((w.vs - 1.4) / 9, 0, 1) * clamp(w.load / 3200, 0.3, 1.4) : 0) * k), me.x, me.z, me.yaw, me.v * k, seq, p.beta, p.boost || 0].map(round);
 }
 
+/** Varianta de departe a unei mașini: puține puncte și o singură bucată pentru fiecare material. Se face o dată de model. */
+const LOW = {}, DARK = new Set(['plastic', 'rubber', 'dark', 'trim', 'blackout', 'amber', 'plate', 'chrome']), SKIP = new Set(['vinyl', 'vinyl2', 'fabric', 'carpet', 'headliner', 'cage', 'leather', 'red', 'gauge', 'needle', 'steel', 'badge', 'mirror', 'emblem', 'caliper', 'brake', 'lens', 'soft', 'soft2', 'dark2', 'grey', 'gloss', 'piano', 'alu', 'stitch', 'decor', 'badge2']);
+function lowParts(root, M, cell) {
+  const inv = root.matrixWorld.clone().invert(), by = {}, key = new Map(Object.entries(M).map(([k, m]) => [m, k])), out = {};
+  root.traverse((o) => { const k = o.isMesh && key.get(o.material); if (!k || SKIP.has(k) || !o.geometry.attributes.normal) return; const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)), s = simplify(g, cell); if (s.index.count) (by[DARK.has(k) ? 'dark' : k] ||= []).push(s); });
+  for (const k in by) out[k] = mergeGeometries(by[k]); return out;
+}
+
 export class Mate {
-  /** env: scene, land, smoke, skids, night, side (deplasare laterală), files(id) → datele mașinii, enterPose(t, from, spec) → { pose, door } */
-  constructor(body3d, env) {
-    this.env = env; const near = {};
+    /** env: scene, land, smoke, skids, night, side (deplasare laterală), files(id) → datele mașinii, enterPose(t, from, spec) → { pose, door } */
+  constructor(body3d, env, slot = 0) {
+    this.env = env; this.slot = slot; this.dist = 0; const near = {};
     // aceeași geometrie, dar cu decupaj propriu: la mine capul dispare în vederea din interior, la el nu
     for (const k in body3d.parts) { const a = body3d.parts[k], g = near[k] = new THREE.BufferGeometry(); g.attributes = a.attributes; g.index = a.index; g.userData = a.userData; }
-    this.human = new Human({ ...body3d, parts: near }); this.human.root.traverse((o) => o.layers.enable(1)); this.hands = new Hands(); this.sound = new Sound(false); this.list = []; this.off = null; this.late = 60; this.s = null; this.acc = [0, 0, 0, 0]; this.wheelAng = 0; this.mode = -1; this.t = 0; this.visible = false; this.car = null; this.garage = {};
+    this.human = new Human({ ...body3d, parts: near }); this.human.root.traverse((o) => o.layers.enable(1)); this.hands = new Hands(); this.list = []; this.off = null; this.late = 60; this.s = null; this.acc = [0, 0, 0, 0]; this.wheelAng = 0; this.mode = -1; this.t = 0; this.visible = false; this.car = null; this.garage = {};
   }
   /** Mașina și culoarea lui; un model nou se descarcă întâi, apoi îl înlocuiește pe cel vechi. */
   async dress(id, paint, tune) {
@@ -40,14 +62,27 @@ export class Mate {
     const { night } = this.env, car = createCar(data), lights = [];
     // luminile lui nu intră în scenă: fiecare lumină în plus încetinește toate materialele; farurile și stopurile se văd oricum aprinse
     car.root.traverse((o) => { if (o.isLight) lights.push(o); }); if (night) car.setNight(256); for (const l of lights) l.removeFromParent(); car.drops.visible = false;
-    // de departe interiorul nu se vede, iar umbra lui e oricum în umbra caroseriei
-    const inner = new Set(['vinyl', 'vinyl2', 'fabric', 'carpet', 'headliner', 'cage', 'leather', 'red', 'gauge', 'needle', 'steel', 'badge'].map((k) => car.M[k])); car.inner = []; car.body.traverse((o) => { if (o.isMesh && (inner.has(o.material) || o.material.isMeshBasicMaterial && o !== car.con)) { o.castShadow = false; if (o !== car.drops) car.inner.push(o); } });
+    car.con.removeFromParent(); car.drops.removeFromParent(); car.root.updateMatrixWorld(true);
+    const M = car.M, low = LOW[car.id] ||= { body: lowParts(car.body, M, 0.05), wheel: lowParts(car.wheels[0].spin, M, 0.03) }, flares = new Set(car.flares); car.full = []; car.far = [];
+    car.root.traverse((o) => { if (o.isMesh && o.parent !== car.root && !flares.has(o)) { car.full.push(o); if (SKIP.has(Object.keys(M).find((k) => M[k] === o.material))) o.castShadow = false; } }); // umbra interiorului e oricum în umbra caroseriei
+    const plain = { paint: new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.1, side: THREE.DoubleSide }), glass: new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: 0.08, metalness: 0.3 }) }; plain.paint.color = M.paint.color; // aceeași culoare, legată
+    const add = (parts, to) => { for (const k in parts) { const m = new THREE.Mesh(parts[k], plain[k] || M[k]); m.castShadow = !night && k === 'paint'; m.visible = false; to.add(m); car.far.push(m); } }; add(low.body, car.body); for (const w of car.wheels) add(low.wheel, w.spin);
     car.root.traverse((o) => o.layers.enable(1)); return car; // se vede și în oglindă
   }
-  hide() { this.visible = false; this.list = []; this.s = null; this.off = null; this.mode = -1; this.car?.root.removeFromParent(); this.human.root.removeFromParent(); this.sound.setMuted(true); }
+  hide() { this.visible = false; this.list = []; this.s = null; this.off = null; this.mode = -1; this.car?.root.removeFromParent(); this.human.root.removeFromParent(); }
+  /** De aproape mașina întreagă, de departe cea simplă. */
+  detail(on) {
+    if (on === this.close || !this.car) return; this.close = on; for (const o of this.car.full) o.visible = on; for (const o of this.car.far) o.visible = !on; for (const k of ['eyes', 'brows', 'lashes']) this.human.mesh[k].visible = on;
+    for (const k of ['skin', 'shoes', 'hair']) this.human.mesh[k].castShadow = on && !this.env.night;
+  }
+  /** Vocea unui motor străin; sunt două pentru toți prietenii, vezi friends.js. */
+  static voice(from) { const s = new Sound(false); s.share(from); return s; }
+  sing(S, { inside }) {
+    const s = this.s; if (!s) return; S.update({ rpm: s.rpm, engine: ENGINE[s.engine], load: s.load, speed: Math.hypot(s.wx, s.wz), wr: s.wr, boost: s.boost, gear: s.gear, tone: SPECS[this.car.id].tone }, { inside, dist: this.dist, slip: Math.max(s.s0, s.s1, s.s2, s.s3), dirt: 0, kerb: 0, snow: this.env.night, other: true });
+  }
 
   push(a) {
-    if (!Array.isArray(a) || a.length !== KEYS.length || !a.every(Number.isFinite)) return; const q = {}; KEYS.forEach((k, i) => { q[k] = a[i]; }); q.z += this.env.side; q.pz += this.env.side; // la drag, amândoi conduc pe culoarul întâi; pe celălalt îl arăt pe al doilea
+    if (!Array.isArray(a) || a.length !== KEYS.length || !a.every(Number.isFinite)) return; const q = {}; KEYS.forEach((k, i) => { q[k] = a[i]; }); q.z += this.env.side; q.pz += this.env.side; // la drag, fiecare conduce pe culoarul întâi; pe ceilalți îi arăt pe al doilea
     const L = this.list, last = L[L.length - 1], d = performance.now() - q.t; if (last && q.t <= last.t) return;
     // ceasurile telefoanelor diferă: diferența cea mai mică văzută e drumul fără întârziere; crește încet, ca să se corecteze
     this.off = this.off === null || Math.abs(d - this.off) > 4000 ? d : Math.min(d, this.off + 0.05);
@@ -69,9 +104,9 @@ export class Mate {
   world(l, f) { const s = this.s, S = Math.sin(s.h), C = Math.cos(s.h); return [s.x + l * C + f * S, s.z - l * S + f * C]; }
   local(x, z) { const s = this.s, dx = x - s.x, dz = z - s.z, S = Math.sin(s.h), C = Math.cos(s.h); return [dx * C - dz * S, dx * S + dz * C]; }
 
-  update(dt, camera, ear) {
+  update(dt, camera) {
     if (!this.list.length || !this.car) return; const CAR = this.car.spec, { scene, land, night } = this.env, s = this.s = this.sample(), car = this.car, H = this.human; this.t += dt;
-    if (!this.visible) { this.visible = true; scene.add(car.root); this.sound.setMuted(ear.muted); }
+    if (!this.visible) { this.visible = true; scene.add(car.root); }
     // planul roților pe teren, ca la mașina mea
     const P = car.wheels.map((w) => this.world(w.base.x, w.base.z)), y = P.map(([x, z]) => land(x, z)), f = (y[0] + y[1] - y[2] - y[3]) / 2 / (CAR.zF - CAR.zR), l = ((y[0] - y[1]) / CAR.trackF + (y[2] - y[3]) / CAR.trackR) / 2, y0 = (y[0] + y[1] + y[2] + y[3]) / 4 - f * (CAR.zF + CAR.zR) / 2;
     car.root.position.set(s.x, y0, s.z); car.root.rotation.set(-Math.atan(f), s.h, Math.atan(l), 'YXZ'); car.body.position.y = CAR.drop + s.heave - (car.low || 0); car.body.rotation.set(s.pitch, 0, s.roll);
@@ -96,17 +131,13 @@ export class Mate {
     }
     car.doorL.rotation.y = door;
 
-    const close = camera.position.distanceTo(car.root.position) < 24; if (close !== this.close) { this.close = close; for (const o of car.inner) o.visible = close; for (const k of ['eyes', 'brows', 'lashes']) H.mesh[k].visible = close; }
-
-    this.marks(dt); const v = Math.hypot(s.wx, s.wz), slip = Math.max(s.s0, s.s1, s.s2, s.s3), S = this.sound;
-    if (!S.ctx && ear.sound.ctx) S.share(ear.sound);
-    if (S.ctx) S.update({ rpm: s.rpm, engine: ENGINE[s.engine], load: s.load, speed: v, wr: s.wr, boost: s.boost, gear: s.gear, tone: SPECS[car.id].tone }, { inside: ear.inside, dist: camera.position.distanceTo(car.root.position), slip, dirt: 0, kerb: 0, snow: night, other: true });
+    this.dist = camera.position.distanceTo(car.root.position); if (this.close === null || this.close === undefined) this.detail(false); this.marks(dt);
   }
 
   marks(dt) {
     const s = this.s, { smoke, skids, land, night } = this.env, S = Math.sin(s.h), C = Math.cos(s.h);
     this.car.wheels.forEach((w, i) => {
-      const [x, z] = this.world(w.base.x, w.base.z), a = s['s' + i]; skids.add(4 + i, x, z, s.wx, s.wz, a > 0.03 ? clamp(0.18 + a * 0.75, 0, 0.85) * (night ? 0.4 : 1) : 0);
+      const [x, z] = this.world(w.base.x, w.base.z), a = s['s' + i]; skids.add(4 + this.slot * 4 + i, x, z, s.wx, s.wz, a > 0.03 ? clamp(0.18 + a * 0.75, 0, 0.85) * (night ? 0.4 : 1) : 0);
       this.acc[i] += dt * a * (i < 2 ? 9 : 26); const j = () => (Math.random() - 0.5) * 0.9, spin = i < 2 ? 0 : 1.2;
       while (this.acc[i] > 1) { this.acc[i]--; smoke.emit(x + j() * 0.25, 0.14 + land(x, z), z + j() * 0.25, s.wx * 0.28 - S * spin + j(), 0.45 + Math.random() * 0.7, s.wz * 0.28 - C * spin + j(), night ? { size: 0.1 + Math.random() * 0.12, grow: 0.75, life: 0.55 + Math.random() * 0.7, alpha: 0.13 + a * 0.2, fall: 3.2 } : { size: 0.28, grow: 1.35 + a * 1.1, life: 1.5 + Math.random() * 1.3 + a, alpha: 0.2 + a * 0.3 }); }
     });
