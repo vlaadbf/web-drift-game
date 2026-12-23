@@ -36,10 +36,12 @@ export const CARS = {
       if (/^taillamp$|_RR/.test(m)) return ['body', 'tail'];
       if (m === 'taillamp_ind') return ['body', 'tail2'];
       if (m === 'taillamp_rev') return ['body', 'tailw'];
-      if (m === 'lampback') return ['body', 'tailback'];
+      if (m === 'lampback') return ['body', 'tail'];
       if (/_F[LR]$/.test(m)) return ['body', 'amber'];
       if (/_(int|gray|silver|povR|sho)|cabin/.test(m)) return front ? ['body', m === 'Golf4_sho' ? 'lamphi' : 'plastic'] : null; // habitaclul e făcut în joc
       if (m === 'grilleback') return ['body', 'blackout'];
+      if (m === 'black' && c.lo[0] > 0.3 && c.hi[0] < 0.5 && c.hi[2] < -1.86) return null; // spatele siglei scoase de pe hayon
+      if (m === 'black' && c.hi[2] - c.lo[2] > 3) return ['body', 'plastic', 0.985]; // carcasa neagră, trasă puțin sub tablă
       return ['body', m === 'paint' ? 'paint' : 'plastic'];
     },
     simplify: { paint: 0.6, plastic: 0.32, rim: 0.7, chrome: 0.5 },
@@ -176,8 +178,8 @@ for (const node of doc.getRoot().listNodes()) {
     const [P2, N2, U2, T2] = b ? [P, N, U, T] : normals(P, U, orient(P, T));
     for (const c of pieces(P2, T2)) {
       c.n = c.T.length / 3; const r = car.piece(mat, c, node.getName(), mesh.getName()); if (!r) continue;
-      const o = bin(...r), base = r[0] === 'wheel' || r[0] === 'caliper' ? car.wheel : [0, 0, 0], map = new Map();
-      for (const v of c.T) { if (!map.has(v)) { map.set(v, o.P.length / 3); for (let k = 0; k < 3; k++) { o.P.push(P2[v * 3 + k] - base[k]); o.N.push(N2[v * 3 + k]); } o.U.push(U2[v * 2], U2[v * 2 + 1]); } o.T.push(map.get(v)); }
+      const o = bin(r[0], r[1]), base = r[0] === 'wheel' || r[0] === 'caliper' ? car.wheel : [0, 0, 0], map = new Map();
+      for (const v of c.T) { if (!map.has(v)) { map.set(v, o.P.length / 3); for (let k = 0; k < 3; k++) { o.P.push(P2[v * 3 + k] * (k ? 1 : r[2] || 1) - base[k]); o.N.push(N2[v * 3 + k]); } o.U.push(U2[v * 2], U2[v * 2 + 1]); } o.T.push(map.get(v)); }
     }
   }
 }

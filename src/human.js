@@ -1,13 +1,21 @@
-// Șoferul: corp uman cu piele, păr și haine (date MakeHuman, CC0; vezi tools/build_human.py), schelet cu 56 de oase.
+// Personajul: corp uman cu piele, păr și haine (date MakeHuman, CC0; vezi tools/build_human.py), schelet cu 56 de oase.
 // Toate mișcările trec prin aceeași poză: poziția mâinilor, a tălpilor și a bazinului; coatele, genunchii și răsucirile
-// se calculează prin cinematică inversă, deci același corp conduce mașina și stă în public.
+// se calculează prin cinematică inversă, deci același corp merge, urcă în mașină și conduce.
 import * as THREE from 'three';
 import { lerp, smooth } from './geo.js';
 import { CARS } from './car.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
+const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, RAD = PI / 180;
 const Q = () => new THREE.Quaternion(), E = (x, y, z, o = 'XYZ') => Q().setFromEuler(new THREE.Euler(x, y, z, o));
 const SIDES = ['L', 'R'];
+
+export const lerpPose = (a, b, t) => {
+  const o = {}; for (const k in a) o[k] = a[k].isVector3 ? a[k].clone().lerp(b[k], t) : lerp(a[k], b[k], t); return o;
+};
+/** Mută o poză din spațiul personajului în alt spațiu (de ex. al mașinii). Câmpurile dir*, palm* sunt direcții. */
+export const placePose = (p, base, yaw) => {
+  const o = {}; for (const k in p) { if (!p[k].isVector3) { o[k] = p[k]; continue; } o[k] = p[k].clone().applyAxisAngle(V(0, 1, 0), yaw); if (!/^(dir|palm)/.test(k)) o[k].add(base); } o.yaw = p.yaw + yaw; return o;
+};
 
 /** Încarcă geometria compactă și texturile. */
 export async function loadHuman(aniso) {
@@ -25,6 +33,13 @@ export async function loadHuman(aniso) {
   }
   return { ...head, parts, tex: { skin, jacket, jacketN, shoes, hair, eyes, lashes, brows } };
 }
+
+/* Mersul și alergatul: unghiurile articulațiilor pe un ciclu complet, din analiza mersului uman, la fiecare 10%. */
+const GAIT = {
+  walk: { hip: [28, 24, 15, 5, -4, -10, -6, 9, 22, 29], knee: [5, 15, 17, 11, 7, 13, 36, 60, 52, 20], ankle: [0, -5, 3, 7, 10, 4, -15, -8, 1, 1], arm: [-22, -19, -10, 1, 11, 16, 13, 3, -9, -18], elbow: [16, 17, 20, 25, 30, 32, 29, 24, 19, 16] },
+  run: { hip: [36, 30, 16, 0, -10, -4, 18, 40, 48, 44], knee: [18, 38, 40, 24, 16, 38, 80, 102, 78, 34], ankle: [6, 18, 22, 4, -22, -16, -4, 4, 6, 8], arm: [-38, -30, -12, 8, 26, 34, 26, 6, -16, -34], elbow: [80, 82, 86, 90, 94, 96, 94, 90, 85, 81] },
+};
+const cyc = (a, t) => { t = ((t % 1) + 1) % 1 * 10; const i = Math.floor(t), f = t - i, p = (k) => a[(i + k + 10) % 10], [q, r, s, u] = [p(-1), p(0), p(1), p(2)]; return r + 0.5 * f * (s - q + f * (2 * q - 5 * r + 4 * s - u + f * (3 * (r - s) + u - q))); };
 
 /** Reper ortonormat cu axa y pe direcția osului și z spre `side`. */
 const frame = (dir, side) => { const y = dir.clone().normalize(), x = y.clone().cross(side).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))); };
@@ -73,7 +88,7 @@ export class Human {
       this.R[s] = { arm: limb('ua1' + s, 'fa1' + s, 'hand' + s), leg: limb('thigh' + s, 'shin' + s, 'foot' + s), hand: frame(dir, palm), axis: dir.clone().cross(palm).normalize(), palm, dir, fore: R['hand' + s].clone().sub(R['fa1' + s]).normalize(), ua2: len('ua1' + s, 'ua2' + s), fa2: len('fa1' + s, 'fa2' + s) };
       const th = this.tail['f13' + s].clone().sub(R['f11' + s]).normalize(); this.R[s].thumb = th.cross(palm.clone().multiplyScalar(0.55).addScaledVector(across.normalize(), -0.8)).normalize();
     }
-    this.hipY = R.thighL.y;
+    this.hipY = R.thighL.y; this.phase = 0; this.move = 0;
   }
 
   /** În vederea din interior rămân mânecile, mâinile și picioarele; capul, gulerul și umerii sunt chiar la cameră. */
@@ -131,6 +146,38 @@ export class Human {
     // greutatea trece încet de pe un picior pe altul, privirea se plimbă
     const b = Math.sin(t * 1.6) * 0.004, q = Math.sin(t * 0.42), sway = q * (1.4 - 0.4 * q * q) * 0.024, l = Math.sin(t * 0.31) * Math.sin(t * 0.73);
     return { yaw: 0, hip: V(0.012 + sway, 1.004 + b, 0), lean: 0.015 + b, look: 0.03, lookYaw: l * 0.45, tilt: -sway * 1.1, twist: l * 0.09, hipYaw: 0, hipRoll: sway * 1.9, sit: 0.35, knees: 0, handL: V(0.285, 0.935 + b, 0.045), handR: V(-0.275, 0.935 + b, 0.03), dirL: V(0, 0, 0), dirR: V(0, 0, 0), palmL: V(0, 0, 0), palmR: V(0, 0, 0), footL: V(0.125, 0.09, 0.05), footR: V(-0.115, 0.09, -0.03), toeL: 0, toeR: 0, bendL: 0, bendR: 0, elbow: 0.1, grip: 0.12 };
+  }
+
+  /** Gesturi când stă pe loc: își freacă mâinile (noaptea, la frig) sau le pune în șold. */
+  idle(p, dt, t, cold) {
+    const c = t % 13, on = smooth(4, 4.7, c) - smooth(8.4, 9.2, c); this.fidget = (this.fidget || 0) + ((this.move < 0.08 ? on : 0) - (this.fidget || 0)) * Math.min(1, dt * 7); const k = this.fidget; if (k < 0.004) return p;
+    const r = Math.sin(t * 13) * 0.035, q = { ...p, elbow: 0.45, grip: 0.1 };
+    if (cold) Object.assign(q, { handL: V(0.035, 1.2 + r, 0.3), handR: V(-0.035, 1.2 - r, 0.3), dirL: V(-0.35, 0.7, 0.5), dirR: V(0.35, 0.7, 0.5), palmL: V(-1, 0, 0), palmR: V(1, 0, 0), look: 0.16, lean: 0.05 });
+    else Object.assign(q, { handL: V(0.2, 1.06, 0.03), handR: V(-0.2, 1.06, 0.03), dirL: V(-0.7, -0.3, 0.5), dirR: V(0.7, -0.3, 0.5), palmL: V(-0.6, 0, -0.5), palmR: V(0.6, 0, -0.5), elbow: 1.3, twist: Math.sin(t * 0.9) * 0.08 });
+    return lerpPose(p, q, k);
+  }
+
+  walk(dt, speed, t, turn = 0, cold = false) {
+    // corpul se apleacă în față la plecare, pe spate la oprire și spre interior când se întoarce din mers
+    const acc = (speed - (this.v0 ?? speed)) / Math.max(dt, 1e-3); this.v0 = speed; this.acc = (this.acc || 0) + (Math.max(-6, Math.min(6, acc)) - (this.acc || 0)) * Math.min(1, dt * 7); this.bank = (this.bank || 0) + (Math.max(-3, Math.min(3, turn)) * Math.min(1, speed / 3) - (this.bank || 0)) * Math.min(1, dt * 6);
+    this.move += (Math.min(1, speed / 1.1) - this.move) * Math.min(1, dt * 6);
+    const run = smooth(2.3, 4, speed), amp = lerp(lerp(0.72, 1.06, smooth(0.6, 2.2, speed)), 1, run), cycle = lerp(1.42 * amp, 2.75, run); this.phase += dt * speed / cycle * 2 * PI;
+    const u = this.phase / (2 * PI), G = (k, x) => lerp(cyc(GAIT.walk[k], x), cyc(GAIT.run[k], x), run) * RAD, base = Human.stand(t), w = { ...base }, L1 = this.R.L.leg.l1, L2 = this.R.L.leg.l2, H = [];
+    // cinematică directă pentru picioare; bazinul coboară cât să atingă solul talpa cea mai joasă
+    SIDES.forEach((s, i) => {
+      const x = u + i * 0.5, h = G('hip', x) * amp, k = G('knee', x), an = G('ankle', x), sh = h - k, z = Math.sin(h) * L1 + Math.sin(sh) * L2, y = -Math.cos(h) * L1 - Math.cos(sh) * L2, pitch = -(sh + an) + run * 0.02;
+      const heel = y - 0.09 * Math.cos(pitch) + 0.055 * Math.sin(pitch), ball = y - 0.09 * Math.cos(pitch) - 0.15 * Math.sin(pitch); H.push({ y, z, pitch, low: Math.min(heel, ball) });
+    });
+    const fly = run * 0.045 * Math.max(0, Math.sin(this.phase * 2 + 2.4)), hipY = -Math.min(H[0].low, H[1].low) + fly, c = Math.cos(this.phase), s2 = Math.sin(this.phase);
+    this.hipS = this.hipS === undefined || this.move < 0.2 ? hipY : this.hipS + (hipY - this.hipS) * Math.min(1, dt * 22);
+    w.hip = V(-s2 * -0.016 * (1 - run * 0.5), this.hipS + 0.04, 0); w.lean = lerp(0.045, 0.17, run); w.look = 0.02 - run * 0.05; w.lookYaw = 0; w.hipYaw = -c * 0.09; w.twist = c * lerp(0.1, 0.17, run); w.hipRoll = s2 * 0.045; w.tilt = -s2 * 0.022; w.sit = 0.5; w.grip = lerp(0.18, 0.75, run); w.elbow = lerp(0.05, 0.3, run);
+    SIDES.forEach((s, i) => {
+      const g = i ? -1 : 1, h = H[i], x = u + i * 0.5; w['foot' + s] = V(g * lerp(0.085, 0.06, run), this.hipS + h.y, h.z); w['toe' + s] = h.pitch; w['bend' + s] = Math.max(0, h.pitch) * smooth(0.02, 0.3, h.pitch) * 0.8;
+      const sw = G('arm', x) * amp, el = G('elbow', x), A = this.R.L.arm, sy = this.hipS + 0.468, up = V(g * 0.225, sy - Math.cos(sw) * A.l1, Math.sin(sw) * A.l1 + 0.02);
+      w['hand' + s] = V(up.x + g * lerp(0.035, -0.09, run), up.y - Math.cos(sw + el) * A.l2, up.z + Math.sin(sw + el) * A.l2 + w.lean * 0.4);
+    });
+    w.lean += this.acc * 0.022; w.look -= this.acc * 0.012; w.tilt -= this.bank * 0.055; w.hip.x += this.bank * 0.03; w.lookYaw += this.bank * 0.16; w.twist += this.bank * 0.05;
+    this.apply(lerpPose(this.idle(base, dt, t, cold), w, this.move));
   }
 
   /** Poza de condus, în spațiul caroseriei. */

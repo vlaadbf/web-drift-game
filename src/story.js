@@ -52,7 +52,7 @@ export class Story {
   at(place) { return this.races.filter((r) => r.place === place); }
   place(r) { return PLACES.find((p) => p.id === r.place); }
   /** Harta cursei; un loc care nu e încă desenat folosește o pistă existentă. */
-  map(r) { return [r.place, 'industriala', 'drag'].find((id) => this.maps[id]?.strip); }
+  map(r) { return [r.place, 'industriala'].find((id) => this.maps[id]?.strip); }
   /** Starea unui loc pe drum: soon, locked, now, done. */
   state(p) { const all = this.at(p.id); return p.soon || !all.length ? 'soon' : all.every((r) => this.owns(r.car)) ? 'done' : all.some((r) => this.open(r)) ? 'now' : 'locked'; }
   /** A câștigat cursa: întoarce true dacă primește o mașină nouă. */

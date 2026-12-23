@@ -1,15 +1,17 @@
-// Hărțile jocului: traseu, padoc, locul de pornire. Decorul lor e construit în world.js și city.js.
+// Hărțile jocului: locul de pornire, linia de start. Le construiește city.js.
 
 const PI = Math.PI;
+/** Cursă pe un drum real; lane = distanța culoarelor de axul drumului. */
+const race = (name, data, lane) => ({
+  name, city: true, data, wall: 0, probe: [-262, 0], spawn: { car: [-292.1, lane, PI / 2], player: [-293, 0.3, PI / 2] },
+  strip: { start: -290, length: 402.34, lanes: [lane, -lane] }, // culoarul 0 e al jucătorului, 1 al adversarului
+});
 export const MAPS = {
-  // Pista de drag: sfert de milă (402,34 m) în linie dreaptă, spre +x, pe două culoare. Cursa e în drag.js, decorul în strip.js
-  drag: {
-    name: 'Drag', wall: 2.6, flat: true, open: true, grid: [-380, -90, 761, 181],
-    strip: { start: -290, length: 402.34, lanes: [3.1, -3.1] }, // culoarul 0 e al jucătorului, 1 al adversarului
-    loop: [[-352, 0, 6.6], [-180, 0, 6.6], [0, 0, 6.6], [180, 0, 6.6], [352, 0, 6.6]],
-    pad: { x: -332, z: 0, hx: 18, hz: 13, r: 5, a: 0 }, start: [0, -999, 0], tyreBend: 9, kerbBend: 9,
-    spawn: { car: [-292.1, 3.1, PI / 2] }, probe: [-262, 0], poles: 30, best: 'bestDrag', mini: { k: [0.3, 0.3], c: [0, 0], w: 6 },
-  },
+  // Locurile curselor de drag, pe drumuri reale (tools/build_races.py): sfert de milă spre +x, axul pe z = 0. Cursa e în drag.js, decorul în strip.js
+  industriala: race('Șoseaua Industrială, Constanța', 'industriala', 2.4),
+  topraisar: race('Șoseaua Națională, Topraisar', 'topraisar', 2.4),
+  agigea: race('Șoseaua Mangaliei, Agigea', 'agigea', 1.8),
+  mamaia: race('Bulevardul Mamaia', 'mamaia', 2.4),
   // Constanța, oraș deschis: de la Cazinou și centrul vechi până la Tăbăcărie. Străzi, clădiri și relief din date reale (city.js)
-  constanta: { name: 'Județul Constanța', city: true, wall: 0, best: 'bestConstanta', spawn: { car: [1197, 1625, 2.17] }, probe: [1197, 1622] },
+  constanta: { name: 'Județul Constanța', city: true, wall: 0, best: 'bestConstanta', spawn: { car: [1197, 1625, 2.17], player: [1191.6, 1625.4, 1.95] }, probe: [1197, 1622] },
 };
