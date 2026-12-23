@@ -26,6 +26,6 @@ export const MAPS = {
   'industriala-drift': tour('Zona Industrială, Constanța', 'industriala', 'drift', [[100, 0], [308.6, 0], [475.9, 1.4], [476.8, 101], [478.4, 175.9], [475.2, 192.2], [467.2, 202.4], [260.8, 285]]),
   'mamaia-cursa': tour('Mamaia', 'mamaia', 'cursa', [[-300, 0.2], [-18.8, 0], [-26.3, 14.9], [-22.9, 204.4], [-517.8, 216.7], [-525.2, 212.7], [-540.4, 6.5], [-525.7, 5.3], [-489.7, 3.7], [-356, 0.9], [-230, 0]]),
   'mamaia-drift': tour('Mamaia', 'mamaia', 'drift', [[-200, 0], [59.3, 0], [61.9, 139.3], [-24, 140.8], [-22.9, 204.4], [-259.9, 210.3]]),
-  // Constanța, oraș deschis: de la Cazinou și centrul vechi până la Tăbăcărie. Străzi, clădiri și relief din date reale (city.js)
-  constanta: { name: 'Județul Constanța', city: true, wall: 0, best: 'bestConstanta', spawn: { car: [1197, 1625, 2.17], player: [1191.6, 1625.4, 1.95] }, probe: [1197, 1622] },
+  // Tot județul Constanța: drumuri, clădiri, ape și relief din date reale, descărcate pe careuri în jurul mașinii (city.js)
+  constanta: { name: 'Județul Constanța', city: true, county: true, wall: 0, best: 'bestConstanta', spawn: { car: [1096.2, 1600.9, 1.75], player: [1094.3, 1599.3, 0.85] }, probe: [1090, 1599] },
 };
