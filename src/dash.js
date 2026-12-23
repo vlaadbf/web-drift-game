@@ -1,8 +1,8 @@
-// Habitaclurile desenate din cod după fotografii de presă ale mașinilor adevărate: BMW E30 M3, E36, E46, Audi A4 B6, VW Passat B6 și Nissan Skyline R34.
+// Habitaclurile desenate din cod după fotografii de presă ale mașinilor adevărate: BMW E30 M3, E36, E46, Audi A4 B6, VW Passat B6, Golf 5 GTI și Nissan Skyline R34.
 // Fiecare are bordul, consola, ceasurile, volanul și ușile ei; scaunul e o piesă comună (assets/seat/seat.bin), cu alte materiale la fiecare.
 // Axele sunt ale habitaclului: +X stânga (șoferul), +Y sus, +Z înainte; volanul stă la (0,36, 0,86, 0,1).
 import * as THREE from 'three';
-import { bmwKnob, panelAt } from './cabin.js';
+import { bmwKnob, golfKnob, panelAt } from './cabin.js';
 import { box, canvasTex, cyl } from './car.js';
 import { Kit, lerp, smooth } from './geo.js';
 import { pad, r34Screen, rear, skin, vent } from './r34.js';
@@ -116,6 +116,7 @@ const PLATES = {
   passat: { h: 388, w: 0.355, y: 0.92, bg: ['#17181a', '#0c0d0e'], ring: '#c3c7cb', face: '#090a0b', glow: '#dfe9ff', at: { rpm: [262, 196, 162], speed: [762, 196, 162], temp: [262, 288, 48], fuel: [762, 288, 48] }, inset: true, shape: round(200, 90),
     more(g, { txt, night }) { if (!night) { g.fillStyle = '#060708'; g.beginPath(); g.roundRect(442, 70, 140, 210, 8); g.fill(); } [['22:46', 30], ['+7.5 °C', 26], ['8.4 l/100', 23], ['148213', 25], ['213.4', 23]].forEach(([t, s], i) => txt(t, 512, 96 + i * 40, s, '#ff5a3c')); strip(g, 440, 300, 144, 34, 3, night, ['⛭', 'ABS', '(P)']); } },
 };
+PLATES.golf5 = { ...PLATES.passat, glow: '#6aa2ff' };
 const clusterOf = (id) => { const C = PLATES[id], w = C.w, k = w / 1024, r = (n) => C.at[n][2] * k * 0.86; return { at: [0.357, C.y, 0.327], w, h: C.h * k, needle: { speed: r('speed'), rpm: r('rpm'), fuel: r('fuel'), temp: r('temp') }, pos: (n) => [(C.at[n][0] - 512) * k, (C.h / 2 - C.at[n][1]) * k] }; };
 
 /* ---------- volanele ---------- */
@@ -252,6 +253,21 @@ const CARS = {
       const h = pad(0.164, 0.128, 0.05, { crown: 0.012, r: 0.5, taper: -0.14 }); h.rotateY(PI); k.add('soft', h, { at: [0, -0.012, 0] }); roundel(k, 0.027, -0.0435, -0.006); for (const s of [-1, 1]) for (const [x, y] of [[-0.008, 0.008], [0.008, 0.008], [-0.008, -0.006], [0.008, -0.006]]) k.add('gloss', box(0.0145, 0.0125, 0.006, 0.002), { at: [s * 0.112 + x, 0.002 + y, -0.0125] });
     },
     knob(k, spec) { CARS.a4.knob(k, spec); },
+  },
+  golf5: {
+    board(k) { // VW Golf 5 GTI: gurile de aer cu colțuri rotunde, radioul RCD 300, climatizarea Climatic cu trei butoane
+      const B = new Board(k, ...A4S), w = '#6aa2ff', r = '#ff4a34'; B.add('piano', box(0.25, 0.272, 0.014, 0.022, 4), 0, -0.004, 0.0068); for (const s of [-1, 1]) B.vent(s * 0.0615, 0.092, 0.109, 0.064, 5, 'gloss'); B.row(0, 0.046, 5, 0.041, 0.038, 0.014, ['♨', 'ESP', '△', '▥', '♨'], 0.0068, r);
+      B.win(0, -0.0025, 0.206, 0.072).win(0, 0.012, 0.12, 0.034, 'piano').text('FM1  98.4 MHz', 0, 0.018, 0.0105, r).text('Constanța   TP', 0, 0.005, 0.0075, r); for (const s of [-1, 1]) B.knob(s * 0.082, -0.0245, 0.0125, { ring: 'gloss', h: 0.015 }).key(s * 0.082, 0.02, 0.03, 0.011, s > 0 ? 'FM/AM' : 'CD', 0.0052, r).key(s * 0.082, 0.0055, 0.03, 0.011, s > 0 ? 'SCAN' : 'TONE', 0.0052, r); B.row(0, -0.0265, 6, 0.0215, 0.0185, 0.0125, ['1', '2', '3', '4', '5', '6'], 0.0068, r);
+      B.win(0, -0.0755, 0.206, 0.056); for (let i = -1; i <= 1; i++) B.knob(i * 0.066, -0.0755, 0.0195, { ring: 'alu', h: 0.02 }); B.text((g, x, y, R) => { g.lineWidth = 0.003 * R; for (const [a, b, c] of [[0.8, 1.45, '#3f94ea'], [1.55, 2.2, '#ff3420']]) { g.strokeStyle = c; g.beginPath(); g.arc(x, y, 0.0255 * R, a * PI, b * PI); g.stroke(); } }, 0.066, -0.0755, 0.01); ['0', '1', '2', '3', '4'].forEach((t, i) => { const a = PI * (1 + i / 4); B.text(t, -Math.cos(a) * 0.0262, -0.0755 - Math.sin(a) * 0.0262, 0.0055, w); }); ['▤', '▥', '⇡'].forEach((t, i) => { const a = PI * (1.1 + i * 0.4); B.text(t, -0.066 - Math.cos(a) * 0.0262, -0.0755 - Math.sin(a) * 0.0262, 0.006, w); }); B.key(0.033, -0.114, 0.05, 0.013, 'A/C', 0.0065, w).key(-0.033, -0.114, 0.05, 0.013, '⟲', 0.0075, w); return B;
+    },
+    interior(k, spec) { CARS.passat.interior.call(this, k, spec); },
+    door: { insert: 'dark2', pull: 'soft2', strip: 0.018, open: 'chrome', keys: 2 },
+    wheel(k) { // volanul GTI: turtit jos, trei spițe cu insert argintiu
+      const g = new THREE.TorusGeometry(0.182, 0.0182, 16, 72), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -0.13) p.setY(i, -0.13 + (y + 0.13) * 0.55); } g.computeVertexNormals(); k.add('leather', g);
+      web(k, 'soft2', [[0, 0.048], [0.05, 0.045], [0.1, 0.034], [0.17, 0.028], [0.175, 0.006], [0.17, -0.02], [0.11, -0.026], [0.07, -0.046], [0.052, -0.085], [0.05, -0.12], [0.052, -0.146], [0.026, -0.147], [0.022, -0.105], [0, -0.092]], 0.01, 0.006, -0.004); for (const s of [-1, 1]) { k.add('alu', slab([[-0.006, 0.075], [-0.0085, 0.14], [0.0085, 0.14], [0.006, 0.075]], 0.004, 0.003), { at: [s * 0.0385, 0, -0.013], rot: [0, 0, PI] }); k.add('alu', slab([[-0.008, 0.08], [-0.013, 0.15], [0.013, 0.15], [0.008, 0.08]], 0.004, 0.003), { at: [0, 0.004, -0.013], rot: [0, 0, -s * PI / 2] }); }
+      const h = pad(0.15, 0.13, 0.05, { crown: 0.012, r: 0.6, taper: -0.12 }); h.rotateY(PI); k.add('soft', h, { at: [0, -0.01, 0] }); roundel(k, 0.027, -0.0435, -0.004); k.add('red', box(0.024, 0.006, 0.003, 0.001), { at: [0, -0.137, -0.0125] });
+    },
+    knob: golfKnob,
   },
   r34: {
     own: true, // ceasurile și ecranul rămân cele din r34.js

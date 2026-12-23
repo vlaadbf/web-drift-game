@@ -11,13 +11,42 @@ import path from 'node:path';
 const [id, src, root = process.cwd()] = process.argv.slice(2), OUT = path.join(root, 'assets', id);
 // o fâșie trasă de-a lungul marginii (puncte de la mijloc spre lateral): profile = [[cât intră, y]...], unde y poate fi și funcție de marginea de sus
 const skirt = (edge, profile) => profile.map(([d, y]) => edge.map((p, i) => { const a = edge[Math.max(0, i - 1)], b = edge[Math.min(edge.length - 1, i + 1)], t = i ? [b[0] - a[0], b[2] - a[2]] : [1, 0], l = Math.hypot(...t); return [p[0] - d * t[1] / l, y(p[1], p), p[2] + d * t[0] / l]; }));
+const rbox = (x0, x1, y0, y1, r) => [[1, 0, 0, -x0], [-1, 0, 0, x1], [0, 1, 0, -y0], [0, -1, 0, y1], ...[[1, 1, x0, y0], [1, -1, x0, y1], [-1, 1, x1, y0], [-1, -1, x1, y1]].flatMap(([p, q, x, y]) => [15, 30, 45, 60, 75].map((d) => { const c = Math.cos(d * Math.PI / 180) * p, e = Math.sin(d * Math.PI / 180) * q; return [c, e, 0, r - c * (x + p * r) - e * (y + q * r)]; }))]; // dreptunghi cu colțuri rotunjite
 const disc = (x, y, r, n = 20) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI, c = Math.cos(a), q = Math.sin(a); return [-c, -q, 0, r + c * x + q * y]; }); // planele unui cerc văzut din față sau din spate
 const within = (c, lo, hi) => lo.every((v, k) => v === null || c.lo[k] >= v - 1e-6) && hi.every((v, k) => v === null || c.hi[k] <= v + 1e-6);
 
 /* ---------- rețete: cum ajunge fiecare model la dimensiunile mașinii adevărate și ce rol are fiecare piesă ----------
    Axele jocului: +X stânga, +Y sus, +Z înainte, originea la sol, la jumătatea ampatamentului.
    piece(material, piesă) întoarce [grup, material din joc] sau null; piesa are lo, hi (cutia ei) și n (câte triunghiuri). */
-export const CARS = {
+export /** Piesele Jettei din care sunt făcute Passatul B6 și Golful 5. */
+function JETTA(m, c, node, k, side) {
+  if (/_body$/.test(m)) return ['body', side > 0.85 && c.lo[1] > 0.9 && c.lo[2] > 0.4 && c.n < 30 ? 'side_mirror' : 'paint']; if (/_glass$/.test(m)) return ['body', c.hi[1] < 0.5 ? 'lens' : 'windows'];
+  if (/^m([4-6]|1[1-9]|2[0-8])$/.test(k) && k !== 'm24') return null;
+  if (k === 'm3' && node === 'w260_rbump' || /^m3[02]$/.test(k)) return null; // bara de jos e refăcută mai sus, din panels
+  if (k === 'm3' && c.lo[2] > 1.67 && c.hi[2] < 1.9 && c.lo[1] > 0.45 && c.hi[1] < 0.53 && side > 0.75) return ['body', 'paint']; // fără reflectoarele laterale de America
+  if (k === 'm3' && (c.lo[1] > 0.735 && c.lo[2] > 1.7 && c.hi[0] - c.lo[0] > 0.8 || c.lo[1] > 0.77 && c.hi[2] > 1.88 || c.lo[1] > 0.92 && c.hi[2] < -1.7)) return null; // garnituri de sub capotă și portbagaj, care ies prin tablă
+  if (k === 'm3' && (c.lo[2] > -1.45 && c.hi[2] < 1.2 && c.lo[0] > -0.87 && c.hi[0] < 0.87 && c.lo[1] > 0.3 && c.hi[1] < 1.445 || c.hi[1] < 0.3 && c.hi[2] < 1 && c.lo[2] > -1.3)) return null;
+  if (k === 'm3' && c.hi[1] > 1.44 && c.lo[2] < -1 && c.hi[2] > 0.8) return null; // garnitura ușilor, care iese prin căptușeală
+  if (k === 'm3' && c.lo[1] < 0.16 && c.lo[2] > -0.8 && c.hi[2] < 0.6) return null;
+  if (k === 'm3' && node === 'w260_chass' && c.lo[1] < 0.65 && c.hi[1] < 1.13 && Math.max(c.hi[0], -c.lo[0]) > 0.7) return ['body', 'plastic', 0.97]; // carcasele roților, puțin mai înăuntru decât tabla
+  if (k === 'm10') return c.hi[2] < -2.2 && side > 0.1 ? null : ['body', 'chrome']; // fără JETTA pe portbagaj
+  return ['body', { m7: 'plastic', m8: 'tail2', m3: 'plastic', m9: 'chrome', m24: 'piano', m29: 'plastic', m31: 'lamphi', m33: 'lamphi', m34: 'lamphi', m35: 'lamphi', m36: 'lamphi', m37: 'piano', m38: 'piano', m39: 'piano', m40: 'piano', m46: 'lens', m47: 'lamphi', m48: 'lamphi', m49: 'lamp', rear_red_lens: 'tail', rear_clear_lens: 'tail', rear_trim: 'tail' }[k]];
+}
+
+/** Spatele Golfului 5, făcut de mână: donatorul e un Jetta, cu aceeași față și aceleași uși din față. Totul pe jumătatea stângă, de la mijloc spre portiera din față. */
+const GOLF5 = (() => {
+  const belt = [[0, -2.045], [0.2, -2.04], [0.4, -2.02], [0.55, -1.985], [0.655, -1.925], [0.72, -1.84], [0.76, -1.74], [0.783, -1.64], [0.793, -1.5], [0.805, -1.3], [0.812, -1], [0.819, -0.7], [0.824, -0.42], [0.824, -0.264]], Y = 0.977;
+  const top = [[0, 1.375, -1.76], [0.2, 1.374, -1.757], [0.36, 1.37, -1.745], [0.47, 1.366, -1.715], [0.522, 1.364, -1.67], [0.541, 1.365, -1.61], [0.553, 1.368, -1.55], [0.56, 1.37, -1.48], [0.566, 1.373, -1.36], [0.575, 1.379, -1.17], [0.587, 1.387, -0.92], [0.597, 1.393, -0.65], [0.603, 1.396, -0.42], [0.604, 1.396, -0.338]];
+  const upper = [0, 0.18, 0.38, 0.6, 0.8, 1].map((t) => belt.map(([x, z], i) => { const a = belt[Math.max(0, i - 1)], b = belt[Math.min(belt.length - 1, i + 1)], l = i ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 1, n = i ? [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] : [0, 1], k = 0.016 * Math.sin(Math.PI * t); return [x + (top[i][0] - x) * t + Math.abs(n[0]) * k, Y + (top[i][1] - Y) * t, z + (top[i][2] - z) * t - Math.abs(n[1]) * k]; }));
+  const edge = [[-0.34, 0.604, 1.396], [-0.5, 0.602, 1.395], [-0.7, 0.596, 1.392], [-0.95, 0.586, 1.386], [-1.2, 0.574, 1.378], [-1.45, 0.562, 1.371], [-1.65, 0.549, 1.367], [-1.8, 0.53, 1.363], [-1.875, 0.495, 1.36]], mid = [1.478, 1.479, 1.476, 1.468, 1.455, 1.438, 1.42, 1.405, 1.396];
+  const X = [0, 0.25, 0.5, 0.7, 0.83, 0.92, 0.97, 1], roof = edge.map(([z, x, y], i) => X.map((u) => [x * u, y + (mid[i] - y) * (1 - u ** 7), z + (i > 6 ? 0.03 * u ** 4 : 0)])), tip = roof.at(-1);
+  const lip = [tip, tip.map(([x, y, z]) => [x, y - 0.012, z - 0.004]), tip.map(([x, y, z]) => [x * 0.995, y - 0.03, z + 0.004]), tip.map(([x, y, z]) => [x * 0.98, y - 0.034, z + 0.05]), tip.map(([x, y, z]) => [x * 0.97, y - 0.03, z + 0.16])];
+  const side = [[0.977, 0.783, -2.045], [0.93, 0.799, -2.06], [0.87, 0.812, -2.07], [0.8, 0.826, -2.072], [0.74, 0.84, -2.066], [0.69, 0.854, -2.056], [0.676, 0.858, -2.058], [0.668, 0.864, -2.086], [0.64, 0.869, -2.1], [0.56, 0.874, -2.108], [0.48, 0.877, -2.105], [0.4, 0.875, -2.088], [0.34, 0.868, -2.062], [0.28, 0.85, -2.015], [0.24, 0.8, -1.92]];
+  const lower = side.map(([y, x, z]) => belt.slice(0, 8).map(([u, v]) => [u * x / 0.783, y, -1.64 + (v + 1.64) * (z + 1.64) / -0.405]));
+  return [{ m: 'paint', rows: upper, flip: true }, { m: 'paint', rows: lower, sub: 2 }, { m: 'paint', rows: roof }, { m: 'paint', rows: lip }, { m: 'plastic', sub: 1, flip: true, rows: [0.7, 0.26].map((y) => [0.5, 0.7, 0.85].map((x) => [x, y, -1.65])) }];
+})();
+
+const CARS = {
   // „Volkswagen Golf MK4 1.6/1.9TDI/GTI/R32” de szymonpasterczyk734, CC BY 4.0
   golf4: {
     map: ([x, y, z]) => [x, y, z + 0.2535], wheel: [0.733, 0.321, 1.2585], orient: true, lining: true,
@@ -128,6 +157,25 @@ Object.assign(CARS, {
     },
   },
   // „E92 Barnfind” de Tushar Singh (Sketchfab), CC BY 4.0, din varianta pe piese din DeniSpasovski/mini-games; roata e a aceluiași model.
+  golf5: { // fața, capota, ușile și aripile sunt ale Jettei din aceeași generație; plafonul, hayonul, stopurile și bara din spate vin din GOLF5
+    map: ([x, y, z]) => { if (z < -225 && Math.abs(x) < 6 && y > 88) { y -= 14; z += 24.2; } return [x * 0.01005, y * 0.01 + 0.02 + 0.022 * Math.max(0, Math.min(1, (y - 90) / 50)), z * 0.01]; }, wheel: [0.765, 0.318, 1.289], extra: [['jwheel.glb', ([x, y, z]) => [0.765 - x * 0.0102, 0.318 + y * 0.0101, 1.289 - z * 0.0101], 'roata ']], orient: /w260/, skin: /_body$/, tire: [0.318, 0.208, 0.112], lining: true, liningBox: { x: 0.77, y: 0.97, z: [-1.7, 0.9] },
+    door: { x: 0.45, out: 0.8, belt: 0.921, frame: [[0.843, 0.921], [0.79, 0.998], [0.648, 1.119], [0.467, 1.23], [0.324, 1.307], [0.133, 1.368], [-0.095, 1.393], [-0.336, 1.401], [-0.251, 0.921]], panel: [[0.827, 0.347], [0.838, 0.495], [0.843, 0.693], [0.838, 0.842], [0.843, 0.921], [-0.251, 0.921], [-0.234, 0.792], [-0.223, 0.644], [-0.226, 0.466], [-0.234, 0.347]] },
+    clip: [[[0, -0.177, -1, -0.091], [0, 1, 0, -0.975]], [[0, 0, -1, -1.64]]], keep: ['chrome'], panels: GOLF5, pipes: [[0.5, 0.262, -2.05, 0.036, 1], [0.585, 0.262, -2.04, 0.036, 1]],
+    cuts: [
+      ['paint', [[-1, -0.25, 0, 0.862], [0, 1, 0, -0.992], [0, -1, 0, 1.352], [0, 0, -1, -1.72]], 'piano'], ['piano', [[-1, -0.25, 0, 0.842], [0, 1, 0, -1.008], [0, -1, 0, 1.336], [0, 0, -1, -1.72]], 'windows'], // luneta, cu marginea neagră
+      ['paint', [[1, 0, 0, -0.55], [0, 1, 0, -0.985], [0, -1, 0.044, 1.4035], [0, 0.42, 1, 0.8], [0, 0, -1, -0.2]], 'piano'], ['piano', [[1, 0, 0, -0.55], [0, 1, 0, -1.002], [0, -1, 0.044, 1.387], [0, 0.42, 1, 0.77], [0, -0.177, -1, -0.15]], 'windows'], ['windows', [[1, 0, 0, -0.55], [0, 0.06, 1, 1.0], [0, -0.06, -1, -0.972], [0, 1, 0, -0.98]], 'piano'], // geamurile din spate, cu despărțitura
+      ['paint', [[0, 0, -1, -1.785], ...rbox(0.5, 2, 0.788, 0.963, 0.065)], 'blackout'], ['blackout', [[0, 0, -1, -1.792], ...rbox(0.505, 2, 0.793, 0.958, 0.06)], 'tail'],
+      ['tail', disc(0.69, 0.886, 0.06), 'led'], ['led', disc(0.69, 0.886, 0.043), 'tail'], ['tail', disc(0.578, 0.853, 0.04), 'tailw'],
+      ['paint', [[0, 1, 0, -0.6715], [0, -1, 0, 0.6765], [0, 0, -1, -1.7]], 'blackout'], ['paint', [[1, 0, 0, -0.497], [-1, 0, 0, 0.502], [0, 1, 0, -0.676], [0, -1, 0, 0.8], [0, 0, -1, -1.7]], 'blackout'],
+      ['paint', [[0, -1, 0, 0.36], [-1, 0, 0, 0.62], [0, 0, -1, -1.8]], 'plastic'], ['paint', [[-1, 0, 0, 0.16], [0, -1, 0, 1.383], [0, 1, 0, -1.369], [0, 0, -1, -1.85]], 'tail2'],
+    ],
+    piece(m, c, node) {
+      if (/^roata/.test(m)) return /43/.test(m) ? null : ['wheel', /44/.test(m) ? 'rim' : 'emblem']; const side = Math.abs(c.lo[0] + c.hi[0]) / 2, k = m.replace('w260_', '');
+      if (/^m[78]$/.test(k)) return null; if (k === 'm10') return c.hi[2] < -2 ? c.lo[1] > 0.7 && side < 0.03 && c.lo[0] > -0.07 && c.hi[0] < 0.07 ? ['body', 'chrome'] : null : ['body', c.lo[0] > -0.08 && c.hi[0] < 0.08 ? 'chrome' : c.n === 12 && (c.hi[1] > 0.69 || c.hi[1] < 0.64) ? 'stitch' : 'piano']; // GTI: dungile roșii din grilă
+      if (k === 'm9') return ['body', 'plastic']; return JETTA(m, c, node, k, side);
+    },
+    simplify: { rim: 0.5, lamphi: 0.4 }, err: { rim: 0.01, lamphi: 0.01 },
+  },
   passat: { // caroseria e a unui Jetta din aceeași generație (aceeași platformă), întinsă la cotele Passatului B6
     map: ([x, y, z]) => [x * 0.0103, y * 0.0101 + 0.02, z * 0.0105], wheel: [0.775, 0.324, 1.3545], extra: [['jwheel.glb', ([x, y, z]) => [0.775 - x * 0.0103, 0.324 + y * 0.0103, 1.3545 - z * 0.0103], 'roata ']], orient: /w260/, skin: /_body$/, tire: [0.324, 0.212, 0.108], lining: true, liningBox: { x: 0.77, y: 0.97, z: [-1.8, 0.95] },
     door: { x: 0.45, out: 0.8, belt: 0.93, frame: [[0.885, 0.93], [0.83, 1.004], [0.68, 1.12], [0.49, 1.228], [0.34, 1.302], [0.14, 1.362], [-0.1, 1.39], [-0.354, 1.4], [-0.264, 0.93]], panel: [[0.868, 0.35], [0.88, 0.5], [0.885, 0.7], [0.88, 0.85], [0.885, 0.93], [-0.264, 0.93], [-0.246, 0.8], [-0.234, 0.65], [-0.237, 0.47], [-0.246, 0.35]] },
@@ -135,15 +183,7 @@ Object.assign(CARS, {
     panels: [{ m: 'paint', rows: skirt([[0, 0.533, -2.518], [0.156, 0.533, -2.514], [0.309, 0.532, -2.503], [0.417, 0.532, -2.485], [0.525, 0.531, -2.455], [0.608, 0.523, -2.424], [0.666, 0.482, -2.386], [0.714, 0.478, -2.34], [0.775, 0.466, -2.19], [0.824, 0.446, -1.962], [0.852, 0.42, -1.757]], [[0.012, (y) => y + 0.02], [0.003, (y) => y - 0.004], [0.006, (y) => y * 0.8 + 0.055], [0.022, (y) => y * 0.5 + 0.13], [0.06, (y) => y * 0.2 + 0.21], [0.12, () => 0.262], [0.25, () => 0.262]]) }],
     piece(m, c, node) {
       if (/^roata/.test(m)) return /43/.test(m) ? null : ['wheel', /44/.test(m) ? 'rim' : 'emblem']; const side = Math.abs(c.lo[0] + c.hi[0]) / 2;
-      if (/_body$/.test(m)) return ['body', 'paint']; if (/_glass$/.test(m)) return ['body', c.hi[1] < 0.5 ? 'lens' : 'windows'];
-      const k = m.replace('w260_', ''); if (/^m([4-6]|1[1-9]|2[0-8])$/.test(k) && k !== 'm24') return null;
-      if (k === 'm3' && node === 'w260_rbump' || /^m3[02]$/.test(k)) return null; // bara de jos e refăcută mai sus, din panels
-      if (k === 'm3' && c.lo[2] > 1.75 && c.hi[2] < 1.9 && c.lo[1] > 0.45 && c.hi[1] < 0.53 && side > 0.75) return ['body', 'paint']; // fără reflectoarele laterale de America
-      if (k === 'm3' && (c.lo[1] > 0.735 && c.lo[2] > 1.75 && c.hi[0] - c.lo[0] > 0.8 || c.lo[1] > 0.77 && c.hi[2] > 1.9 || c.lo[1] > 0.92 && c.hi[2] < -1.75)) return null; // garnituri de sub capotă și portbagaj, care ies prin tablă
-      if (k === 'm3' && (c.lo[2] > -1.45 && c.hi[2] < 1.2 && c.lo[0] > -0.87 && c.hi[0] < 0.87 && c.lo[1] > 0.3 && c.hi[1] < 1.445 || c.hi[1] < 0.3 && c.hi[2] < 1 && c.lo[2] > -1.3)) return null;
-      if (k === 'm3' && node === 'w260_chass' && c.lo[1] < 0.65 && c.hi[1] < 1.13 && Math.max(c.hi[0], -c.lo[0]) > 0.7) return ['body', 'plastic', 0.97]; // carcasele roților, puțin mai înăuntru decât tabla
-      if (k === 'm10') return c.hi[2] < -2.2 && side > 0.1 ? null : ['body', 'chrome']; // fără JETTA pe portbagaj
-      return ['body', { m7: 'plastic', m8: 'tail2', m3: 'plastic', m9: 'chrome', m24: 'piano', m29: 'plastic', m31: 'lamphi', m33: 'lamphi', m34: 'lamphi', m35: 'lamphi', m36: 'lamphi', m37: 'piano', m38: 'piano', m39: 'piano', m40: 'piano', m46: 'lens', m47: 'lamphi', m48: 'lamphi', m49: 'lamp', rear_red_lens: 'tail', rear_clear_lens: 'tail', rear_trim: 'tail' }[k]];
+      return JETTA(m, c, node, m.replace('w260_', ''), side);
     },
     simplify: { paint: 0.95, rim: 0.5, lamphi: 0.4 }, err: { rim: 0.01, lamphi: 0.01 },
   },
@@ -285,17 +325,13 @@ for (const [y, z, tilt, r] of car.rings || []) { // cele patru inele Audi: [y, z
   }
 }
 
-for (const [m, planes, to] of car.cuts || []) { // vopsește altfel partea unui material dintre plane: a·|x| + b·y + c·z + d >= 0
-  const o = bins.get('body ' + m); if (!o) continue; const d = bin('body', to), T = o.T, v8 = (i) => [o.P[i * 3], o.P[i * 3 + 1], o.P[i * 3 + 2], o.N[i * 3], o.N[i * 3 + 1], o.N[i * 3 + 2], o.U[i * 2], o.U[i * 2 + 1]]; o.T = [];
-  const put = (b, q) => { for (let i = 1; i + 1 < q.length; i++) for (const v of [q[0], q[i], q[i + 1]]) { b.T.push(b.P.length / 3); b.P.push(...v.slice(0, 3)); b.N.push(...v.slice(3, 6)); b.U.push(v[6], v[7]); } };
+for (const planes of car.clip || []) for (const o of bins.values()) if (o.g === 'body' && !car.keep?.includes(o.m)) { // taie și aruncă tot ce e între plane, ca locul să fie refăcut din panels
+  const T = o.T, v8 = (i) => [o.P[i * 3], o.P[i * 3 + 1], o.P[i * 3 + 2], o.N[i * 3], o.N[i * 3 + 1], o.N[i * 3 + 2], o.U[i * 2], o.U[i * 2 + 1]]; o.T = [];
   for (let i = 0; i < T.length; i += 3) {
     let q = [v8(T[i]), v8(T[i + 1]), v8(T[i + 2])]; const out = [];
     for (const [a, b, c, e] of planes) { const f = (v) => a * Math.abs(v[0]) + b * v[1] + c * v[2] + e, A = [], B = []; q.forEach((u, j) => { const w = q[(j + 1) % q.length], fu = f(u), fw = f(w); (fu >= 0 ? A : B).push(u); if (fu >= 0 !== fw >= 0) { const g = u.map((x, k) => x + (w[k] - x) * fu / (fu - fw)); A.push(g); B.push(g); } }); if (B.length > 2) out.push(B); q = A; if (q.length < 3) break; }
-    if (q.length < 3) o.T.push(T[i], T[i + 1], T[i + 2]); else { put(d, q); for (const r of out) put(o, r); }
+    if (q.length < 3) o.T.push(T[i], T[i + 1], T[i + 2]); else for (const r of out) for (let j = 1; j + 1 < r.length; j++) for (const v of [r[0], r[j], r[j + 1]]) { o.T.push(o.P.length / 3); o.P.push(...v.slice(0, 3)); o.N.push(...v.slice(3, 6)); o.U.push(v[6], v[7]); }
   }
-}
-for (const [m, x, y, z, r, t] of car.tori || []) for (const s of [1, -1]) { // inele de lumină, cu fața în față
-  const o = bin('body', m), b = o.P.length / 3, n = 32, k = 8; for (let i = 0; i <= n; i++) for (let j = 0; j <= k; j++) { const a = i / n * 2 * Math.PI, c = j / k * 2 * Math.PI, R = r + t * Math.cos(c); o.P.push(x * s + R * Math.cos(a), y + R * Math.sin(a), z + t * Math.sin(c)); o.N.push(Math.cos(c) * Math.cos(a), Math.cos(c) * Math.sin(a), Math.sin(c)); o.U.push(0, 0); if (i < n && j < k) { const v = b + i * (k + 1) + j, w = v + k + 1; o.T.push(v, w, v + 1, w, w + 1, v + 1); } }
 }
 for (const { m, rows, g = 'body', sub = 3, flip } of car.panels || []) for (const s of [1, -1]) { // suprafețe făcute de mână: rânduri de puncte pe jumătatea stângă, netezite și oglindite
   const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3), fine = (L) => { const O = []; for (let i = 0; i + 1 < L.length; i++) for (let j = 0; j < sub; j++) O.push(L[i].map((_, k) => { const a = L[i][k], b = L[i + 1][k], p = L[i - 1]?.[k] ?? 2 * a - b, q = L[i + 2]?.[k] ?? 2 * b - a; return cr(p, a, b, q, j / sub); })); O.push(L.at(-1)); return O; };
@@ -308,7 +344,19 @@ for (const { m, rows, g = 'body', sub = 3, flip } of car.panels || []) for (cons
     if (i + 1 < nu && j + 1 < nv) { const v = b + i * nv + j, q = v + nv; o.T.push(...(s > 0 !== !!flip ? [v, q, v + 1, q, q + 1, v + 1] : [v, v + 1, q, q, v + 1, q + 1])); }
   }
 }
-for (const [x, y, z, r] of car.pipes || []) for (const s of [1, -1]) { // țevi de eșapament: [x, y, z, raza]
+for (const [m, planes, to] of car.cuts || []) { // vopsește altfel partea unui material dintre plane: a·|x| + b·y + c·z + d >= 0
+  const o = bins.get('body ' + m); if (!o) continue; const d = bin('body', to), T = o.T, v8 = (i) => [o.P[i * 3], o.P[i * 3 + 1], o.P[i * 3 + 2], o.N[i * 3], o.N[i * 3 + 1], o.N[i * 3 + 2], o.U[i * 2], o.U[i * 2 + 1]]; o.T = [];
+  const put = (b, q) => { for (let i = 1; i + 1 < q.length; i++) for (const v of [q[0], q[i], q[i + 1]]) { b.T.push(b.P.length / 3); b.P.push(...v.slice(0, 3)); b.N.push(...v.slice(3, 6)); b.U.push(v[6], v[7]); } };
+  for (let i = 0; i < T.length; i += 3) {
+    let q = [v8(T[i]), v8(T[i + 1]), v8(T[i + 2])]; const out = [];
+    for (const [a, b, c, e] of planes) { const f = (v) => a * Math.abs(v[0]) + b * v[1] + c * v[2] + e, A = [], B = []; q.forEach((u, j) => { const w = q[(j + 1) % q.length], fu = f(u), fw = f(w); (fu >= 0 ? A : B).push(u); if (fu >= 0 !== fw >= 0) { const g = u.map((x, k) => x + (w[k] - x) * fu / (fu - fw)); A.push(g); B.push(g); } }); if (B.length > 2) out.push(B); q = A; if (q.length < 3) break; }
+    if (q.length < 3) o.T.push(T[i], T[i + 1], T[i + 2]); else { put(d, q); for (const r of out) put(o, r); }
+  }
+}
+for (const [m, x, y, z, r, t] of car.tori || []) for (const s of [1, -1]) { // inele de lumină, cu fața în față
+  const o = bin('body', m), b = o.P.length / 3, n = 32, k = 8; for (let i = 0; i <= n; i++) for (let j = 0; j <= k; j++) { const a = i / n * 2 * Math.PI, c = j / k * 2 * Math.PI, R = r + t * Math.cos(c); o.P.push(x * s + R * Math.cos(a), y + R * Math.sin(a), z + t * Math.sin(c)); o.N.push(Math.cos(c) * Math.cos(a), Math.cos(c) * Math.sin(a), Math.sin(c)); o.U.push(0, 0); if (i < n && j < k) { const v = b + i * (k + 1) + j, w = v + k + 1; o.T.push(v, w, v + 1, w, w + 1, v + 1); } }
+}
+for (const [x, y, z, r, one] of car.pipes || []) for (const s of one ? [1] : [1, -1]) { // țevi de eșapament: [x, y, z, raza, doar pe stânga]
   const n = 24; for (const [g, a, b, m] of [[1, r, r, 'chrome'], [-1, r * 0.86, r * 0.86, 'chrome'], [0, r, r * 0.86, 'chrome'], [0, r * 0.86, 0, 'plastic']]) { const o = bin('body', m), v0 = o.P.length / 3, z0 = m === 'plastic' ? z + 0.05 : z, len = g ? 0.12 : 0;
     for (let i = 0; i <= n; i++) { const t = i / n * 2 * Math.PI, c = Math.cos(t), d = Math.sin(t); for (const [R, w] of [[a, z0], [b, z0 + len]]) { o.P.push(x * s + R * c, y + R * d, w); o.N.push(c * g, d * g, g ? 0 : -1); o.U.push(0, 0); } if (i < n) { const q = v0 + i * 2; o.T.push(...(g > 0 ? [q, q + 1, q + 2, q + 1, q + 3, q + 2] : [q, q + 2, q + 1, q + 1, q + 2, q + 3])); } } }
 }

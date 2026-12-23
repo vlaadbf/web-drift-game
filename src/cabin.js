@@ -75,7 +75,7 @@ const f30Glow = (spec) => group(glow(F30S, 0.26, 0.1, 2400, (g, t) => { t('FM 98
 /* ---------- Golf 4 ---------- */
 const GR = panelAt([0, 0.664, 0.5], 0.02, 0.12);
 const GH = panelAt([0, 0.597, 0.488], 0.02);
-function golfKnob(k) { // burduf de piele și mingea de golf
+export function golfKnob(k) { // burduf de piele și mingea de golf
   k.add('leather', new THREE.LatheGeometry([[0.048, 0.01], [0.041, 0.022], [0.042, 0.028], [0.03, 0.046], [0.031, 0.052], [0.017, 0.076], [0.011, 0.094]].map((p) => new THREE.Vector2(...p)), 24)); streetKnob(k, { look: { knob: 'golf' } });
 }
 function golfParts(k) {
