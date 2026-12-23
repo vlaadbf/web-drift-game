@@ -19,6 +19,9 @@ import { lerp, smooth } from './geo.js';
 import { createDrag, rivalPower } from './drag.js';
 import { raceDecor } from './strip.js';
 import { PLACES, Story, TITLE } from './story.js';
+import { dress } from './looks.js';
+import { createShop } from './shop.js';
+import { cash, driftPay, racePay, Workshop } from './tuning.js';
 
 const $ = (s) => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -27,6 +30,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angDiff = (
 const coarse = matchMedia('(pointer: coarse)').matches;
 const store = (() => { try { return JSON.parse(localStorage.getItem('drift-e30') || '{}'); } catch { return {}; } })();
 const opt = { car: '', paints: { ...(store.paint && { m3: store.paint }), ...(store.paintR34 && { r34: store.paintR34 }) }, sound: 'on', scene: 'noapte', map: '', bestConstanta: 0, times: {}, won: [], race: '', ...store };
+const shop = new Workshop(opt, () => save()); // banii și piesele
 const story = new Story(opt, CARS, MAPS), FREE = 'constanta'; // povestea și plimbarea liberă
 const save = () => { try { localStorage.setItem('drift-e30', JSON.stringify(opt)); } catch { /* mod privat */ } };
 // O singură treaptă de grafică, cea mare. Pe telefon scad doar valorile pe care ecranul mic nu le arată; rezoluția se reglează singură.
@@ -103,7 +107,7 @@ function beside() {
     if (free) return { car: [x + dx, z + dz, h], player: [x + dx + 1.9 * k - 1.6 * s, z + dz - 1.9 * s - 1.6 * k, h - 0.9] };
   } return SPAWN;
 }
-const phys = new CarPhysics((x, z) => world.surfaceAt(x, z), opt.car); const START = duo && !duo.host ? beside() : SPAWN; phys.reset(...START.car); if (NIGHT) { phys.grip = MAP.strip ? 0.82 : 0.6; /* pista de drag e curățată de zăpadă */ phys.rough = 3.2; phys.ambient = -4; phys.cold = true; }
+const phys = new CarPhysics((x, z) => world.surfaceAt(x, z), opt.car); phys.fit(shop.spec(opt.car)); const START = duo && !duo.host ? beside() : SPAWN; phys.reset(...START.car); if (NIGHT) { phys.grip = MAP.strip ? 0.82 : 0.6; /* pista de drag e curățată de zăpadă */ phys.rough = 3.2; phys.ambient = -4; phys.cold = true; }
 smoke.floor = land;
 const me = { x: START.player[0], z: START.player[1], yaw: START.player[2], v: 0, pose: null };
 const G = { mode: 'menu', t: 0, seq: 0, seqDir: 0, from: null, cam: NIGHT && !MAP.strip ? 'cockpit' : 'chase', camYaw: 0, camPitch: 0.12, lookYaw: 0, lookPitch: 0, lookIdle: 9, lights: NIGHT, wheelAng: 0, shiftAnim: 0, handAnim: 0, driving: false, door: 0, ignT: 0 };
@@ -146,7 +150,7 @@ const toLocal = (x, z) => { const dx = x - phys.x, dz = z - phys.z, s = Math.sin
 const toWorld = (l, f) => { const s = Math.sin(phys.h), c = Math.cos(phys.h); return [phys.x + l * c + f * s, phys.z - l * s + f * c]; };
 const nearDoor = () => { const [l, f] = toLocal(me.x, me.z); return l > 0.3 && Math.hypot(l - 1.25 - CAR.out, f + 0.4) < 1.9; };
 
-const Y0 = () => -CAR.drop, doorPt = (x, y, z, a) => { const dx = x - CAR.hinge.x, dz = z - CAR.hinge.z, s = Math.sin(a), c = Math.cos(a); return V(CAR.hinge.x + dx * c + dz * s, y, CAR.hinge.z - dx * s + dz * c); };
+let LOW = 0; const Y0 = () => LOW - CAR.drop, doorPt = (x, y, z, a) => { const dx = x - CAR.hinge.x, dz = z - CAR.hinge.z, s = Math.sin(a), c = Math.cos(a); return V(CAR.hinge.x + dx * c + dz * s, y, CAR.hinge.z - dx * s + dz * c); };
 const DOOR_MAX = -1.12;
 /** Poza la momentul t (secunde) din secvența de urcare, în spațiul mașinii. */
 function enterPose(t, start) {
@@ -167,12 +171,14 @@ function enterPose(t, start) {
 }
 const SEQ = 3.4;
 function enter() {
+  LOW = car.low || 0;
   car.body.add(human.root); human.root.position.set(0, 0, 0); human.root.rotation.set(0, 0, 0);
   const [l, f] = toLocal(me.x, me.z); G.from = placePose(Human.stand(G.t), V(l, Y0() + onCar(me.x, me.z), f), angDiff(me.yaw, phys.h));
   if (G.from.yaw > PI / 2 + 0.3) G.from.yaw -= 2 * PI;
   G.mode = 'enter'; G.seq = 0; G.seqDir = 1; $('#use').hidden = true; msgT = 0.01; blendCam(0.7);
 }
 function leave() {
+  LOW = car.low || 0;
   if (phys.engine === 'run') { phys.stopEngine(); sound.key(); } phys.ignition = false; bank(); phys.gear = 1;
   G.from = placePose(Human.stand(G.t), V(1.75 + CAR.out, Y0() + onCar(...toWorld(1.75 + CAR.out, -0.95)), -0.95), -1.35); G.mode = 'enter'; G.seq = SEQ; G.seqDir = -1.15; G.driving = false; document.body.classList.remove('driving'); human.firstPerson(false); blendCam(0.7);
 }
@@ -226,13 +232,15 @@ function opponent() {
   foe.setPaint(CARS[RACE.car].paints[RACE.paint] ? RACE.paint : Object.keys(CARS[RACE.car].paints)[0]); const { grip, rough, ambient, cold } = phys;
   return { name: RACE.who, car: foe, driver: { react: RACE.react, power: rivalPower({ strip: MAP.strip, ride: RACE.ride, car: RACE.car, react: RACE.react, margin: RACE.margin, env: { grip, rough, ambient, cold } }) } };
 }
+/** Banii de la cursă, ca rând în panoul cu rezultatul. La revanșe și cu un prieten se câștigă jumătate. */
+function wages(won, again) { const n = shop.earn(racePay({ won, foul: drag.race.foul, level: RACE.i, again })); return n ? [['Câștig', cash(n)]] : []; }
 /** După cursă: dacă a câștigat o mașină, i-o dă și pregătește cursa următoare. */
 function prize(won) {
-  if (!won) return null; const fresh = story.win(RACE), next = story.races[RACE.i + 1]; save(); if (!fresh) return next ? { again: 'URMĂTOAREA CURSĂ', go: () => race(next) } : null;
-  return { title: `Ai câștigat ${CARS[RACE.car].name}!`, note: `${RACE.who}: „${RACE.lost}”`, img: photo(RACE.car), again: next ? 'URMĂTOAREA CURSĂ' : 'ÎN MENIU', go: next ? () => { opt.car = RACE.car; race(next); } : () => { opt.car = RACE.car; openMenu(); pickCar(RACE.car); } };
+  const rows = wages(won, story.owns(RACE.car)); if (!won) return { rows }; const fresh = story.win(RACE), next = story.races[RACE.i + 1]; save(); if (!fresh) return next ? { rows, again: 'URMĂTOAREA CURSĂ', go: () => race(next) } : { rows };
+  return { rows, title: `Ai câștigat ${CARS[RACE.car].name}!`, note: `${RACE.who}: „${RACE.lost}”`, img: photo(RACE.car), again: next ? 'URMĂTOAREA CURSĂ' : 'ÎN MENIU', go: next ? () => { opt.car = RACE.car; race(next); } : () => { opt.car = RACE.car; openMenu(); pickCar(RACE.car); } };
 }
 const photo = (id) => `assets/ui/cars/${id}.webp`;
-const drag = MAP.strip ? createDrag({ scene, phys, strip: MAP.strip, rival: opponent(), night: NIGHT, smoke, sound, opt, save, say, haptic, bestKey: () => [builtMap, builtScene, opt.car].join(':'), onResult: prize, onReset() { skids.last.fill(null); G.shake = 0; G.stopping = false; chase.yaw = phys.h; chase.init = false; blendCam(0.01); } }) : null;
+const drag = MAP.strip ? createDrag({ scene, phys, strip: MAP.strip, rival: opponent(), night: NIGHT, smoke, sound, opt, save, say, haptic, bestKey: () => [builtMap, builtScene, opt.car].join(':'), onResult: prize, onDuel: (won) => wages(won, true), onReset() { skids.last.fill(null); G.shake = 0; G.stopping = false; chase.yaw = phys.h; chase.init = false; blendCam(0.01); } }) : null;
 
 
 /** La drag nu te mai urci: pilotul e deja la volan, pe linia de start. */
@@ -289,7 +297,7 @@ const hands = new Hands();
 function syncCar(dt, c) {
   terrain(); car.root.position.set(phys.x, tilt.y, phys.z); car.root.rotation.set(-Math.atan(tilt.f), phys.h, Math.atan(tilt.l), 'YXZ');
   const vib = phys.engine === 'run' ? Math.sin(G.t * phys.rpm * 0.02) * 0.0005 + Math.sin(G.t * 23) * 0.0011 * clamp(1.6 - phys.rpm / 1200, 0, 1) : 0;
-  car.body.position.y = CAR.drop + phys.heave; car.body.rotation.set(phys.pitch, 0, phys.roll + vib);
+  car.body.position.y = CAR.drop + phys.heave - (car.low || 0); car.body.rotation.set(phys.pitch, 0, phys.roll + vib);
   car.wheels.forEach((w, i) => {
     w.hub.position.y = w.base.y + phys.wheels[i].bump + tilt.e[i]; w.hub.rotation.y = w.front ? phys.steer : 0; w.ang = (w.ang || 0) + (w.front ? phys.wf[i] : phys.wr) * dt; w.spin.rotation.x = w.ang * w.dir; w.hub.rotation.z = (w.dir > 0 ? 1 : -1) * (w.front ? 0.045 : 0.025);
   });
@@ -303,8 +311,8 @@ function syncCar(dt, c) {
 }
 
 /* ---------- punctaj ---------- */
-let flashT = 0; const flash = (t, bad) => { $('#combo').innerHTML = ''; $('#combo').textContent = t; $('#combo').classList.toggle('bad', !!bad); flashT = 1.3; };
-function bank() { if (score.cur >= 50) { const p = Math.round(score.cur * score.mult); score.total += p; if (p > opt[MAP.best]) { opt[MAP.best] = p; save(); flash(`Record: ${p.toLocaleString('ro-RO')}`); } else flash(`+${p.toLocaleString('ro-RO')}`); } score.cur = 0; score.mult = 1; score.time = 0; }
+let flashT = 0; const flash = (t, bad, sub) => { $('#combo').innerHTML = ''; $('#combo').textContent = t; if (sub) $('#combo').append(Object.assign(document.createElement('small'), { textContent: sub })); $('#combo').classList.toggle('bad', !!bad); flashT = 1.3; };
+function bank() { if (score.cur >= 50) { const p = Math.round(score.cur * score.mult), won = cash(shop.earn(driftPay(p))); score.total += p; if (p > opt[MAP.best]) { opt[MAP.best] = p; save(); flash(`Record: ${p.toLocaleString('ro-RO')}`, false, won); } else flash(`+${p.toLocaleString('ro-RO')}`, false, won); } score.cur = 0; score.mult = 1; score.time = 0; }
 function scoring(dt) {
   const a = Math.abs(phys.beta), ok = phys.vx > 4.5 && a > 0.2 && a < 1.75 && phys.wheels.filter((w) => w.surf < 2).length > 2;
   if (ok) { score.idle = 0; score.time += dt; score.cur += dt * phys.speed * a * 34; score.mult = Math.min(5, 1 + Math.floor(score.time / 2.5) * 0.5); const d = Math.sign(phys.beta); if (score.dir && d !== score.dir) { score.cur += 150; } score.dir = d; } else { score.idle += dt; if (score.idle > 1.25 && score.cur) { bank(); score.dir = 0; } }
@@ -318,7 +326,9 @@ const lookAt = (p, t) => { if (G.mode !== 'menu') p.lerpVectors(t, p, chase.near
 function cameras(dt) {
   const l = input.takeLook(); let fov = 55, near = 0.12; if (l.x || l.y) G.lookIdle = 0; else G.lookIdle += dt;
   const sp = phys.speed, port = camera.aspect < 1;
-  if (G.mode === 'menu') { const a = drag ? phys.h + (NIGHT ? PI - 0.38 : 0.38) + Math.sin(G.t * 0.17) * 0.16 : /* la curse, camera rămâne deasupra drumului */ NIGHT ? phys.h + PI + 0.62 + Math.sin(G.t * 0.17) * 0.5 : phys.h + 0.75 + G.t * 0.09, /* noaptea, din spate: farurile bat înainte și stopurile luminează zăpada */ r = port ? 8.5 : 6.1; const c = V(phys.x, tilt.y, phys.z); lookAt(c.clone().add(V(Math.sin(a) * r, 1.25 + Math.sin(G.t * 0.13) * 0.35, Math.cos(a) * r)), c.add(V(0, port ? -0.6 : 0.12, 0))); fov = 42; }
+  if (G.mode === 'menu' && tuner.open) { // mașina din spate și dintr-o parte, împinsă spre locul rămas liber lângă listă
+    const a = phys.h + PI + 0.66 + Math.sin(G.t * 0.3) * 0.45, r = port ? 11 : 6.6, c = V(phys.x, tilt.y + 0.5, phys.z); lookAt(c.clone().add(V(Math.sin(a) * r, 2.1, Math.cos(a) * r)), /* peste capetele trecătorilor */ port ? c.add(V(0, -1.8, 0)) : c); if (!port) camera.translateX(1.6 * Math.min(1.25, camera.aspect / 1.8)); fov = 42; }
+  else if (G.mode === 'menu') { const a = drag ? phys.h + (NIGHT ? PI - 0.38 : 0.38) + Math.sin(G.t * 0.17) * 0.16 : /* la curse, camera rămâne deasupra drumului */ NIGHT ? phys.h + PI + 0.62 + Math.sin(G.t * 0.17) * 0.5 : phys.h + 0.75 + G.t * 0.09, /* noaptea, din spate: farurile bat înainte și stopurile luminează zăpada */ r = port ? 8.5 : 6.1; const c = V(phys.x, tilt.y, phys.z); lookAt(c.clone().add(V(Math.sin(a) * r, 1.25 + Math.sin(G.t * 0.13) * 0.35, Math.cos(a) * r)), c.add(V(0, port ? -0.6 : 0.12, 0))); fov = 42; }
   else if (G.mode === 'foot') { G.camYaw -= l.x; G.camPitch = clamp(G.camPitch + l.y, -0.12, 1.1); const d = 3.3, h = V(me.x, 1.5 + land(me.x, me.z), me.z), o = V(-Math.sin(G.camYaw) * Math.cos(G.camPitch), Math.sin(G.camPitch), -Math.cos(G.camYaw) * Math.cos(G.camPitch)); const side = V(-Math.cos(G.camYaw), 0, Math.sin(G.camYaw)).multiplyScalar(0.38); const p = h.clone().add(side).addScaledVector(o, d); p.y = Math.max(0.25 + land(p.x, p.z), p.y); lookAt(p, h.add(side)); fov = 55; }
   else if (G.mode === 'enter') { const [x, z] = toWorld(4.1, -2.5), [tx, tz] = toWorld(0.7, -0.15); lookAt(V(x, 1.75 + Math.max(tilt.y, land(x, z)), z), V(tx, 0.85 + tilt.y, tz)); fov = 42; }
   else {
@@ -341,7 +351,7 @@ function cameras(dt) {
   if (blend.t < 1) { blend.t = Math.min(1, blend.t + dt / blend.d); const k = blend.t * blend.t * (3 - 2 * blend.t); camera.position.lerpVectors(blend.p, camera.position.clone(), k); camera.quaternion.slerpQuaternions(blend.q, camera.quaternion.clone(), k); fov = lerp(blend.f, fov, k); near = 0.05; }
   if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== near || camera.userData.a !== camera.aspect) { camera.fov = fov; camera.near = near; camera.userData.a = camera.aspect; camera.updateProjectionMatrix(); }
   const fp = G.mode === 'drive' && G.cam === 'cockpit' && blend.t > 0.72; human.firstPerson(fp); document.body.classList.toggle('cockpit', fp);
-  car.M.glass.opacity = fp ? 0.05 : 0.3; car.drops.visible = NIGHT && fp; if (NIGHT) { car.M.paint.color.setHex((CAR.paints[paintOf(opt.car)] || Object.values(CAR.paints)[0]).color).multiplyScalar(fp ? 0.07 : 1); car.M.paint.clearcoat = fp ? 0.15 : 1; }
+  car.M.glass.opacity = fp ? 0.05 : car.tint || 0.3; car.drops.visible = NIGHT && fp; if (NIGHT) { car.M.paint.color.setHex((CAR.paints[paintOf(opt.car)] || Object.values(CAR.paints)[0]).color).multiplyScalar(fp ? 0.07 : 1); car.M.paint.clearcoat = fp ? 0.15 : 1; }
 }
 
 /* ---------- oglinda retrovizoare ---------- */
@@ -372,7 +382,7 @@ let hudN = 0;
 function hud() {
   if (hudN++ % 3) return; if (drag) drag.hud(mg); $('#kmh').textContent = Math.round(phys.speed * 3.6); $('#gear').textContent = phys.gear === 0 ? 'R' : phys.gear === 1 ? 'N' : phys.gear - 1; const r = phys.engine === 'off' ? 0 : clamp(phys.rpm / (phys.spec.redline * 1.0746), 0, 1); $('#revs').style.strokeDasharray = `${r * 100} 200`; $('#dash').classList.toggle('hot', r > 0.86);
   if (drag) return;
-  $('#total').textContent = score.total || opt[MAP.best] ? `Total ${score.total.toLocaleString('ro-RO')} · Record ${opt[MAP.best].toLocaleString('ro-RO')}` : '';
+  $('#total').textContent = cash(shop.money) + (opt[MAP.best] ? ` · Record ${opt[MAP.best].toLocaleString('ro-RO')}` : '');
   cityMap();
   const e = $('#engine'); e.classList.toggle('on', phys.engine === 'run'); e.classList.toggle('crank', phys.engine === 'crank' || G.ignT > 0);
   if (G.mode === 'drive') $('#use').hidden = true;
@@ -382,9 +392,9 @@ function hud() {
 /* ---------- jocul în doi ---------- */
 let mate = null, room = null, sentAt = 0, moving = false; const tagAt = V();
 function joinRoom() {
-  if (!duo || room || !window.crypto?.subtle) return; mate ||= new Mate(body3d, { files, scene, land, smoke, skids, night: NIGHT, side: MAP.strip ? MAP.strip.lanes[1] - MAP.strip.lanes[0] : 0, enterPose: (t, from, spec) => { const d = G.door, mine = CAR; CAR = spec; const pose = enterPose(clamp(t, 0, SEQ), from), door = G.door; CAR = mine; G.door = d; return { pose, door }; } });
-  room = new Room(duo.secret, duo.id, () => ({ rev: duo.rev, host: duo.host, map: moving ? opt.map : builtMap, scene: moving ? opt.scene : builtScene, car: opt.car, paint: paintOf(opt.car) }), (what, m) => {
-    if (what === 'state') { mate.push(m.s); friend = m.d || null; } else if (what === 'hello') { mate.dress(m.car, m.paint); follow(m); }
+  if (!duo || room || !window.crypto?.subtle) return; mate ||= new Mate(body3d, { files, scene, land, smoke, skids, night: NIGHT, side: MAP.strip ? MAP.strip.lanes[1] - MAP.strip.lanes[0] : 0, enterPose: (t, from, spec, low = 0) => { const d = G.door, mine = CAR, l = LOW; CAR = spec; LOW = low; const pose = enterPose(clamp(t, 0, SEQ), from), door = G.door; CAR = mine; LOW = l; G.door = d; return { pose, door }; } });
+  room = new Room(duo.secret, duo.id, () => ({ rev: duo.rev, host: duo.host, map: moving ? opt.map : builtMap, scene: moving ? opt.scene : builtScene, car: opt.car, paint: paintOf(opt.car), tune: shop.of(opt.car) }), (what, m) => {
+    if (what === 'state') { mate.push(m.s); friend = m.d || null; } else if (what === 'hello') { mate.dress(m.car, m.paint, m.tune); follow(m); }
     else if (what === 'up') say('Prietenul tău a intrat', 3); else if (what === 'down') { mate.hide(); friend = null; skids.last.fill(null, 4); say('Prietenul tău a ieșit', 3); } else if (what === 'full') say('În joc sunt deja doi', 5);
     if (drag && (what === 'up' || what === 'down')) versus();
     duoUi();
@@ -460,7 +470,7 @@ function frame(t) {
 /* ---------- meniu ---------- */
 const rebuilt = () => opt.scene === builtScene && opt.map === builtMap && (!RACE || story.race === RACE);
 function applyOptions() {
-  car.setPaint(paintOf(opt.car)); paintList(); sound.setMuted(opt.sound === 'off'); if (mate?.visible) mate.sound.setMuted(opt.sound === 'off');
+  if (car.id === opt.car) dress(car, shop.of(car.id), NIGHT); $('#money').textContent = cash(shop.money); car.setPaint(paintOf(opt.car)); paintList(); sound.setMuted(opt.sound === 'off'); if (mate?.visible) mate.sound.setMuted(opt.sound === 'off');
   document.querySelectorAll('[data-opt]').forEach((s) => [...s.children].forEach((b) => { const on = b.value === opt[s.dataset.opt]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); })); document.querySelectorAll('#paints button').forEach((b) => b.classList.toggle('on', b.value === paintOf(opt.car)));
   storyUi(); $('#play').textContent = G.started && rebuilt() ? 'CONTINUĂ' : 'JOACĂ';
 }
@@ -478,14 +488,15 @@ async function pickCar(id) {
       c.root.traverse((o) => { if (o.isLight) o.layers.enable(1); }); garage[id] = c;
     }
     const old = car, inside = human.root.parent === old.body; G.swap = true; car = garage[id]; CAR = car.spec; scene.remove(old.root); scene.add(car.root); car.root.add(flame); flame.position.set(CAR.exhaust.x, CAR.exhaust.y, CAR.exhaust.z - 0.06);
-    if (inside) car.body.add(human.root); if (phys.engine !== 'off') G.ignT = 0; phys.setCar(id); if (drag) drag.restart(); save(); applyOptions(); syncCar(0.016, { hand: 1 });
+    if (inside) car.body.add(human.root); if (phys.engine !== 'off') G.ignT = 0; phys.setCar(id, shop.spec(id)); if (drag) drag.restart(); save(); applyOptions(); syncCar(0.016, { hand: 1 });
     try { if (composer) renderer.setRenderTarget(composer.readBuffer); await renderer.compileAsync(scene, camera); } catch { /* se compilează la primul cadru */ } renderer.setRenderTarget(null);
   } catch { opt.car = was; applyOptions(); } finally { G.swap = false; $('#play').disabled = false; }
 }
 document.querySelectorAll('[data-opt] button').forEach((b) => b.addEventListener('click', () => { opt[b.parentElement.dataset.opt] = b.value; save(); applyOptions(); }));
 /* setările și garajul acoperă tot ecranul; butonul rotund le închide pe amândouă */
-const panel = (id) => { for (const k of ['settings', 'garage']) $('#' + k).hidden = k !== id; $('#gearbtn').setAttribute('aria-expanded', !!id); };
-$('#gearbtn').addEventListener('click', () => panel($('#gearbtn').getAttribute('aria-expanded') === 'true' ? '' : 'settings')); $('#gl').addEventListener('pointerdown', () => panel('')); $('#carbtn').addEventListener('click', () => { garageList(); panel('garage'); });
+const tuner = createShop($('#shop'), { shop, car: () => CAR, onChange: (tune) => dress(car, tune, NIGHT), onBuy() { phys.fit(shop.spec(car.id)); sound.key(); $('#money').textContent = cash(shop.money); } });
+const panel = (id) => { for (const k of ['settings', 'garage']) $('#' + k).hidden = k !== id; if (id === 'shop') { if (G.swap) return; tuner.show(); } else tuner.hide(); $('#menu').classList.toggle('shopping', id === 'shop'); $('#gearbtn').setAttribute('aria-expanded', !!id); };
+$('#gearbtn').addEventListener('click', () => panel($('#gearbtn').getAttribute('aria-expanded') === 'true' ? '' : 'settings')); $('#gl').addEventListener('pointerdown', () => panel('')); $('#carbtn').addEventListener('click', () => { garageList(); panel('garage'); }); $('#tunebtn').addEventListener('click', () => panel('shop'));
 
 /* povestea: drumul cu opriri, cursa la care ai ajuns și plimbarea liberă */
 const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -511,7 +522,7 @@ let prev = 'foot';
 function openMenu() { G.playing = false; input.enabled = false; input.keys.clear(); prev = G.mode; G.mode = 'menu'; blendCam(0.01); $('#menu').hidden = false; $('#hud').hidden = true; document.body.classList.remove('playing'); if (sound.ctx) sound.ctx.suspend(); applyOptions(); }
 const wide = () => { if (input.touch && !matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
 const startAfterReload = () => { try { sessionStorage.setItem('drift-start', '1'); } catch { /* mod privat */ } };
-function reload() { $('#hud').hidden = true; $('#menu').hidden = false; $('#menu').classList.add('loading'); $('#home').hidden = $('#settings').hidden = $('#garage').hidden = $('#gearbtn').hidden = true; if (MAPS[opt.map].strip) chapter(); setTimeout(() => location.reload(), room ? 200 : 0); } // răgaz ca prietenul să afle noua hartă și să încarce odată cu mine
+function reload() { $('#hud').hidden = true; $('#menu').hidden = false; $('#menu').classList.add('loading'); $('#home').hidden = $('#settings').hidden = $('#garage').hidden = $('#money').hidden = $('#gearbtn').hidden = true; if (MAPS[opt.map].strip) chapter(); setTimeout(() => location.reload(), room ? 200 : 0); } // răgaz ca prietenul să afle noua hartă și să încarce odată cu mine
 function play(auto) {
   // altă hartă sau altă vreme: lumea se reconstruiește, apoi jocul pornește singur
   if (!rebuilt()) { if (duo) { duo.rev = Math.max(0, duo.rev) + 1; keep('drift-duo', duo); moving = true; room?.greet(); } startAfterReload(); reload(); return; }
@@ -552,8 +563,8 @@ try { if (composer) renderer.setRenderTarget(composer.readBuffer); await rendere
 if (mate && !mate.visible) mate.car?.root.removeFromParent();
 if (!NIGHT) { if (drag) drag.car2.root.visible = false; car.root.visible = human.root.visible = false; scene.environment = probe(renderer, scene, world.sky, 512, MAP.probe[0], land(...MAP.probe), MAP.probe[1]); car.root.visible = human.root.visible = true; if (drag) drag.refresh(); }
 for (let i = 0; i < 40; i++) advance(1 / 40); // lumina, aburul și camera ajung la locul lor înainte să se vadă ceva
-$('#loading').hidden = true; $('#home').hidden = $('#gearbtn').hidden = false; $('#menu').classList.remove('loading'); applyOptions();
+$('#loading').hidden = true; $('#home').hidden = $('#money').hidden = $('#gearbtn').hidden = false; $('#menu').classList.remove('loading'); applyOptions();
 try { if (sessionStorage.getItem('drift-start')) { sessionStorage.removeItem('drift-start'); play(true); } } catch { /* mod privat */ }
-window.game = { life, get mate() { return mate; }, get room() { return room; }, hands, G, phys, me, input, score, get car() { return car; }, pickCar, human, world, camera, renderer, advance, draw, action, chase };
+window.game = { life, get mate() { return mate; }, get room() { return room; }, hands, G, phys, me, input, score, get car() { return car; }, pickCar, human, world, camera, renderer, advance, draw, action, chase, shop };
 requestAnimationFrame((t) => { last = t; frame(t); });
 window.game.drag = drag;
