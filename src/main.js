@@ -259,9 +259,9 @@ function syncCar(dt, c) {
   });
   { const t = damp(G.wheelAng, -phys.steer * 7.5, 13, dt); G.wheelAng += clamp(t - G.wheelAng, -17 * dt, 17 * dt); } car.steerSpin.rotation.z = G.wheelAng;
   G.shiftAnim = Math.max(0, G.shiftAnim - dt * 2.6); G.handAnim = damp(G.handAnim, c.hand > 0.2 || phys.hand > 0.3 ? 1 : 0, 14, dt);
-  car.hbrake.rotation.x = 0.35 - phys.hand * 0.45; const gp = [[0.05, -0.18], [0, 0], [0.05, 0.16], [0.05, -0.16], [0, 0.16], [0, -0.16], [-0.05, 0.16]][phys.gear]; car.lever.rotation.z = damp(car.lever.rotation.z, -gp[0] * 3, 14, dt); car.lever.rotation.x = damp(car.lever.rotation.x, gp[1], 14, dt);
+  car.hbrake.rotation.x = CAR.brake.lie - phys.hand * CAR.brake.pull; const gp = [[0.05, -0.18], [0, 0], [0.05, 0.16], [0.05, -0.16], [0, 0.16], [0, -0.16], [-0.05, 0.16]][phys.gear]; car.lever.rotation.z = damp(car.lever.rotation.z, -gp[0] * 3, 14, dt); car.lever.rotation.x = damp(car.lever.rotation.x, gp[1], 14, dt);
   flame.t -= dt; flame.visible = flame.t > 0; if (flame.visible) flame.material.uniforms.k.value = 0.6 + Math.random() * 0.8;
-  car.doorL.rotation.y = G.door; car.setGauges(Math.abs(phys.vx) * 3.6, phys.engine === 'off' ? 0 : phys.rpm, phys.ignition, phys.engine === 'run', phys.boost);
+  car.doorL.rotation.y = G.door; car.setGauges(Math.abs(phys.vx) * 3.6, phys.engine === 'off' ? 0 : phys.rpm, phys.ignition, phys.engine === 'run', phys.boost, phys.throttle);
   car.setLights(G.lights && (!NIGHT || phys.ignition || G.mode !== 'drive'), phys.ignition && phys.brake > 0.1 && phys.gear !== 0, phys.ignition, G.mode === 'drive' && G.cam === 'cockpit');
   if (G.mode === 'drive') human.apply(Human.drive({ car: CAR, wheel: G.wheelAng, hands: hands.update(dt, G.wheelAng, G.handAnim > 0.05), throttle: phys.throttle, brake: phys.brake, clutch: phys.shiftT > 0 ? 1 : 0, shift: G.shiftAnim > 0 ? Math.sin(PI * G.shiftAnim) : 0, hand: G.handAnim, side: clamp(-phys.ay * 0.012, -0.1, 0.1) }));
 }

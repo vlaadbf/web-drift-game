@@ -42,6 +42,7 @@ Sfert de milă (402 m) contra unui adversar, pe două culoare. Pilotul e deja la
 
 - `src/car.js` – mașinile: dimensiunile fiecăreia sunt în `CARS`; încarcă modelul din `assets/car/` (E30) sau `assets/r34/` și adaugă interiorul, luminile și ștergătoarele
 - `tools/build_car.py`, `tools/build_r34.py` – pregătesc modelele mașinilor pentru web
+- `src/r34.js` – interiorul lui R34: bord, ceasuri, ecranul multifuncțional cu date vii, consolă, scaune, uși și volan
 - `src/physics.js` – datele fiecărei mașini (`SPECS`), anvelope, motor, ambreiaj, cutie, transfer de greutate; nu depinde de grafică
 - `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
 - `src/maps.js` – hărțile: traseu, padoc, locul de pornire
