@@ -20,4 +20,12 @@ export const MAPS = {
     pad: { x: -38, z: 5, hx: 14, hz: 6.5, r: 3, a: 0.46 }, start: [40, 73.3, 0.475], tyreBend: 0.06, kerbBend: 0.03,
     spawn: { car: [-37, 4, 1.11], player: [-38.8, -1.6, 0.75] }, probe: [-30, 2], poles: 22, best: 'bestEbisu', mini: { k: [0.76, 0.86], c: [0, 0], w: 5 },
   },
+  // Pista de drag: sfert de milă (402,34 m) în linie dreaptă, spre +x, pe două culoare. Cursa e în drag.js, decorul în strip.js
+  drag: {
+    name: 'Drag', wall: 2.6, flat: true, open: true, grid: [-380, -90, 761, 181],
+    strip: { start: -290, length: 402.34, lanes: [3.1, -3.1] }, // culoarul 0 e al jucătorului, 1 al adversarului
+    loop: [[-352, 0, 6.6], [-180, 0, 6.6], [0, 0, 6.6], [180, 0, 6.6], [352, 0, 6.6]],
+    pad: { x: -332, z: 0, hx: 18, hz: 13, r: 5, a: 0 }, start: [0, -999, 0], tyreBend: 9, kerbBend: 9,
+    spawn: { car: [-292.1, 3.1, PI / 2], player: [-293, 0.6, PI / 2] }, probe: [-262, 0], poles: 30, best: 'bestDrag', mini: { k: [0.3, 0.3], c: [0, 0], w: 6 },
+  },
 };

@@ -5,6 +5,7 @@ import { Human } from './human.js';
 import { Kit } from './geo.js';
 import { canvasTexture, rng } from './textures.js';
 import { snowOn, WIND, windy } from './world.js';
+import { standSpots } from './strip.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
@@ -113,12 +114,13 @@ function tent(k, x, y, z, r, m) {
 
 /** Pune toate acestea pe hartă. Întoarce update(dt, stare). */
 export function createLife({ renderer, scene, world, human, car, night, map, Q }) {
-  const r = rng(77), F = world.field, WALL = world.wall, h = world.height, flat = map.flat, group = new THREE.Group(), S = (o) => new THREE.MeshStandardMaterial(o), spots = [], poles = [], cars = [];
+  const r = rng(77), F = world.field, WALL = world.wall, h = world.height, strip = map.strip, flat = map.flat && !strip, group = new THREE.Group(), S = (o) => new THREE.MeshStandardMaterial(o), spots = [], poles = [], cars = [];
   // public în tribună (Arena) și pe marginea pistei, în grupuri
   if (flat) for (let i = 0; i < 7; i++) for (let x = 6; x < 38; x += 0.72) if (r() < 0.5) spots.push([x + r() * 0.2, 0.45 * (i + 1), -49 + i * 0.95 - 0.1]);
+  if (strip) spots.push(...standSpots(map, r));
   const near = spots.length; for (let t = 0; t < 30000 && spots.length < near + Q.crowd - 90; t++) {
     const p = F.S[Math.floor(r() * F.n)], s = r() < 0.5 ? 1 : -1, e = p.w + WALL + 0.75 + r() * 1.7, x = p.x + p.tz * s * e, z = p.z - p.tx * s * e, d = world.wallD(x, z);
-    if (d < 0.55 || d > 2.6 || !world.free(x, z, 0.5) || (flat && (Math.abs(p.k) < 0.012 || (Math.abs(x - 22) < 19 && Math.abs(z + 46) < 8))) || Math.sin(p.x * 0.13 + p.z * 0.17 + s) < 0.1 || spots.some((q) => (q[0] - x) ** 2 + (q[2] - z) ** 2 < 0.45)) continue; spots.push([x, h(x, z), z]);
+    if (d < 0.55 || d > 2.6 || !world.free(x, z, 0.5) || (strip && (Math.abs(x - strip.start - 60) > 110 || Math.abs(z) > 11.2)) || (flat && (Math.abs(p.k) < 0.012 || (Math.abs(x - 22) < 19 && Math.abs(z + 46) < 8))) || Math.sin(p.x * 0.13 + p.z * 0.17 + s) < 0.1 || spots.some((q) => (q[0] - x) ** 2 + (q[2] - z) ** 2 < 0.45)) continue; spots.push([x, h(x, z), z]);
   }
   const people = crowd(renderer, scene, human, spots, night, world.lamps);
 
@@ -129,12 +131,16 @@ export function createLife({ renderer, scene, world, human, car, night, map, Q }
     for (const [x, a] of [[-52, 0.04], [-48.4, -0.03], [-44.8, 0.02], [-8, 0.05], [-4.4, -0.04], [2.8, 0.03]].slice(0, Q.cars)) cars.push([x, 0, -120.6, a]);
     [[-37, 0.02, 'top1'], [-32.6, -0.03, 'top2'], [-15, 0.03, 'top3']].forEach(([x, a, m]) => { tent(k, x, 0, -121.4, a, m); solid(x, -121.4, a, 1.75, 1.75); });
     for (let i = 0; i < 9; i++) poles.push([-54 + i * 7.6, -117.4 - (i % 2) * 0.3, 0.3]);
+  } else if (strip) {
+    for (const [x, z, a] of [[-345, 16.6, PI], [-341.4, 16.7, PI + 0.04], [-326, 16.6, PI - 0.03]]) { cars.push([x, 0, z + 2.6, a]); solid(x, z + 2.6, a, 0.92, 2.2); }
+    [[-334, 19.4, PI, 'top1'], [-338, -19.4, 0, 'top2'], [-328, -19.4, 0.03, 'top3']].forEach(([x, z, a, m]) => tent(k, x, 0, z, a, m));
+    for (const x of [strip.start, strip.start + strip.length]) for (const s of [1, -1]) for (let i = 0; i < 4; i++) poles.push([x + 3 + i * 3.2, s * 10, 0]);
   } else {
     // în spatele zidului, pe loc drept, cât mai aproape de padoc
     const P = map.pad; for (let t = 0; t < 6000 && cars.length < Q.cars; t++) { const q = 10 + t / 6000 * 90, a = r() * 2 * PI, x = P.x + Math.cos(a) * q, z = P.z + Math.sin(a) * q, d = world.wallD(x, z); if (d < 2.6 || d > 11 || !world.free(x, z, 2.7) || cars.some((c) => Math.hypot(c[0] - x, c[2] - z) < 3.4)) continue; const g = world.grad(x, z), y = Math.atan2(-g[0], -g[1]), s = Math.sin(y), c = Math.cos(y), f = h(x + s * 1.3, z + c * 1.3), b = h(x - s * 1.3, z - c * 1.3), l = Math.abs(h(x + c * 0.7, z - s * 0.7) - h(x - c * 0.7, z + s * 0.7)); if (Math.abs(f - b) < 0.45 && l < 0.12) cars.push([x, (f + b) / 2, z, y, -Math.atan2(f - b, 2.6)]); }
     let n = 0; for (let t = 0; t < 6000 && n < 2; t++) { const a = r() * 2 * PI, q = 9 + t / 200, x = P.x + Math.cos(a) * q, z = P.z + Math.sin(a) * q, d = world.wallD(x, z); if (d < 2.4 || d > 9 || !world.free(x, z, 2.2) || cars.some((c) => Math.hypot(c[0] - x, c[2] - z) < 5) || Math.abs(h(x - 1.5, z) - h(x + 1.5, z)) + Math.abs(h(x, z - 1.5) - h(x, z + 1.5)) > 0.35) continue; tent(k, x, h(x, z), z, a, n++ ? 'top3' : 'top1'); }
   }
-  if (flat) cars.forEach(([x, , z, a]) => solid(x, z, a, 0.92, 2.2)); parked(scene, car, cars, night);
+  if (map.flat && !strip) cars.forEach(([x, , z, a]) => solid(x, z, a, 0.92, 2.2)); parked(scene, car, cars, night);
   // panouri de frânare și stâlpi galbeni la vârful virajelor
   for (let i = 0, last = -99; i < F.n; i++) {
     const a = F.S[(i + F.n - 1) % F.n], p = F.S[i], b = F.S[(i + 1) % F.n], K = Math.abs(p.k); if (K < (flat ? 0.03 : 0.07) || K < Math.abs(a.k) || K < Math.abs(b.k) || i - last < 14) continue; last = i; const s = Math.sign(p.k);

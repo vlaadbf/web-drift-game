@@ -1,6 +1,6 @@
 # Drift E30
 
-Simulator de drift în browser, cu două mașini, BMW E30 M3 și Nissan Skyline GT-R R34, și două hărți de drift: Arena și Ebisu Minami, după circuitul real din Japonia. Mergi până la mașină, te urci, pornești motorul și derapezi. Merge pe telefon (se poate adăuga pe ecranul principal și funcționează offline) și pe calculator.
+Simulator de drift în browser, cu două mașini, BMW E30 M3 și Nissan Skyline GT-R R34, două hărți de drift (Arena și Ebisu Minami, după circuitul real din Japonia) și o pistă de drag. Mergi până la mașină, te urci, pornești motorul și derapezi. Merge pe telefon (se poate adăuga pe ecranul principal și funcționează offline) și pe calculator.
 
 ## Pornire locală
 
@@ -28,10 +28,15 @@ Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)`. Pe
 | Ambreiaj | V | |
 | Reașezare pe pistă | R | săgeata rotundă |
 | Faruri | L | |
+| Treapta următoare (doar la drag) | Space | butonul „Treapta” |
 
 Merge și cu gamepad.
 
 Pe ecranul de start alegi harta și mașina, apoi apeși JOACĂ. Culoarea mașinii, vremea și sunetul sunt sub butonul din dreapta sus. Grafica are o singură treaptă, cea mare; rezoluția se reglează singură dacă telefonul nu ține pasul.
+
+## Cursa de drag
+
+Sfert de milă (402 m) contra unui adversar, pe două culoare. Pilotul e deja la volan. Aștepți cele trei lumini galbene, accelerezi la verde și schimbi treapta când butonul se face verde. Mașina își ține singură culoarul și frânează după sosire. Cine accelerează înainte de verde pierde startul. După fiecare victorie vine un adversar mai rapid, până la al zecelea.
 
 ## Structură
 
@@ -41,6 +46,7 @@ Pe ecranul de start alegi harta și mașina, apoi apeși JOACĂ. Culoarea mașin
 - `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
 - `src/maps.js` – hărțile: traseu, padoc, locul de pornire
 - `src/ebisu.js`, `src/japan.js` – cursul de sud (Minami) de la Ebisu: date reale (traseu, clădiri, relief) și decorul; `tools/build_ebisu.py` generează `src/ebisu.js` din `tools/ebisu_osm.json`
+- `src/drag.js`, `src/strip.js` – cursa de drag: regulile, semaforul, adversarul și rezultatul; decorul pistei drepte
 - `src/life.js` – spectatorii, steagurile, mașinile parcate și corturile
 - `src/human.js` – personajul: schelet, mers, cinematică inversă; `tools/build_human.py` îi generează fișierele din `assets/human`
 - `src/fx.js`, `src/film.js` – fum, urme, ninsoare; aer luminat de faruri, umbre de contact, mișcare estompată, claritate și granulație
