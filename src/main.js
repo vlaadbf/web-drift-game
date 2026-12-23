@@ -18,6 +18,7 @@ import { Mate, pack } from './duo.js';
 import { newSecret, Room } from './net.js';
 import { lerp, smooth } from './geo.js';
 import { createDrag } from './drag.js';
+import { dress } from './looks.js';
 
 const $ = (s) => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -271,7 +272,7 @@ const hands = new Hands();
 function syncCar(dt, c) {
   terrain(); car.root.position.set(phys.x, tilt.y, phys.z); car.root.rotation.set(-Math.atan(tilt.f), phys.h, Math.atan(tilt.l), 'YXZ');
   const vib = phys.engine === 'run' ? Math.sin(G.t * phys.rpm * 0.02) * 0.0005 + Math.sin(G.t * 23) * 0.0011 * clamp(1.6 - phys.rpm / 1200, 0, 1) : 0;
-  car.body.position.y = CAR.drop + phys.heave; car.body.rotation.set(phys.pitch, 0, phys.roll + vib);
+  car.body.position.y = CAR.drop + phys.heave - (car.low || 0); car.body.rotation.set(phys.pitch, 0, phys.roll + vib);
   car.wheels.forEach((w, i) => {
     w.hub.position.y = w.base.y + phys.wheels[i].bump + tilt.e[i]; w.hub.rotation.y = w.front ? phys.steer : 0; w.ang = (w.ang || 0) + (w.front ? phys.wf[i] : phys.wr) * dt; w.spin.rotation.x = w.ang * w.dir; w.hub.rotation.z = (w.dir > 0 ? 1 : -1) * (w.front ? 0.045 : 0.025);
   });
@@ -323,7 +324,7 @@ function cameras(dt) {
   if (blend.t < 1) { blend.t = Math.min(1, blend.t + dt / blend.d); const k = blend.t * blend.t * (3 - 2 * blend.t); camera.position.lerpVectors(blend.p, camera.position.clone(), k); camera.quaternion.slerpQuaternions(blend.q, camera.quaternion.clone(), k); fov = lerp(blend.f, fov, k); near = 0.05; }
   if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== near || camera.userData.a !== camera.aspect) { camera.fov = fov; camera.near = near; camera.userData.a = camera.aspect; camera.updateProjectionMatrix(); }
   const fp = G.mode === 'drive' && G.cam === 'cockpit' && blend.t > 0.72; human.firstPerson(fp); document.body.classList.toggle('cockpit', fp);
-  car.M.glass.opacity = fp ? 0.05 : 0.3; car.drops.visible = NIGHT && fp; if (NIGHT) { car.M.paint.color.setHex((CAR.paints[opt[paintKey()]] || Object.values(CAR.paints)[0]).color).multiplyScalar(fp ? 0.07 : 1); car.M.paint.clearcoat = fp ? 0.15 : 1; }
+  car.M.glass.opacity = fp ? 0.05 : car.tint || 0.3; car.drops.visible = NIGHT && fp; if (NIGHT) { car.M.paint.color.setHex((CAR.paints[opt[paintKey()]] || Object.values(CAR.paints)[0]).color).multiplyScalar(fp ? 0.07 : 1); car.M.paint.clearcoat = fp ? 0.15 : 1; }
 }
 
 /* ---------- oglinda retrovizoare ---------- */
@@ -518,6 +519,6 @@ if (!NIGHT) { if (drag) drag.car2.root.visible = false; car.root.visible = human
 for (let i = 0; i < 40; i++) advance(1 / 40); // lumina, aburul și camera ajung la locul lor înainte să se vadă ceva
 $('#loading').hidden = true; $('#home').hidden = $('#gearbtn').hidden = false; $('#menu').classList.remove('loading'); applyOptions();
 try { if (sessionStorage.getItem('drift-start')) { sessionStorage.removeItem('drift-start'); play(true); } } catch { /* mod privat */ }
-window.game = { life, get mate() { return mate; }, get room() { return room; }, hands, G, phys, me, input, score, get car() { return car; }, pickCar, human, world, camera, renderer, advance, draw, action, chase };
+window.game = { life, get mate() { return mate; }, get room() { return room; }, hands, G, phys, me, input, score, get car() { return car; }, pickCar, human, world, camera, renderer, advance, draw, action, chase, dress };
 requestAnimationFrame((t) => { last = t; frame(t); });
 window.game.drag = drag;
