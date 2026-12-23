@@ -23,7 +23,7 @@ Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)`. Pe
 | Mers / condus | WASD sau săgeți | săgeți pe ecran |
 | Urcă, coboară | F | „Urcă în mașină”, iar din mașină butonul cu ușă, sus în stânga |
 | Pornește motorul | G | START |
-| Frână de mână | Space | pedala roșie |
+| Frână de mână | Space | maneta de deasupra săgeților; aluneci pe ea de pe o săgeată ca să și virezi |
 | Cameră (spate, interior, capotă, orbită) | C | butonul cu aparat foto |
 | Ambreiaj | V | |
 | Reașezare pe drum | R | săgeata rotundă |

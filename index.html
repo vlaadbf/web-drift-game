@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Kilometrul 0">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png?2">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?2">
 <link rel="stylesheet" href="css/style.css">
 <link rel="preload" as="fetch" href="assets/human/human.bin" crossorigin>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
@@ -65,9 +65,12 @@
     <button data-act="use" class="car" aria-label="Coboară din mașină"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/></svg></button>
   </div>
   <div id="touch">
-    <div id="arrows"><div class="pad" data-pad="left" role="button" aria-label="Stânga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3.5v17L4 12z" fill="currentColor"/></svg></div><div class="pad" data-pad="right" role="button" aria-label="Dreapta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5v17L20 12z" fill="currentColor"/></svg></div></div>
+    <div id="arrows"><div class="pad" data-pad="hand" role="button" aria-label="Frână de mână"><svg viewBox="0 0 176 76" aria-hidden="true">
+      <circle class="lamp" cx="20" cy="19" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path class="lamp" d="M20 14.5v5.2M20 22.6v.6M8.6 10.5a14.5 14.5 0 0 0 0 17M31.4 10.5a14.5 14.5 0 0 1 0 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      <g class="lever"><path d="M34 54 84 40" stroke="#aab0b8" stroke-width="9" stroke-linecap="round"/><path d="M36 51.5 84 38" stroke="#e9ecef" stroke-width="2.5" stroke-linecap="round"/><path d="M84 40 153 21" stroke="#0b0c0e" stroke-width="22" stroke-linecap="round"/><path d="M84 40 153 21" stroke="#31353b" stroke-width="18" stroke-linecap="round"/><path d="M83 34.5 151 15.8" stroke="#6a7079" stroke-width="2.5" stroke-linecap="round"/><path d="m92 45 3-1M103 42l3-1M114 39l3-1M125 36l3-1M136 33l3-1" stroke="#0b0c0e" stroke-width="3" stroke-linecap="round"/><path d="m162 18.5 5-1.4" stroke="#e23b2e" stroke-width="11" stroke-linecap="round"/></g>
+      <path d="M12 74c3-14 9-26 20-29 11-2 21 4 27 29z" fill="#17191c" stroke="#50555c" stroke-width="1.5"/><path d="M21 66c10-4 21-4 31 0M25 58c7-3 16-3 23 0" fill="none" stroke="#50555c" stroke-width="2"/></svg></div>
+    <div class="pad" data-pad="left" role="button" aria-label="Stânga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3.5v17L4 12z" fill="currentColor"/></svg></div><div class="pad" data-pad="right" role="button" aria-label="Dreapta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5v17L20 12z" fill="currentColor"/></svg></div></div>
     <div id="pedals">
-      <div class="pad" data-pad="hand">Frână<br>de mână</div>
       <div class="pad" data-pad="brake" role="button" aria-label="Frână, mers înapoi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7h17L12 20z" fill="currentColor"/></svg></div>
       <div class="pad" data-pad="gas" role="button" aria-label="Accelerație, mers înainte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17h17L12 4z" fill="currentColor"/></svg></div>
     </div>
