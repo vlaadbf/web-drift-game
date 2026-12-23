@@ -38,15 +38,15 @@ function crowdAtlas(renderer, human) {
   renderer.autoClear = true; renderer.setRenderTarget(null); renderer.toneMapping = tm; renderer.shadowMap.enabled = sh; renderer.setClearColor(cc, ca); human.mesh.jacket.material = M.jacket; jacket.dispose(); M.hair.color.copy(hc); old?.add(human.root); return rt.texture;
 }
 
-function crowd(renderer, scene, human, spots, night, lamps) {
+export function crowd(renderer, scene, human, spots, night, lamps) {
   const g = new THREE.InstancedBufferGeometry(), w = TALL * CW / CH / 2, r = rng(5), n = spots.length, at = new Float32Array(n * 4), id = new Float32Array(n * 4);
   g.setAttribute('position', new THREE.Float32BufferAttribute([-w, 0, 0, w, 0, 0, w, TALL, 0, -w, TALL, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   spots.forEach((p, i) => { let l = night ? 0.05 : 0.62 + r() * 0.3; if (night) for (const q of lamps) l += 0.75 / (1 + ((q.x - p[0]) ** 2 + (q.z - p[2]) ** 2) / 55); at.set([p[0], p[1], p[2], 0.9 + r() * 0.16], i * 4); id.set([Math.floor(r() * ROWS), r(), r() * 8, Math.min(night ? 0.6 : 1.2, l)], i * 4); });
   g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('who', new THREE.InstancedBufferAttribute(id, 4)); g.instanceCount = n;
   const m = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { t: { value: crowdAtlas(renderer, human) }, time: WIND, hype: { value: 0 }, head: { value: new THREE.Vector4() }, dir: { value: V() }, fogC: { value: scene.fog.color }, fogD: { value: scene.fog.density } },
-    vertexShader: `attribute vec4 at, who; uniform float time, hype; uniform vec4 head; uniform vec3 dir; varying vec2 u; varying float d, L;
-      void main(){ vec3 c=cameraPosition-at.xyz; vec2 f=normalize(c.xz); vec3 p=at.xyz+vec3(f.y,0.,-f.x)*position.x*at.w+vec3(0.,position.y*at.w,0.);
+    side: THREE.DoubleSide, uniforms: { t: { value: crowdAtlas(renderer, human) }, time: WIND, hype: { value: 0 }, dodge: { value: 0 }, head: { value: new THREE.Vector4() }, dir: { value: V() }, fogC: { value: scene.fog.color }, fogD: { value: scene.fog.density } },
+    vertexShader: `attribute vec4 at, who; uniform float time, hype, dodge; uniform vec4 head; uniform vec3 dir; varying vec2 u; varying float d, L;
+      void main(){ vec3 at3=at.xyz; vec2 lat=vec2(dir.z,-dir.x), dc=at.xz-head.xz; float al=dot(dc,dir.xz), sd=dot(dc,lat); at3.xz+=lat*(sd<0.?-1.:1.)*dodge*max(0.,1.9*smoothstep(7.,2.5,al)*smoothstep(-7.,-5.,al)-abs(sd)); /* se dau la o parte din fața mașinii */ vec3 c=cameraPosition-at3; vec2 f=normalize(c.xz); vec3 p=at3+vec3(f.y,0.,-f.x)*position.x*at.w+vec3(0.,position.y*at.w,0.);
         float pose = who.y<.26?3.:who.y<.36?1.:0.; if(pose<2.5 && hype>who.y*.85+.12) pose = fract(who.y*7.)>.4?2.:1.;
         float k=floor(mod(time*(pose>2.5||pose<.5?.7:pose<1.5?9.:6.5)+who.z,4.));
         u=(vec2(pose*4.+k,who.x)+vec2(position.x/${(TALL * CW / CH).toFixed(4)}+.5,position.y/${TALL.toFixed(2)}))/vec2(${COLS}.,${ROWS}.);
@@ -58,7 +58,7 @@ function crowd(renderer, scene, human, spots, night, lamps) {
       #include <colorspace_fragment>
       }`,
   });
-  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 4; scene.add(o); return m;
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 4; scene.add(o); m.mesh = o; return m;
 }
 
 /* ---------- mașini parcate ---------- */

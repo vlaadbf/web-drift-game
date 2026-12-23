@@ -20,4 +20,6 @@ export const MAPS = {
     pad: { x: -38, z: 5, hx: 14, hz: 6.5, r: 3, a: 0.46 }, start: [40, 73.3, 0.475], tyreBend: 0.06, kerbBend: 0.03,
     spawn: { car: [-37, 4, 1.11], player: [-38.8, -1.6, 0.75] }, probe: [-30, 2], poles: 22, best: 'bestEbisu', mini: { k: [0.76, 0.86], c: [0, 0], w: 5 },
   },
+  // Constanța, oraș deschis: de la Cazinou și centrul vechi până la Tăbăcărie. Străzi, clădiri și relief din date reale (city.js)
+  constanta: { name: 'Constanța', city: true, wall: 0, best: 'bestConstanta', spawn: { car: [1197, 1625, 2.17], player: [1191.6, 1625.4, 1.95] }, probe: [1197, 1622] },
 };
