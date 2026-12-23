@@ -263,9 +263,9 @@ function mirrorIndexed(g) {
   const x = o.index.array; for (let i = 0; i < x.length; i += 3) { const t = x[i + 1]; x[i + 1] = x[i + 2]; x[i + 2] = t; } return o;
 }
 /** Interiorul e desenat pentru un habitaclu mai lat; îl strângem spre geamuri doar pe margini. */
-function squeeze(k, spec, sill = false) {
+function squeeze(k, spec, sill = 1) {
   const slim = curve(spec.slim), { y: dy, z: dz } = spec.cabin;
-  for (const list of Object.values(k.parts)) for (const g of list) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i); if (sill && y > 0.6) p.setY(i, y = 0.6 + (y - 0.6) * 0.72); x *= lerp(1, slim(y), smooth(0.42, 0.62, Math.abs(x))); p.setX(i, x); if (y > 0.84) p.setZ(i, Math.min(p.getZ(i), spec.ws.z(y + dy, x) - dz - 0.05 - 0.07 * x * x)); } }
+  for (const list of Object.values(k.parts)) for (const g of list) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i); if (sill < 1 && y > 0.6) p.setY(i, y = 0.6 + (y - 0.6) * sill); x *= lerp(1, slim(y), smooth(0.42, 0.62, Math.abs(x))); p.setX(i, x); if (y > 0.84) p.setZ(i, Math.min(p.getZ(i), spec.ws.z(y + dy, x) - dz - 0.05 - 0.07 * x * x)); } }
   return k;
 }
 
@@ -378,9 +378,11 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.114), M.plate); p.position.set(0, y, z); p.rotation.set(tilt, back ? PI : 0, 0); body.add(p);
   }
 
+  for (const [y, z, tilt, r = 0.041] of CAR.badges || []) { const b = new THREE.Mesh(new THREE.CircleGeometry(r, 32), M.badge); b.position.set(0, y, z); b.rotation.set(tilt, z < 0 ? PI : 0, 0, 'YXZ'); body.add(b); }
+
   const mkDoor = (s) => {
     const p = new THREE.Group(), in_ = new THREE.Group(); p.position.set(s * CAR.hinge.x, 0, CAR.hinge.z);
-    const d = squeeze(X.door(M, spec), spec, !spec.look).build();
+    const d = squeeze(X.door(M, spec), spec, spec.look?.sill ?? 0.72).build();
     if (s < 0) for (const m of d.children) m.geometry = mirrorGeo(m.geometry);
     if (parts.door && (s > 0 || !spec.look)) addParts(M, parts.door, d, s < 0); // mașinile de stradă au decupată doar ușa șoferului
     d.position.set(-s * CAR.hinge.x, 0, -CAR.hinge.z); in_.add(d); p.add(in_); body.add(p); return p;
@@ -442,9 +444,9 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
   const mirrorFace = new THREE.Mesh(new THREE.PlaneGeometry(0.218, 0.052), M.mirror); mirrorFace.rotation.y = PI; mirrorFace.position.z = -0.0132; mirror.add(mirrorFace); cab.add(mirror);
 
   // roți
-  const wheels = [], calG = parts.caliper || [['caliper', caliper()]], calL = addParts(M, calG), calR = addParts(M, calG, new THREE.Group(), true);
+  const wheels = [], calG = parts.caliper || [['caliper', caliper().translate(CAR.disc || 0, 0, 0)]], calL = addParts(M, calG), calR = addParts(M, calG, new THREE.Group(), true);
   for (const [x, z, front] of [[CAR.trackF / 2, CAR.zF, 1], [-CAR.trackF / 2, CAR.zF, 1], [CAR.trackR / 2, CAR.zR, 0], [-CAR.trackR / 2, CAR.zR, 0]]) {
-    const hub = new THREE.Group(), spin = addParts(M, calG === parts.caliper ? parts.wheel : [...parts.wheel, ...brakes()]); hub.position.set(x, CAR.wheelR, z);
+    const hub = new THREE.Group(), spin = addParts(M, calG === parts.caliper ? parts.wheel : [...parts.wheel, ...brakes().map(([k, g]) => [k, k === 'rimback' ? g : g.translate(CAR.disc || 0, 0, 0)])]); hub.position.set(x, CAR.wheelR, z);
     const flipG = new THREE.Group(); if (x < 0) flipG.rotation.y = PI; flipG.add(spin); hub.add(flipG);
 hub.add((x < 0 ? calR : calL).clone());
     root.add(hub); wheels.push({ hub, spin, dir: x < 0 ? -1 : 1, front: !!front, base: hub.position.clone() });
