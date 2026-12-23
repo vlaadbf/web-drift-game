@@ -46,7 +46,7 @@ export function createFriends(E) {
     if (what === 'full') { say(`În joc sunt deja ${MAX}`, 5); ui(); return; }
     if (what === 'up') { const x = spare.pop() || make(); x.id = id; x.name = cleanName(m.name); x.race = null; x.map = m.map; x.said = m; mates.set(id, x); say(`${x.name} a intrat`, 3); pair(); ui(); return; }
     const x = mates.get(id); if (!x) return;
-    if (what === 'state') { if (!near(x)) return; x.push(m.s); x.race = Array.isArray(m.d) && m.d.length === 6 && m.d.every(Number.isFinite) ? m.d : null; }
+    if (what === 'state') { if (!near(x)) return; x.push(m.s); x.race = Array.isArray(m.d) && m.d.length < 8 && m.d.every(Number.isFinite) ? m.d : null; }
     else if (what === 'hello') { const n = cleanName(m.name); if (n !== x.name) { x.name = n; ui(); } x.said = m; if (x.map !== m.map) { x.map = m.map; if (!near(x)) { x.hide(); x.tag.hidden = true; x.race = null; mute(x); } pair(); ui(); } x.dress(m.car, m.paint, m.tune); follow(m); talk(); }
     else if (what === 'down') { mates.delete(id); say(`${x.name} a ieșit`, 3); drop(x); pair(); ui(); talk(); }
   }
@@ -84,7 +84,7 @@ export function createFriends(E) {
 
   /* ---------- drag: pe culoarul al doilea se vede un singur prieten, dar cronometrați sunt toți ---------- */
   function pair() {
-    const drag = E.drag(); if (!drag) return; const L = all().filter(near), ids = [duo?.id, ...L.map((m) => m.id)].sort(), next = mates.get(ids[(ids.indexOf(duo?.id) + 1) % ids.length]); for (const m of all()) { m.alone = m === next; if (!m.alone && m.visible) { m.hide(); m.tag.hidden = true; } }
+    const drag = E.drag(); if (!drag) return; const L = all().filter(near), ids = [duo?.id, ...L.map((m) => m.id)].sort(), next = mates.get(ids[(ids.indexOf(duo?.id) + 1) % ids.length]); for (const m of all()) { m.alone = m === next || !MAP.strip; if (!m.alone && m.visible) { m.hide(); m.tag.hidden = true; } }
     drag.versus(next ? { id: duo.id, peers: () => all().filter(near).map((m) => ({ id: m.id, name: m.name, p: m.race })), x: () => next.s?.x ?? null } : null, G.started);
   }
 
@@ -92,7 +92,7 @@ export function createFriends(E) {
   function update(dt) {
     if (!room) { labels(); return; } const now = performance.now(), menu = G.mode === 'menu';
     if (room.size && now - sentAt > (room.direct ? 30 : 95)) { sentAt = now; room.send('state', { s: pack(phys, me, { mode: menu ? E.before() : G.mode, seq: G.seq, lights: G.lights, still: menu }), d: E.drag()?.report(G.mode === 'drive') }); }
-    for (const m of all()) if (near(m) && (!E.drag() || m.alone)) m.update(dt, camera);
+    for (const m of all()) if (near(m) && (!MAP.strip || m.alone)) m.update(dt, camera);
     // în detaliu, cu sunet cu tot, doar cei mai apropiați doi
     if (now - rankAt > 250) { rankAt = now; seen().sort((a, b) => a.dist - b.dist).forEach((m, i) => { m.detail(i < 2 && m.dist < (m.close ? 27 : 24)); m.near = i < 2 && m.dist < 90; }); listen(); }
     for (const e of ears) if (e.of) e.of.sing(e.s, { inside: G.driving && G.cam === 'cockpit' });
@@ -106,7 +106,7 @@ export function createFriends(E) {
   function mute(m) { for (const e of ears) if (e.of === m) { e.of = null; e.s.setMuted(true); } }
   /** Cine vine prin link pornește pe un loc liber. Dacă doi au nimerit același loc, se mută cel cu identificatorul mai mare. */
   function settle(dt) {
-    if (G.started || MAP.strip) { placed = true; return; } const hit = (x, z, m) => Math.hypot(x - m.s.x, z - m.s.z) < 3.6 || m.mode === 0 && Math.hypot(x - m.s.px, z - m.s.pz) < 2.6, on = seen().filter((m) => hit(phys.x, phys.z, m)); if (!on.length) { overlapT = 0; return; }
+    if (G.started || E.drag()) { placed = true; return; } const hit = (x, z, m) => Math.hypot(x - m.s.x, z - m.s.z) < 3.6 || m.mode === 0 && Math.hypot(x - m.s.px, z - m.s.pz) < 2.6, on = seen().filter((m) => hit(phys.x, phys.z, m)); if (!on.length) { overlapT = 0; return; }
     if ((overlapT += dt) < (on.some((m) => m.id < duo.id) ? 0.2 : 2.5)) return; overlapT = 0; for (const p of spotsNear(E.SPAWN, E.wallD)) if (!seen().some((m) => hit(p.car[0], p.car[1], m))) { E.warp(p); return; }
   }
 
