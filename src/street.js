@@ -58,7 +58,7 @@ export function streetMaterials(m, T, spec) {
   m.paint.aoMap = null; m.lamp.emissiveMap = null; m.chrome.side = THREE.DoubleSide; m.lens.normalMap = null;
   Object.assign(m, {
     tail: P(T.tail ? { map: T.tail, emissiveMap: T.tail, emissive: 0xffffff, emissiveIntensity: 0 } : { color: 0x8a0606, emissive: 0xc00301, emissiveIntensity: 0 }),
-    tail2: P({ color: 0xa84a08 }), tailw: P({ color: 0xb9bcbf }), tailback: S({ color: 0x240404, roughness: 0.4 }), amber: P({ color: 0xd9721a }),
+    tail2: P({ color: 0xa84a08 }), led: P({ color: 0xff3a26, emissive: 0xd01408, emissiveIntensity: 0.5 }), tailw: P({ color: 0xb9bcbf }), tailback: S({ color: 0x240404, roughness: 0.4 }), amber: P({ color: 0xd9721a }),
     rim: S({ color: 0xa9acb0, roughness: 0.28, metalness: 0.85, side: THREE.DoubleSide }), rubberT: S({ map: T.tire || null, color: T.tire ? 0x8a8a8a : 0x141414, roughness: 0.9 }), rimback: S({ color: 0x17181a, roughness: 0.7, metalness: 0.5, side: THREE.DoubleSide }),
     brake: S({ map: T.brake || null, color: T.brake ? 0xffffff : 0x3a3c3f, roughness: 0.5, metalness: 0.8, side: THREE.DoubleSide }), caliper: S({ color: 0x55585c, roughness: 0.45, metalness: 0.6 }),
     emblem: S({ map: T.emblems || null, roughness: 0.3, metalness: 0.3 }), badge2: S({ map: T.badge2 || null, roughness: 0.3, metalness: 0.7 }),
