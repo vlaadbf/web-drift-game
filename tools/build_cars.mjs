@@ -129,6 +129,34 @@ const E92 = (() => {
   };
 })();
 
+// conturul unei bare privit de sus, de la mijloc spre aripă: P = [x, z], rows = [înălțime, cât iese]
+const wrapped = (P, rows) => rows.map(([y, d]) => P.map(([x, z], i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], t = i ? [b[0] - a[0], b[1] - a[1]] : [1, 0], l = Math.hypot(...t), s = Math.sign(z), end = i === P.length - 1; return [x - s * d * t[1] / l * (end ? 0.6 : 1), y, z + s * d * t[0] / l * (end ? 0 : 1)]; }));
+const ahead = (P, out) => (x) => { let i = 0; while (i < P.length - 2 && P[i + 1][0] < x) i++; return P[i][1] + (P[i + 1][1] - P[i][1]) * (x - P[i][0]) / (P[i + 1][0] - P[i][0]) + out; };
+const steps = (n, a, b) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+const well = (R, y, z, x) => [[1, 0, 0, -x], ...Array.from({ length: 36 }, (_, i) => { const c = Math.cos(i * Math.PI / 18), e = Math.sin(i * Math.PI / 18); return [0, -c, -e, y + R * c + z * e]; })]; // golul roții
+
+// BMW F30 de dinainte de facelift, Sport Line: modelul are bare M Sport, așa că sub grile și sub stopuri tabla e refăcută cu barele de serie
+const F30 = (() => {
+  const FP = [[0, 2.17], [0.08, 2.168], [0.16, 2.163], [0.24, 2.154], [0.32, 2.143], [0.4, 2.128], [0.48, 2.105], [0.56, 2.078], [0.64, 2.045], [0.72, 2.002], [0.785, 1.95], [0.83, 1.9], [0.856, 1.85], [0.871, 1.79], [0.881, 1.7]];
+  const RP = [[0, -2.446], [0.08, -2.445], [0.16, -2.443], [0.24, -2.437], [0.32, -2.43], [0.4, -2.417], [0.48, -2.402], [0.56, -2.381], [0.64, -2.348], [0.71, -2.303], [0.76, -2.25], [0.786, -2.2], [0.807, -2.14], [0.832, -2.05], [0.851, -1.95], [0.871, -1.86], [0.894, -1.79], [0.913, -1.7]];
+  const front = wrapped(FP, [[0.532, 0], [0.5, 0.006], [0.475, 0.012], [0.462, 0.013], [0.452, 0.007], [0.42, 0.008], [0.36, 0.015], [0.3, 0.017], [0.25, 0.01], [0.215, -0.01], [0.195, -0.06]]), rear = wrapped(RP, [[0.602, 0], [0.57, 0.004], [0.5, 0.009], [0.462, 0.01], [0.448, 0.002], [0.42, 0.001], [0.35, -0.003], [0.29, -0.016], [0.25, -0.045], [0.225, -0.09]]);
+  const at = ahead(FP, 0.014), sheet = (a, b, ys, d) => ys.map((y) => steps(12, a, b).map((x) => [x, y, at(x) - d]));
+  const comb = steps(5, 0.275, 0.4).flatMap((y) => [1, -1].map((g) => ({ m: 'plastic', r: 0.0026, pts: steps(26, 0, 0.385).map((x, i) => [x, y + g * (i % 2 ? 1 : -1) * 0.0065 + 0.0062 * g, at(x) - 0.022]) })));
+  return {
+    clip: [[[0, -1, 0, 0.532], [0, 0, 1, -1.7]], [[0, -1, 0, 0.602], [0, 0, -1, -1.7]]],
+    panels: [{ m: 'paint', rows: front, flip: true }, { m: 'paint', rows: rear }, { m: 'blackout', rows: sheet(0, 0.83, [0.44, 0.38, 0.3, 0.22], 0.06), flip: true }, { m: 'blackout', rows: sheet(0, 0.36, [0.7, 0.62, 0.53], 0.075), flip: true },
+      { m: 'piano', rows: sheet(0.4, 0.618, [0.352, 0.346, 0.326, 0.32], 0.012), flip: true }, { m: 'piano', rows: sheet(0, 0.36, [0.346, 0.342, 0.33, 0.326], 0.012), flip: true }],
+    tubes: [...comb, { m: 'chrome', r: 0.0055, pts: [[0.024, 0.67, 2.172], [0.04, 0.69, 2.164], [0.075, 0.701, 2.155], [0.15, 0.705, 2.14], [0.25, 0.705, 2.126], [0.32, 0.7, 2.117], [0.35, 0.687, 2.113], [0.365, 0.665, 2.112], [0.362, 0.63, 2.118], [0.35, 0.585, 2.128], [0.33, 0.556, 2.135], [0.295, 0.541, 2.143], [0.2, 0.535, 2.157], [0.1, 0.533, 2.168], [0.045, 0.538, 2.172], [0.028, 0.555, 2.174], [0.02, 0.6, 2.175], [0.024, 0.67, 2.172]] }], lamps: [[0.668, 0.342, at(0.668) - 0.014, 0.043, 0.04]], pipes: [[0.44, 0.262, -2.4, 0.037, 1], [0.53, 0.262, -2.385, 0.037, 1]],
+    cuts: [
+      ['paint', well(0.378, 0.34, 1.4046, 0.7), null], ['paint', well(0.378, 0.34, -1.4046, 0.7), null],
+      ['paint', [[0, 0, 1, -1.9], ...poly([[0, 0.418], [0.3, 0.418], [0.322, 0.405], [0.385, 0.275], [0.37, 0.256], [0, 0.256]])], null],
+      ['paint', [[0, 0, 1, -1.8], ...poly([[0.41, 0.408], [0.725, 0.428], [0.758, 0.405], [0.75, 0.3], [0.725, 0.272], [0.49, 0.262], [0.468, 0.276]])], null],
+      ['paint', [[0, 0, 1, -1.8], ...poly([[0.798, 0.41], [0.822, 0.412], [0.822, 0.3], [0.8, 0.305]])], 'blackout'],
+      ['paint', [[0, 0, -1, -2.0], [-1, 0, 0, 0.66], [0, -1, 0, 0.36]], 'plastic'], ['paint', [[0, 0, -1, -2.0], [1, 0, 0, -0.64], [-1, 0, 0, 0.775], [0, 1, 0, -0.375], [0, -1, 0, 0.402]], 'tail'],
+    ],
+  };
+})();
+
 const CARS = {
   // „Volkswagen Golf MK4 1.6/1.9TDI/GTI/R32” de szymonpasterczyk734, CC BY 4.0
   golf4: {
@@ -305,9 +333,10 @@ Object.assign(CARS, {
   // „BMW 3 Series (F30) 2011-2018” de szymonpasterczyk (Merc_TV), CC BY 4.0, din varianta pregătită pentru web în BMW_3D_landing. Are ușile separate.
   f30: {
     map: ([x, y, z]) => [-z, y - 0.0148, x], wheel: [0, -0.0148, 0], tire: [0.34, 0.243, 0.112], lining: true, loose: true,
+    ...F30,
     // farurile și stopurile de dinainte de facelift: inele rotunde, sticlă roșie netedă cu dungi de LED și lumina de mers înapoi pe capotă
     tori: [['lamp', 0.565, 0.662, 1.935, 0.045, 0.0055], ['lamp', 0.697, 0.678, 1.9, 0.049, 0.0055]],
-    cuts: [['tail', [[-1, 0, 0, 0.555], [1, 0, 0, -0.375], [0, 1, 0, -0.885], [0, -1, 0, 0.927]], 'tailw'], ['tail', [[0, 1, 0, -0.852], [0, -1, 0, 0.866], [-1, 0, 0, 0.765]], 'led'], ['tail', [[0, 1, 0, -0.822], [0, -1, 0, 0.836], [-1, 0, 0, 0.765]], 'led'], ['tail', [[1, 0, 0, -0.6], [0, 1, 0, -0.905], [0, -1, 0, 0.919], [-1, 0, 0, 0.765]], 'led']],
+    cuts: [...F30.cuts, ['tail', [[-1, 0, 0, 0.555], [1, 0, 0, -0.375], [0, 1, 0, -0.885], [0, -1, 0, 0.927]], 'tailw'], ['tail', [[0, 1, 0, -0.852], [0, -1, 0, 0.866], [-1, 0, 0, 0.765]], 'led'], ['tail', [[0, 1, 0, -0.822], [0, -1, 0, 0.836], [-1, 0, 0, 0.765]], 'led'], ['tail', [[1, 0, 0, -0.6], [0, 1, 0, -0.905], [0, -1, 0, 0.919], [-1, 0, 0, 0.765]], 'led']],
     piece(m, c, node) {
       if (node === 'wheel') return ['wheel', m === 'black' ? 'plastic' : m];
       const g = node === 'doorFL' ? 'door' : 'body'; if (/interior|headliner|blade|tailLed/.test(m) || m === 'tailDark' && c.n > 60 || m === 'reflector' && c.hi[1] < 0.5 || m === 'drl' && c.hi[1] < 0.735 || m === 'metal' && c.hi[1] < 0.8 || m === 'gloss' && (node === 'trunk' || node === 'body' && c.lo[2] > 1.5)) return null; // fără lamele și eleronul M Performance: e Sport Line de serie
@@ -316,7 +345,7 @@ Object.assign(CARS, {
       if (m === 'under') return ['body', 'blackout'];
       return [g, { paint: 'paint', trim: 'piano', satin: 'plastic', metal: 'plastic', glassRoof: 'windows', black: 'plastic', chrome: 'chrome', glassClear: 'lens', fog: 'lens', gloss: c.hi[1] > 0.9 ? 'paint' : 'plastic', headInner: 'lamphi', drl: 'lamp', blade: 'plastic', reflector: 'tail', tailLens: 'tail', tailDark: 'tail', glass: 'windows', mirror: 'side_mirror' }[m] || 'plastic'];
     },
-    simplify: { paint: 0.17, plastic: 0.12, piano: 0.1, chrome: 0.3, tail: 0.4, tailback: 0.05, tailglass: 0.2, lamphi: 0.5, lens: 0.5, headliner: 0.12, gloss2: 0.3, rim: 0.3, disc: 0.3, blackout: 0.4 }, err: { paint: 0.004, piano: 0.01, tail: 0.002, tailback: 0.03, plastic: 0.015, rim: 0.01, headliner: 0.02, chrome: 0.01 },
+    simplify: { paint: 0.17, plastic: 0.3, piano: 0.4, chrome: 0.6, tail: 0.4, tailback: 0.05, tailglass: 0.2, lamphi: 0.5, lens: 0.5, headliner: 0.12, gloss2: 0.3, rim: 0.3, disc: 0.3, blackout: 0.4 }, err: { paint: 0.004, piano: 0.004, tail: 0.002, tailback: 0.03, plastic: 0.0025, rim: 0.01, headliner: 0.02, chrome: 0.0008 },
   },
 });
 
