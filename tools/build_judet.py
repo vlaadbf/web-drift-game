@@ -247,6 +247,18 @@ for e in E:
 say('străzi', len(E), round(sum(e['g'].length for e in E) / 1000), 'km'); del raw
 
 # ---------- poduri ----------
+def settle(S, top):
+    """Unde rampa se leagă de un drum de pe pământ, coboară lin exact până la el, fără prag."""
+    flat = {n for e in S if 'y' not in e for n in (e['a'], e['b'])}
+    for e in S:
+        if 'y' not in e: continue
+        c = list(e['g'].coords); L = e['g'].length; d = 0; B = min(28, L * .9)
+        for i, p in enumerate(c):
+            if i: d += math.dist(c[i - 1], p)
+            for n, t in ((e['a'], d), (e['b'], L - d)):
+                if n in flat and t < B: q = c[0] if n == e['a'] else c[-1]; e['y'][i] -= (top[n] - float(ground(*q)) - .05) * (1 - t / B) ** 2 * (1 + 2 * t / B)
+
+
 def decks(E, slope, top):
     """Înălțimea podurilor: drept între capete, ridicat cât să treacă peste apă sau peste alt drum, cu rampe pe drumurile legate de el."""
     adj, D0 = {}, {}
@@ -320,6 +332,7 @@ for S in (E, rails):
             for k, i in (('a', 0), ('b', -1)): top[e[k]] = max(top.get(e[k], -99), e['y'][i])
     for e in S:
         if 'y' in e: e['y'][0] = top[e['a']]; e['y'][-1] = top[e['b']]
+    settle(S, top)
 
 # ---------- suprafețe ----------
 P2 = lambda L, *c: [r['g'] for r in L if r['class'] in c and isP(r['g'])]

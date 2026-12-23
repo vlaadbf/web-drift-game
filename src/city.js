@@ -14,7 +14,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, B =
 const CH = 128, FN = 131, IN = 262, PAD = 1; // pătratul de oraș; câmpul de distanțe la 1 m; imaginea suprafețelor la 0,5 m
 const CELL = 16;
 
-export async function loadCity(name = 'constanta') { const r = await fetch(new URL(`../assets/city/${name}.json`, import.meta.url)); if (!r.ok) throw new Error('Harta lipsește'); return r.json(); }
+export async function loadCity(name) { const r = await fetch(new URL(`../assets/city/${name}.json`, import.meta.url)); if (!r.ok) throw new Error('Harta lipsește'); return r.json(); }
 
 const undelta = (a, ox, oz) => { const o = new Array(a.length / 2); let x = 0, z = 0; for (let i = 0; i < o.length; i++) { x += a[i * 2]; z += a[i * 2 + 1]; o[i] = [ox + x / 10, oz + z / 10]; } return o; };
 const pairs = (a) => { const o = new Array(a.length / 2); for (let i = 0; i < o.length; i++) o[i] = [a[i * 2] / 10, a[i * 2 + 1] / 10]; return o; };
