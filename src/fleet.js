@@ -57,6 +57,18 @@ export const FLEET = {
       dials: { layout: 'pair', ring: '#9a9ea3', glow: '#ff7f2e', needle: 0xff4a18 }, wheel: { spokes: [[0.08, 0.036, 0.022], [PI - 0.08, 0.036, 0.022], [PI * 1.5, 0.04, 0.026, 'decor']], hub: [0.125, 0.115, 0.7], thick: 0.0175, keys: true },
     },
   },
+  a4: {
+    id: 'a4', name: 'Audi A4 1.8 T', dir: 'a4', tex: [], info: { year: 2001, hp: 150, kg: 1420, drive: 'față' },
+    paints: { albastru: { name: 'Santorinblau', color: 0x10264f, metal: 0.45 }, argintiu: { name: 'Lichtsilber', color: 0x9b9ea1, metal: 0.62 }, negru: { name: 'Brillantschwarz', color: 0x08090b, metal: 0 }, rosu: { name: 'Amulettrot', color: 0x6e0a0c, metal: 0.25 }, verde: { name: 'Kaktusgrün', color: 0x1c3a31, metal: 0.45 } },
+    wheelbase: 2.65, zF: 1.326, zR: -1.326, trackF: 1.514, trackR: 1.514, wheelR: 0.32, drop: 0, ...seated(V(0, 0.02, 0.02)),
+    hood: V(0, 1.1, 0.95), hinge: V(0.82, 0, 0.85), handle: V(0.9, 0.82, -0.05), out: 0.08, hull: [0.87, 2.24, -2.3], exhaust: V(0.5, 0.25, -2.25),
+    ws: { z: screen(0.735, 1.847, -1.594, -0.061, -0.222), x: [0.66, 0.54], y: [0.96, 1.32], bow: [0.04, 0.05] }, slim: [[0.2, 1], [0.6, 1], [0.85, 0.98], [1.1, 0.89], [1.3, 0.8]],
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.84, -0.22], arch: 1.326, plate: 'CT 01 ALX', plates: [[0.447, 2.262, -0.07, 0], [0.822, -2.208, 0.43, 1]], lamp: V(0.55, 0.64, 2.0), beam: 2.2, dial: { kmh: 260, step: 20, rpm: 8, red: 6.5 },
+    look: {
+      make: 'audi', sill: 0.87, visor: 0.03, doors: 4, hump: [0.09, 0.63, 0.085], vents: 'rect', stack: ['vents', 'radio', 'clima'], seat: 0x1b1c1f, side: 0x141517, leather: true, stitch: 0x303236, post: -0.5, rear: -0.08, decor: 0x7b7f83,
+      dials: { layout: 'vw', ring: '#b4b8bc', glow: '#ff2a1c', needle: 0xff2a18, lcd: '#ff2a1c' }, wheel: { spokes: [[0.08, 0.04, 0.022], [PI - 0.08, 0.04, 0.022], [PI * 1.5 - 0.3, 0.032, 0.02], [PI * 1.5 + 0.3, 0.032, 0.02]], hub: [0.13, 0.12, 0.65], thick: 0.0175 },
+    },
+  },
   f30: {
     id: 'f30', name: 'BMW F30 328i Sport Line', dir: 'f30', tex: [], info: { year: 2012, hp: 245, kg: 1430, drive: 'spate' },
     paints: { rosu: { name: 'Melbourne Rot', color: 0x8e0c0e, metal: 0.4 }, negru: { name: 'Saphirschwarz', color: 0x0a0c10, metal: 0.42 }, alb: { name: 'Alpinweiß', color: 0xe5e7e7, metal: 0 }, albastru: { name: 'Estorilblau', color: 0x103a8c, metal: 0.45 }, gri: { name: 'Mineralgrau', color: 0x33373c, metal: 0.55 } },
