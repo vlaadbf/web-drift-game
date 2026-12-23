@@ -56,7 +56,7 @@ export function streetMaterials(m, T, spec) {
   const { look } = spec, S = (o) => new THREE.MeshStandardMaterial(o), P = (o) => new THREE.MeshPhysicalMaterial({ roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, ...o });
   m.paint.aoMap = null; m.lamp.emissiveMap = null; m.chrome.side = THREE.DoubleSide; m.lens.normalMap = null;
   Object.assign(m, {
-    tail: P(T.tail ? { map: T.tail, emissiveMap: T.tail, emissive: 0xffffff, emissiveIntensity: 0 } : { color: 0x8a0606, emissive: 0xff1408, emissiveIntensity: 0 }),
+    tail: P(T.tail ? { map: T.tail, emissiveMap: T.tail, emissive: 0xffffff, emissiveIntensity: 0 } : { color: 0x8a0606, emissive: 0xc00301, emissiveIntensity: 0 }),
     tail2: P({ color: 0xa84a08 }), tailw: P({ color: 0xb9bcbf }), tailback: S({ color: 0x240404, roughness: 0.4 }), amber: P({ color: 0xd9721a }),
     rim: S({ color: 0xa9acb0, roughness: 0.28, metalness: 0.85, side: THREE.DoubleSide }), rubberT: S({ map: T.tire || null, color: T.tire ? 0x8a8a8a : 0x141414, roughness: 0.9 }), rimback: S({ color: 0x17181a, roughness: 0.7, metalness: 0.5, side: THREE.DoubleSide }),
     brake: S({ map: T.brake || null, color: T.brake ? 0xffffff : 0x3a3c3f, roughness: 0.5, metalness: 0.8, side: THREE.DoubleSide }), caliper: S({ color: 0x55585c, roughness: 0.45, metalness: 0.6 }),
@@ -159,13 +159,13 @@ export function streetInterior(M, spec) {
   k.add('piano', cyl(0.014, 0.01, 16), { at: [0.3, 0.8, 0.2], rot: [0, 0, 1.2] });
   for (const [x, w, h, y] of [[0.24, 0.05, 0.17, 0.36], [0.35, 0.065, 0.06, 0.4], [0.46, 0.065, 0.06, 0.4], [0.58, 0.07, 0.17, 0.34]]) { k.add('rubber', box(w, h, 0.012, 0.004), { at: [x, y, 0.68], rot: [0.55, 0, 0] }); for (let i = 0; i < 3; i++) k.add(look.sport ? 'alu' : 'dark', box(w * 0.8, 0.007, 0.004, 0.001, 1), { at: [x, y + (i - 1) * h * 0.24, 0.6725 + (i - 1) * h * 0.147], rot: [0.55, 0, 0] }); if (x < 0.5) k.add('dark', box(0.014, 0.24, 0.014, 0.004), { at: [x, 0.5, 0.74], rot: [0.25, 0, 0] }); }
   // panourile din spate: uși la cele cu patru uși, capitonaj la cele cu două
-  const b = spec.door[1] - spec.cabin.z - 0.03, e = -1.32 + rz, L = b - e; k.add('soft2', skin(8, 12, (u, v) => { const y = lerp(0.3, 0.93, v); return [0.735 - 0.02 * smooth(0.5, 0.62, y) * (1 - smooth(0.7, 0.86, y)) + 0.04 * smooth(0.9, 0.93, y), y, lerp(e, b, u)]; }), { both: true });
+  const b = spec.door[1] - spec.cabin.z - 0.03, e = -1.32 + rz, L = b - e; k.add('soft2', skin(8, 12, (u, v) => { const t = lerp(0.3, 0.93, v), y = t > 0.6 ? 0.6 + (t - 0.6) * look.sill : t; return [0.735 - 0.02 * smooth(0.5, 0.62, t) * (1 - smooth(0.7, 0.86, t)) + 0.04 * smooth(0.9, 0.93, t), y, lerp(e, b, u)]; }), { both: true });
   k.add('grey', pad(L * 0.7, 0.16, 0.03, { crown: 0.006, r: 0.12 }), { at: [0.705, 0.74, (b + e) / 2], rot: [0, -PI / 2, 0], both: true }); k.add('soft', box(0.06, 0.05, L * 0.6, 0.022, 4), { at: [0.695, 0.63, (b + e) / 2], both: true });
   if (look.doors === 4) { k.add('decor', box(0.012, 0.022, L * 0.6, 0.005), { at: [0.7, 0.835, (b + e) / 2], both: true }); k.add('chrome', box(0.012, 0.022, 0.09, 0.006), { at: [0.695, 0.79, b - 0.16], both: true }); }
   // centurile și stâlpii din mijloc, parasolare, plafonieră
   k.add('dark', box(0.004, 0.62, 0.046, 0.001, 1), { at: [0.672, 0.72, post], both: true }); k.add('piano', box(0.016, 0.06, 0.05, 0.006), { at: [0.665, 1.05, post], both: true });
   k.add('soft2', box(0.02, 0.62, 0.42, 0.008), { at: [0.725, 0.56, 0.82], both: true }); // la picioare, lângă prag
-  k.add('headliner', box(0.36, 0.14, 0.014, 0.006), { at: [0.33, top - 0.004, zt - 0.13], rot: [1.5, 0, 0], both: true }); k.add('piano', box(0.13, 0.02, 0.09, 0.008), { at: [0, top, zt - 0.13] });
+  k.add('headliner', box(0.36, 0.14, 0.014, 0.006), { at: [0.33, top - 0.004 + (look.visor || 0), zt - 0.13], rot: [1.5, 0, 0], both: true }); k.add('piano', box(0.13, 0.02, 0.09, 0.008), { at: [0, top, zt - 0.13] });
   return k;
 }
 
