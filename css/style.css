@@ -13,6 +13,7 @@ body:not(.driving) .car, body.driving .foot, body:not(.is-touch) #touch { displa
 #top { position: absolute; top: var(--t); left: var(--l); display: flex; gap: 8px; }
 #top button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); display: grid; place-items: center; } #top svg { width: 23px; }
 #map { position: absolute; top: var(--t); right: var(--r); width: 132px; height: 110px; opacity: .9; }
+#street { position: absolute; top: calc(var(--t) + 114px); right: var(--r); width: 132px; text-align: center; font-size: 13px; line-height: 1.2; font-weight: 650; text-shadow: 0 1px 5px rgba(0, 0, 0, .85); }
 #score { position: absolute; top: var(--t); left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
 #combo { font-size: clamp(24px, 5vw, 42px); font-weight: 800; font-style: italic; line-height: 1.1; min-height: 1.1em; white-space: nowrap; }
 #combo small { font-size: .5em; color: #ffc24a; margin-left: .35em; }
@@ -96,8 +97,8 @@ h1 { position: absolute; left: calc(var(--l) + 6px); top: calc(var(--t) + 4px); 
 #ios, .credit { margin: 0; font-size: 13px; color: #c3c5c9; } .credit { font-size: 11.5px; color: var(--dim); } .credit a { color: inherit; } dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: 13.5px; } dt { color: var(--fg); } dd { margin: 0; color: var(--dim); }
 .is-touch .desk-only { display: none; }
 #rotate { position: fixed; inset: 0; display: none; place-content: center; text-align: center; background: rgba(9, 10, 12, .93); font-size: 18px; } #rotate div { font-size: 54px; }
-@media (orientation: portrait) { .is-touch.playing #rotate { display: grid; } #home { flex-direction: column; align-items: stretch; } #maps button { flex: 1; width: auto; } #go { width: 100%; } #settings { padding: calc(var(--t) + 64px) var(--r) var(--b) var(--l); } #settings > .half { grid-column: 1 / -1; } #paints { gap: 14px; } }
-@media (max-height: 430px) { #map { width: 96px; height: 80px; } .pad { width: 66px; height: 88px; font-size: 12px; } .is-touch #dash { right: calc(var(--r) + 104px); width: 88px; height: 76px; } .is-touch #gear { margin-top: 12px; font-size: 15px; } .is-touch #kmh { font-size: 26px; } .is-touch #dash small { display: none; } }
+@media (orientation: portrait) { .is-touch.playing #rotate { display: grid; } #home { flex-direction: column; align-items: stretch; } #maps { flex-wrap: wrap; } #maps button { flex: 1 1 40%; width: auto; } #maps img { aspect-ratio: 16 / 7; } #go { width: 100%; } #settings { padding: calc(var(--t) + 64px) var(--r) var(--b) var(--l); } #settings > .half { grid-column: 1 / -1; } #paints { gap: 14px; } }
+@media (max-height: 430px) { #map { width: 96px; height: 80px; } #street { top: calc(var(--t) + 83px); width: 120px; right: calc(var(--r) - 12px); font-size: 12px; } .pad { width: 66px; height: 88px; font-size: 12px; } .is-touch #dash { right: calc(var(--r) + 104px); width: 88px; height: 76px; } .is-touch #gear { margin-top: 12px; font-size: 15px; } .is-touch #kmh { font-size: 26px; } .is-touch #dash small { display: none; } }
 @media (max-height: 430px) { #arrows .pad { width: 84px; height: 92px; } .pad[data-pad=gas], .pad[data-pad=brake] { width: 76px; height: 92px; } #run { right: calc(var(--r) + 176px); width: 80px; height: 80px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
