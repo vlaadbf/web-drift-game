@@ -40,8 +40,11 @@ export class CarPhysics {
     this.reset(0, 0, 0);
   }
 
-  /** Schimbă mașina; poziția și viteza rămân, motorul se oprește. */
-  setCar(id) { this.id = id; this.spec = SPECS[id]; this.power = this.spec.power; this.boost = 0; this.bov = 0; if (this.wheels) { this.stopEngine(); this.we = 0; this.gear = 1; } }
+  /** Schimbă mașina; poziția și viteza rămân, motorul se oprește. spec: datele cu piesele montate (tuning.js). */
+  setCar(id, spec = SPECS[id]) { this.id = id; this.fit(spec); this.boost = 0; this.bov = 0; if (this.wheels) { this.stopEngine(); this.we = 0; this.gear = 1; } }
+
+  /** Aceeași mașină, cu alte piese. */
+  fit(spec) { this.spec = spec; this.power = spec.power; }
 
   reset(x, z, h) {
     Object.assign(this, { x, z, h, vx: 0, vy: 0, r: 0, ax: 0, ay: 0, steer: 0, gear: 1, shiftT: 0, sinceShift: 9, revT: 0 });
@@ -64,7 +67,7 @@ export class CarPhysics {
     if (g === 0 && this.vx > 2.5) return false;
     // protecție la supraturare când retrogradezi
     if (d < 0 && g > 1 && Math.abs(this.wr * this.spec.gears[g] * this.spec.final) * 9.55 > this.spec.redline + 700) return false;
-    this.gear = g; this.shiftT = g === 1 ? 0.05 : 0.2; this.sinceShift = 0; return true;
+    this.gear = g; this.shiftT = g === 1 ? 0.05 : this.spec.shift || 0.2; this.sinceShift = 0; return true;
   }
 
   /** c: { steer -1..1 (stânga +), throttle, brake, hand, clutch } */
@@ -157,7 +160,7 @@ export class CarPhysics {
       const om = front ? this.wf[i] : this.wr + this.r * pb * -open / S.R, den = Math.max(Math.abs(vl), Math.abs(om * S.R) * 0.5, 2.2);
       const kx = 0.105, ky = front ? 0.135 : 0.15;
       const sx = (om * S.R - vl) / den / kx, sy = -vt / Math.max(Math.abs(vl), 2.2) / ky, s = Math.hypot(sx, sy) || 1e-6;
-      const mu = this.grip * MU[w.surf] * (front ? 1.02 : this.assist ? 1.07 : 1.03) * (this.cold ? 1 : tyreGrip(w.temp)) * (1 - 0.000018 * (Fz - 3000));
+      const mu = this.grip * (S.grip || 1) * MU[w.surf] * (front ? 1.02 : this.assist ? 1.07 : 1.03) * (this.cold ? 1 : tyreGrip(w.temp)) * (1 - 0.000018 * (Fz - 3000));
       const F = mu * Fz * grip(s);
       // la patinare mare, forța urmează direcția reală de alunecare
       let dx = sx / s, dy = sy / s;

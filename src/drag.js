@@ -90,7 +90,7 @@ function buildTree(strip) {
 
 /** Leagă regulile de joc: mașina adversarului, sunet, afișaj. */
 /** rival: { name, car: mașina lui pe ecran, driver: { react, power } }; onResult(win) → ce premiu primește jucătorul (vezi result). */
-export function createDrag({ scene, phys, strip, rival, night, smoke, sound, opt, save, say, haptic, bestKey, onReset, onResult }) {
+export function createDrag({ scene, phys, strip, rival, night, smoke, sound, opt, save, say, haptic, bestKey, onReset, onResult, onDuel = () => [] }) {
   const car2 = rival.car, rp = new CarPhysics(() => 0, car2.id); for (const k of ['grip', 'rough', 'ambient', 'cold']) rp[k] = phys[k];
   const race = new DragRace(strip, phys, rp, rival.driver), tree = buildTree(strip); scene.add(tree.group);
   opt.times ||= {};
@@ -104,7 +104,7 @@ export function createDrag({ scene, phys, strip, rival, night, smoke, sound, opt
   }
   /* cu un prieten: el ia locul adversarului. Startul îl dă un singur telefon; fiecare își măsoară timpul de la verdele lui,
      deci întârzierea rețelei nu avantajează pe nimeni. Pachetul: [cursa, faza (0 lipsă, 1 pe linie, 2 în cursă, 3 gata), apoi ultimul rezultat: timp, start greșit, cursa] */
-  let duel = null, round = 0, waited = 0, last = [0, 0, 0];
+  let duel = null, round = 0, paid = 0, waited = 0, last = [0, 0, 0];
   const peer = () => duel?.peer() || [0, 0, 0, 0, 0];
   function meet(dt) {
     if (race.state !== 'wait') return; const p = peer();
@@ -144,6 +144,7 @@ export function createDrag({ scene, phys, strip, rival, night, smoke, sound, opt
       const rec = !old || a.time < old; if (rec) opt.times[key] = a.time; rows.push(['Timp', sec(a.time) + (rec && old ? ' · record' : '')], ['Reacție', sec(a.go)], ['Viteză', Math.round(a.speed * 3.6) + ' km/h']); if (!rec) rows.push(['Record', sec(old)]);
       note = race.win ? `L-ai bătut pe ${rival.name} cu ${sec(b.time === null ? Math.max(0.01, (strip.length - b.d) / Math.max(5, rp.vx)) : b.time - a.time)}.` : `${rival.name} a ajuns cu ${sec(a.time - b.time)} înaintea ta.`; save();
     }
+    if (prize?.rows) rows.push(...prize.rows);
     show(prize?.title || (race.foul ? 'Start greșit' : race.win ? 'Ai câștigat!' : 'Ai pierdut'), race.win, prize?.note || note, rows, prize?.again || 'ÎNCĂ O DATĂ', prize); next = prize?.go || null;
   }
   function duelResult() {
@@ -151,6 +152,7 @@ export function createDrag({ scene, phys, strip, rival, night, smoke, sound, opt
     if (same) { race.win = race.foul ? false : p[3] ? true : a.time < theirs; title = race.foul && p[3] ? 'Start greșit' : race.win ? 'Ai câștigat!' : 'Ai pierdut'; note = race.foul ? (p[3] ? 'Amândoi ați accelerat înainte de verde.' : 'Ai accelerat înainte de verde.') : p[3] ? 'Prietenul a accelerat înainte de verde.' : `Diferența: ${sec(Math.abs(a.time - theirs))}`; }
     else if (p[1] !== 2 || p[0] !== round) { title = race.foul ? 'Start greșit' : 'Cursă încheiată'; note = 'Prietenul nu a terminat cursa.'; }
     if (!race.foul) { if (!opt.times[key] || a.time < opt.times[key]) { opt.times[key] = a.time; save(); } rows.push(['Timpul tău', sec(a.time)]); if (theirs) rows.push(['Prietenul', sec(theirs)]); rows.push(['Reacție', sec(a.go)], ['Viteză', Math.round(a.speed * 3.6) + ' km/h']); }
+    if (same && paid !== round) { paid = round; rows.push(...onDuel(race.win)); }
     pending = !same && p[1] === 2 && p[0] === round; if (pending && !panel.hidden && $('#verdict').textContent === title) return; show(title, race.win, note, rows, 'REVANȘĂ');
   }
   let pending = false, next = null;
@@ -175,7 +177,7 @@ export function createDrag({ scene, phys, strip, rival, night, smoke, sound, opt
     /** Schimbă treapta; verde scurt pe buton dacă a fost la momentul bun. */
     shift() { const good = phys.rpm > shiftWindow(phys).from && phys.rpm < shiftWindow(phys).late + 200; if (!race.shift(0)) return; changed(); btn.classList.toggle('good', good); setTimeout(() => btn.classList.remove('good'), 350); },
     /** Intră sau iese prietenul: cursa o ia de la capăt cu noul adversar. */
-    versus(link, playing) { const had = !!duel; duel = link; race.duel = !!link; if (had === !!link) return; round = 0; last = [0, 0, 0]; if (playing) restart(); else showRival(0); },
+    versus(link, playing) { const had = !!duel; duel = link; race.duel = !!link; if (had === !!link) return; round = paid = 0; last = [0, 0, 0]; if (playing) restart(); else showRival(0); },
     report(here) { if (race.state === 'done') last = [race.cars[0].time ?? 0, race.foul ? 1 : 0, round]; return [round, !here ? 0 : race.state === 'wait' ? 1 : race.state === 'done' ? 3 : 2, ...last]; },
     /** Înainte de fizica jucătorului: întoarce comenzile lui. */
     control(dt, c) { const gas = c.throttle; if (duel) meet(dt); on(race.tick(dt, gas > 0.1)); if (race.state === 'wait' && gas > 0.1 && race.t >= 0.6) say('Ia degetul de pe accelerație, apoi așteaptă verdele', 0.6); return race.controls(0, gas); },
