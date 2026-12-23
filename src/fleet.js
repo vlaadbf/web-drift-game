@@ -77,7 +77,7 @@ export const FLEET = {
     wheelbase: 2.7, zF: 1.35, zR: -1.35, trackF: 1.59, trackR: 1.59, wheelR: 0.325, drop: 0, ...seated(V(0, 0.03, 0.08)),
     hood: V(0, 1.12, 0.95), hinge: V(0.85, 0, 0.87), handle: V(0.93, 0.83, -0.12), out: 0.08, hull: [0.91, 2.35, -2.36], exhaust: V(0.54, 0.28, -2.32),
     ws: { z: screen(0.006, 3.445, -2.371, 0.105, -0.342), x: [0.73, 0.63], y: [0.98, 1.33], bow: [0.04, 0.05] }, slim: [[0.2, 1.06], [0.6, 1.06], [0.85, 1.02], [1.1, 0.93], [1.3, 0.83]],
-    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.88, -0.26], arch: 1.35, plate: 'CT 159 DN', plates: [[0.5, 2.292, 0, 0, -0.39, -0.33], [0.56, -2.346, 0, 1]], badges: [[0.823, 2.176, -0.8, 0.036], [0.985, -2.312, 0, 0.038]], lamp: V(0.57, 0.71, 2.05), beam: 2.3, dial: { kmh: 260, step: 20, rpm: 7, red: 6 },
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.88, -0.26], arch: 1.35, plate: 'CT 159 DN', plates: [[0.532, 2.226, 0, 0, 0.43, 0.36], [0.56, -2.346, 0, 1]], badges: [[0.712, 2.297, -0.25, 0.036], [0.985, -2.312, 0, 0.038]], lamp: V(0.58, 0.67, 2.05), beam: 2.3, dial: { kmh: 260, step: 20, rpm: 7, red: 6 },
     look: {
       make: 'alfa', sill: 0.89, doors: 4, hump: [0.1, 0.63, 0.085], vents: 'round', stack: ['radio', 'clima'], seat: 0x17181a, side: 0x131416, leather: true, stitch: 0x3a3c40, post: -0.54, rear: -0.1, decor: 0x8a8d91,
       dials: { layout: 'alfa', ring: '#b4b8bc', glow: '#ff3a24', needle: 0xff2a18, lcd: '#ff3a24' }, wheel: { spokes: [[0.1, 0.036, 0.022], [PI - 0.1, 0.036, 0.022], [PI * 1.5, 0.04, 0.026, 'decor']], hub: [0.125, 0.115, 0.95], thick: 0.0175, keys: true },
