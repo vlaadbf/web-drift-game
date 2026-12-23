@@ -40,6 +40,7 @@ function dials({ look, dial: o }, night) { // o dată placa văzută ziua, o dat
 }
 const badge = { // embleme desenate simplu, pentru butucul volanului
   vw: (g) => { g.strokeStyle = '#cfd3d7'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.stroke(); g.lineWidth = 8; g.lineJoin = 'round'; g.beginPath(); g.moveTo(44, 16); g.lineTo(64, 60); g.lineTo(84, 16); g.moveTo(20, 44); g.lineTo(44, 106); g.lineTo(64, 68); g.lineTo(84, 106); g.lineTo(108, 44); g.stroke(); },
+  audi: (g) => { g.strokeStyle = '#cfd3d7'; g.lineWidth = 6; for (const x of [25, 51, 77, 103]) { g.beginPath(); g.arc(x, 64, 18, 0, 7); g.stroke(); } },
   alfa: (g) => { g.fillStyle = '#c9ccd0'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#123c7c'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill(); g.save(); g.beginPath(); g.arc(64, 64, 38, 0, 7); g.clip(); g.fillStyle = '#eef0f1'; g.fillRect(20, 20, 44, 88); g.fillStyle = '#b01116'; g.fillRect(38, 20, 10, 88); g.fillRect(20, 58, 44, 11); g.fillStyle = '#8fb7d6'; g.fillRect(64, 20, 44, 88); g.fillStyle = '#1c7a3c'; g.fillRect(80, 34, 9, 60); g.restore(); },
 };
 
