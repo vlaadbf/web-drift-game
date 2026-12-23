@@ -129,6 +129,52 @@ const E92 = (() => {
   };
 })();
 
+// conturul unei bare privit de sus, de la mijloc spre aripă: P = [x, z], rows = [înălțime, cât iese]
+const wrapped = (P, rows) => rows.map(([y, d]) => P.map(([x, z], i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], t = i ? [b[0] - a[0], b[1] - a[1]] : [1, 0], l = Math.hypot(...t), s = Math.sign(z), end = i === P.length - 1; return [x - s * d * t[1] / l * (end ? 0.6 : 1), y, z + s * d * t[0] / l * (end ? 0 : 1)]; }));
+const ahead = (P, out) => (x) => { let i = 0; while (i < P.length - 2 && P[i + 1][0] < x) i++; return P[i][1] + (P[i + 1][1] - P[i][1]) * (x - P[i][0]) / (P[i + 1][0] - P[i][0]) + out; };
+const steps = (n, a, b) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+const well = (R, y, z, x) => [[1, 0, 0, -x], ...Array.from({ length: 36 }, (_, i) => { const c = Math.cos(i * Math.PI / 18), e = Math.sin(i * Math.PI / 18); return [0, -c, -e, y + R * c + z * e]; })]; // golul roții
+
+// BMW F30 de dinainte de facelift, Sport Line: modelul are bare M Sport, așa că sub grile și sub stopuri tabla e refăcută cu barele de serie
+const F30 = (() => {
+  const FP = [[0, 2.17], [0.08, 2.168], [0.16, 2.163], [0.24, 2.154], [0.32, 2.143], [0.4, 2.128], [0.48, 2.105], [0.56, 2.078], [0.64, 2.045], [0.72, 2.002], [0.785, 1.95], [0.83, 1.9], [0.856, 1.85], [0.871, 1.79], [0.881, 1.7]];
+  const RP = [[0, -2.446], [0.08, -2.445], [0.16, -2.443], [0.24, -2.437], [0.32, -2.43], [0.4, -2.417], [0.48, -2.402], [0.56, -2.381], [0.64, -2.348], [0.71, -2.303], [0.76, -2.25], [0.786, -2.2], [0.807, -2.14], [0.832, -2.05], [0.851, -1.95], [0.871, -1.86], [0.894, -1.79], [0.913, -1.7]];
+  const front = wrapped(FP, [[0.532, 0], [0.5, 0.006], [0.475, 0.012], [0.462, 0.013], [0.452, 0.007], [0.42, 0.008], [0.36, 0.015], [0.3, 0.017], [0.25, 0.01], [0.215, -0.01], [0.195, -0.06]]), rear = wrapped(RP, [[0.602, 0], [0.57, 0.004], [0.5, 0.009], [0.462, 0.01], [0.448, 0.002], [0.42, 0.001], [0.35, -0.003], [0.29, -0.016], [0.25, -0.045], [0.225, -0.09]]);
+  const at = ahead(FP, 0.014), sheet = (a, b, ys, d) => ys.map((y) => steps(12, a, b).map((x) => [x, y, at(x) - d]));
+  const comb = steps(5, 0.275, 0.4).flatMap((y) => [1, -1].map((g) => ({ m: 'plastic', r: 0.0026, pts: steps(26, 0, 0.385).map((x, i) => [x, y + g * (i % 2 ? 1 : -1) * 0.0065 + 0.0062 * g, at(x) - 0.022]) })));
+  return {
+    clip: [[[0, -1, 0, 0.532], [0, 0, 1, -1.7]], [[0, -1, 0, 0.602], [0, 0, -1, -1.7]]],
+    panels: [{ m: 'paint', rows: front, flip: true }, { m: 'paint', rows: rear }, { m: 'blackout', rows: sheet(0, 0.83, [0.44, 0.38, 0.3, 0.22], 0.06), flip: true }, { m: 'blackout', rows: sheet(0, 0.36, [0.7, 0.62, 0.53], 0.075), flip: true },
+      { m: 'piano', rows: sheet(0.4, 0.618, [0.352, 0.346, 0.326, 0.32], 0.012), flip: true }, { m: 'piano', rows: sheet(0, 0.36, [0.346, 0.342, 0.33, 0.326], 0.012), flip: true }],
+    tubes: [...comb, { m: 'chrome', r: 0.0055, pts: [[0.024, 0.67, 2.172], [0.04, 0.69, 2.164], [0.075, 0.701, 2.155], [0.15, 0.705, 2.14], [0.25, 0.705, 2.126], [0.32, 0.7, 2.117], [0.35, 0.687, 2.113], [0.365, 0.665, 2.112], [0.362, 0.63, 2.118], [0.35, 0.585, 2.128], [0.33, 0.556, 2.135], [0.295, 0.541, 2.143], [0.2, 0.535, 2.157], [0.1, 0.533, 2.168], [0.045, 0.538, 2.172], [0.028, 0.555, 2.174], [0.02, 0.6, 2.175], [0.024, 0.67, 2.172]] }], lamps: [[0.668, 0.342, at(0.668) - 0.014, 0.043, 0.04]], pipes: [[0.44, 0.262, -2.4, 0.037, 1], [0.53, 0.262, -2.385, 0.037, 1]],
+    cuts: [
+      ['paint', well(0.378, 0.34, 1.4046, 0.7), null], ['paint', well(0.378, 0.34, -1.4046, 0.7), null],
+      ['paint', [[0, 0, 1, -1.9], ...poly([[0, 0.418], [0.3, 0.418], [0.322, 0.405], [0.385, 0.275], [0.37, 0.256], [0, 0.256]])], null],
+      ['paint', [[0, 0, 1, -1.8], ...poly([[0.41, 0.408], [0.725, 0.428], [0.758, 0.405], [0.75, 0.3], [0.725, 0.272], [0.49, 0.262], [0.468, 0.276]])], null],
+      ['paint', [[0, 0, 1, -1.8], ...poly([[0.798, 0.41], [0.822, 0.412], [0.822, 0.3], [0.8, 0.305]])], 'blackout'],
+      ['paint', [[0, 0, -1, -2.0], [-1, 0, 0, 0.66], [0, -1, 0, 0.36]], 'plastic'], ['paint', [[0, 0, -1, -2.0], [1, 0, 0, -0.64], [-1, 0, 0, 0.775], [0, 1, 0, -0.375], [0, -1, 0, 0.402]], 'tail'],
+    ],
+  };
+})();
+
+// BMW E90 facelift, după o fotografie din față: muchiile capotei, grila cu lamele negre, inele mari în faruri și proiectoare rotunde în bară
+const E90 = (() => {
+  const FP = [[0, 2.132], [0.16, 2.125], [0.32, 2.108], [0.4, 2.095], [0.48, 2.074], [0.56, 2.05], [0.64, 2.007], [0.72, 1.97], [0.8, 1.905]], at = ahead(FP, 0);
+  const comb = steps(5, 0.285, 0.395).flatMap((y) => [1, -1].map((g) => ({ m: 'plastic', r: 0.0026, pts: steps(24, 0, 0.215 + 0.1 * smooth(0.26, 0.4, y)).map((x, i) => [x, y + g * (i % 2 ? 1 : -1) * 0.0065 + 0.0062 * g, at(x) - 0.03]) })));
+  const bar = (y, h) => ({ m: 'plastic', rows: [y + h, y + h - 0.003, y - h + 0.003, y - h].map((q, j) => steps(8, 0.385, 0.65).map((x) => [x, q, at(x) - (j === 0 || j === 3 ? 0.06 : 0.035)])), flip: true });
+  return {
+    dense: [0.022, (x, y, z) => Math.abs(x) < 0.75 && y > 0.72 && z > 0.85 && z < 2.02],
+    warp: ([x, y, z]) => { // capota: umerii din mijloc și muchia de lângă aripă
+      const X = Math.abs(x), a = curve([[0.9, 0.27], [1.98, 0.185]], z), b = curve([[0.9, 0.62], [1.95, 0.47]], z), k = smooth(0.86, 1.0, z) * (1 - smooth(1.76, 1.97, z)) * smooth(0.725, 0.76, y);
+      if (!k || X > 0.75) return [x, y, z];
+      return [x, y + k * (0.008 * (X < a ? 0.3 + 0.7 * (X / a) ** 3 : 1 - smooth(0, 0.06, X - a)) + 0.005 * (X < b ? (Math.max(0, X - a) / (b - a)) ** 3 : 1 - smooth(0, 0.05, X - b))), z];
+    },
+    panels: [{ m: 'blackout', rows: [0.4, 0.37, 0.32, 0.27].map((y) => steps(10, 0.36, 0.765).map((x) => [x, y, at(x) - 0.075])), flip: true }, { m: 'blackout', rows: [0.4, 0.37, 0.32, 0.27].map((y) => steps(8, 0, 0.33).map((x) => [x, y, at(x) - 0.055])), flip: true }, bar(0.36, 0.008), bar(0.322, 0.008)],
+    tubes: comb, tori: [['lamp', 0.514, 0.634, 1.9, 0.049, 0.005], ['lamp', 0.6375, 0.645, 1.868, 0.059, 0.0055]],
+    lamps: [[0.702, 0.341, at(0.702) - 0.022, 0.039, 0.04]],
+  };
+})();
+
 const CARS = {
   // „Volkswagen Golf MK4 1.6/1.9TDI/GTI/R32” de szymonpasterczyk734, CC BY 4.0
   golf4: {
@@ -210,11 +256,15 @@ Object.assign(CARS, {
   },
   // „BMW 3 Series (E90) 2004-2012” de szymonpasterczyk734, CC BY 4.0
   e90: {
-    map: ([x, y, z]) => [z - 1, y, 2.136 - x], wheel: [0.745, 0.318, 1.381], lining: true, orient: true,
+    map: ([x, y, z]) => [z - 1, y, 2.136 - x], wheel: [0.745, 0.318, 1.381], lining: true, orient: true, ...E90,
     // stopurile de facelift: roșii până sus, cu dungi de LED și lumina de mers înapoi la mijloc; bara fără baghetele cromate
-    cuts: [['tail', [[-1, 0, 0, 0.545], [0, 1, 0, -0.822], [0, -1, 0, 0.872]], 'tailw'], ['tail', [[0, 1, 0, -0.888], [0, -1, 0, 0.902], [-1, 0, 0, 0.715]], 'led'], ['tail', [[0, 1, 0, -0.786], [0, -1, 0, 0.8], [-1, 0, 0, 0.715]], 'led']],
+    cuts: [['tail', [[1, 0, 0, -0.565], [-1, 0, 0, 0.68], [0, 1, 0, -0.828], [0, -1, 0, 0.862]], 'tailw'], ['tail', [[1, 0, 0, -0.7], [0, 1, 0, -0.786], [0, -1, 0, 0.902], [-1, 0, 0, 0.715]], 'led'], ['tail', [[-1, 0, 0, 0.545], [0, 1, 0, -0.822], [0, -1, 0, 0.872]], 'tailw'], ['tail', [[0, 1, 0, -0.888], [0, -1, 0, 0.902], [-1, 0, 0, 0.715]], 'led'], ['tail', [[0, 1, 0, -0.786], [0, -1, 0, 0.8], [-1, 0, 0, 0.715]], 'led']],
     door: { x: 0.45, belt: 0.925, frame: [[0.64, 0.925], [0.454, 1.07], [0.23, 1.224], [0.1, 1.288], [-0.078, 1.323], [-0.25, 1.336], [-0.452, 1.344], [-0.341, 0.925]], panel: [[0.747, 0.312], [0.771, 0.526], [0.774, 0.7], [0.752, 0.782], [0.64, 0.925], [-0.341, 0.925], [-0.318, 0.846], [-0.302, 0.654], [-0.302, 0.51], [-0.315, 0.328]] },
     piece(m, c) {
+      const side = Math.abs(c.lo[0] + c.hi[0]) / 2;
+      if (c.lo[2] > 1.85 && c.hi[1] < 0.39 && c.lo[1] > 0.28 && side > 0.6 && !/body_color/.test(m)) return null; // proiectoarele sunt refăcute
+      if (m === 'chrome' && c.lo[2] > 1.95 && c.hi[1] < 0.72 && c.hi[0] - c.lo[0] < 0.03) return ['body', 'plastic']; // lamelele grilei
+      if (m === 'light' && c.lo[2] > 1.5 && c.hi[0] - c.lo[0] > 0.2) return ['body', 'lamphi']; // fundul farului
       const wheel = c.lo[0] > 0.58 && c.lo[2] > 1.04 && c.hi[2] < 1.72 && c.hi[1] < 0.66, other = !wheel && Math.abs(c.lo[0] + c.hi[0]) > 1.16 && Math.abs(Math.abs(c.lo[2] + c.hi[2]) / 2 - 1.381) < 0.34 && c.hi[1] < 0.66 && c.hi[2] - c.lo[2] < 0.66, back = c.hi[2] < -1.9;
       if (/^interior|color_chart/.test(m) || c.lo[1] > 1.1 && c.lo[2] > 0.05 && c.hi[2] < 0.5 && c.lo[0] > -0.2 && c.hi[0] < 0.2) return null; // și oglinda din mijloc: jocul o are pe a lui
       if (/tyre|rims|steel/.test(m) || (wheel || other) && /chrome|logo|black|alum/.test(m)) return wheel ? ['wheel', m === 'tyre' ? 'tire' : m === 'steel1' ? 'disc' : m === 'logo_blue' ? 'logoB' : m === 'logo_white' ? 'logoW' : /black/.test(m) ? 'plastic' : 'rim'] : null;
@@ -225,7 +275,7 @@ Object.assign(CARS, {
       if (m === 'chrome') return ['body', c.lo[2] > 1.6 && c.hi[1] < 0.76 && Math.abs(c.lo[0] + c.hi[0]) > 0.7 ? 'lamphi' : 'chrome']; if (m === 'aluminium') return ['body', 'chrome'];
       return ['body', 'plastic'];
     },
-    simplify: { paint: 0.42, tire: 0.09, rim: 0.12, disc: 0.12, plastic: 0.22, chrome: 0.2, lamphi: 0.2, lens: 0.3, lamp: 0.3, tail: 0.35, tail2: 0.3, logoB: 0.3, logoW: 0.3, amber: 0.3 }, err: { tire: 0.01, rim: 0.01, plastic: 0.008, chrome: 0.008, lamphi: 0.01 },
+    simplify: { paint: 0.42, tire: 0.09, rim: 0.12, disc: 0.12, plastic: 0.4, chrome: 0.5, lamphi: 0.4, lens: 0.3, lamp: 0.3, tail: 0.35, tail2: 0.3, logoB: 0.3, logoW: 0.3, amber: 0.3 }, err: { tire: 0.01, rim: 0.01, plastic: 0.0025, chrome: 0.0015, lamphi: 0.003 },
   },
   // „2000 Audi A4” de tonielpro520 (Sketchfab), CC BY 4.0: B6, caroseria din 2001.
   a4: {
@@ -287,7 +337,7 @@ Object.assign(CARS, {
     },
     simplify: { paint: 0.95, rim: 0.5, lamphi: 0.4 }, err: { rim: 0.01, lamphi: 0.01 },
   },
-  e92: { // partea stângă e lovită în model, așa că e oglindită cea dreaptă; rămâne kitul lat, fără aripă și siguranțe la capotă, iar partea de jos e ridicată la înălțime de stradă
+  e92: { // partea stângă e lovită în model, așa că e oglindită cea dreaptă; kitul lat e scos, la fel aripa și siguranțele de la capotă, iar partea de jos e ridicată la înălțime de stradă
     map: ([x, y, z]) => [x, (y < 0.22 ? 0.22 - (0.22 - y) * 0.5 : y) + 0.03, z], wheel: [0.76, 0.334, 1.3685], extra: [['wheel.glb', ([x, y, z]) => [0.76 + x * 0.27, 0.334 + y * 0.4024, 1.3685 + z * 0.4024], 'roata'], ['e90.glb', ([x, y, z]) => [z - 1.025, y - 0.03, 2.196 - x], 'e90 ']], mirror: true, lining: true, liningBox: { x: 0.74, y: 0.93, z: [-1.75, 0.95] }, loose: true,
     // aripile late ale kitului, trase înapoi la lățimea de serie
     warp: ([x, y, z]) => { const d = curve([[-2.3, 0], [-1.9, 0.035], [-1.7, 0.062], [-1.5, 0.077], [-1.3, 0.077], [-1.1, 0.06], [-0.98, 0.045], [-0.9, 0.018], [-0.7, 0], [0.7, 0], [0.95, 0.012], [1.3, 0.028], [1.65, 0.035], [1.9, 0.01], [2.05, 0]], z) * smooth(0.55, 0.8, Math.abs(x)) * (1 - smooth(0.8, 1, y)) * (z < 0 ? 1.55 - 0.55 * smooth(0.66, 0.8, y) : 1); return [x - Math.sign(x) * d, y, z]; },
@@ -305,9 +355,10 @@ Object.assign(CARS, {
   // „BMW 3 Series (F30) 2011-2018” de szymonpasterczyk (Merc_TV), CC BY 4.0, din varianta pregătită pentru web în BMW_3D_landing. Are ușile separate.
   f30: {
     map: ([x, y, z]) => [-z, y - 0.0148, x], wheel: [0, -0.0148, 0], tire: [0.34, 0.243, 0.112], lining: true, loose: true,
+    ...F30,
     // farurile și stopurile de dinainte de facelift: inele rotunde, sticlă roșie netedă cu dungi de LED și lumina de mers înapoi pe capotă
     tori: [['lamp', 0.565, 0.662, 1.935, 0.045, 0.0055], ['lamp', 0.697, 0.678, 1.9, 0.049, 0.0055]],
-    cuts: [['tail', [[-1, 0, 0, 0.555], [1, 0, 0, -0.375], [0, 1, 0, -0.885], [0, -1, 0, 0.927]], 'tailw'], ['tail', [[0, 1, 0, -0.852], [0, -1, 0, 0.866], [-1, 0, 0, 0.765]], 'led'], ['tail', [[0, 1, 0, -0.822], [0, -1, 0, 0.836], [-1, 0, 0, 0.765]], 'led'], ['tail', [[1, 0, 0, -0.6], [0, 1, 0, -0.905], [0, -1, 0, 0.919], [-1, 0, 0, 0.765]], 'led']],
+    cuts: [...F30.cuts, ['tail', [[-1, 0, 0, 0.555], [1, 0, 0, -0.375], [0, 1, 0, -0.885], [0, -1, 0, 0.927]], 'tailw'], ['tail', [[0, 1, 0, -0.852], [0, -1, 0, 0.866], [-1, 0, 0, 0.765]], 'led'], ['tail', [[0, 1, 0, -0.822], [0, -1, 0, 0.836], [-1, 0, 0, 0.765]], 'led'], ['tail', [[1, 0, 0, -0.6], [0, 1, 0, -0.905], [0, -1, 0, 0.919], [-1, 0, 0, 0.765]], 'led']],
     piece(m, c, node) {
       if (node === 'wheel') return ['wheel', m === 'black' ? 'plastic' : m];
       const g = node === 'doorFL' ? 'door' : 'body'; if (/interior|headliner|blade|tailLed/.test(m) || m === 'tailDark' && c.n > 60 || m === 'reflector' && c.hi[1] < 0.5 || m === 'drl' && c.hi[1] < 0.735 || m === 'metal' && c.hi[1] < 0.8 || m === 'gloss' && (node === 'trunk' || node === 'body' && c.lo[2] > 1.5)) return null; // fără lamele și eleronul M Performance: e Sport Line de serie
@@ -316,7 +367,7 @@ Object.assign(CARS, {
       if (m === 'under') return ['body', 'blackout'];
       return [g, { paint: 'paint', trim: 'piano', satin: 'plastic', metal: 'plastic', glassRoof: 'windows', black: 'plastic', chrome: 'chrome', glassClear: 'lens', fog: 'lens', gloss: c.hi[1] > 0.9 ? 'paint' : 'plastic', headInner: 'lamphi', drl: 'lamp', blade: 'plastic', reflector: 'tail', tailLens: 'tail', tailDark: 'tail', glass: 'windows', mirror: 'side_mirror' }[m] || 'plastic'];
     },
-    simplify: { paint: 0.17, plastic: 0.12, piano: 0.1, chrome: 0.3, tail: 0.4, tailback: 0.05, tailglass: 0.2, lamphi: 0.5, lens: 0.5, headliner: 0.12, gloss2: 0.3, rim: 0.3, disc: 0.3, blackout: 0.4 }, err: { paint: 0.004, piano: 0.01, tail: 0.002, tailback: 0.03, plastic: 0.015, rim: 0.01, headliner: 0.02, chrome: 0.01 },
+    simplify: { paint: 0.17, plastic: 0.3, piano: 0.4, chrome: 0.6, tail: 0.4, tailback: 0.05, tailglass: 0.2, lamphi: 0.5, lens: 0.5, headliner: 0.12, gloss2: 0.3, rim: 0.3, disc: 0.3, blackout: 0.4 }, err: { paint: 0.004, piano: 0.004, tail: 0.002, tailback: 0.03, plastic: 0.0025, rim: 0.01, headliner: 0.02, chrome: 0.0008 },
   },
 });
 
@@ -427,6 +478,21 @@ for (const [y, z, tilt, r] of car.rings || []) { // cele patru inele Audi: [y, z
   }
 }
 
+if (car.dense) { // îndesește tabla unde warp face muchii: [latura cea mai lungă, (x, y, z) => e în zonă]; o latură se împarte la fel de ambele părți, deci nu rămân crăpături
+  const [L, inside] = car.dense, o = bins.get('body paint');
+  for (let pass = 0; pass < 6; pass++) {
+    const T = o.T, mids = new Map(); let done = true; o.T = [];
+    const mid = (a, b) => { const k = a < b ? a + '_' + b : b + '_' + a; if (mids.has(k)) return mids.get(k); const m = [0, 1, 2].map((j) => (o.P[a * 3 + j] + o.P[b * 3 + j]) / 2); let v = -1;
+      if (inside(...m) && Math.hypot(...[0, 1, 2].map((j) => o.P[a * 3 + j] - o.P[b * 3 + j])) > L) { v = o.P.length / 3; const n = [0, 1, 2].map((j) => o.N[a * 3 + j] + o.N[b * 3 + j]), l = Math.hypot(...n) || 1; o.P.push(...m); o.N.push(...n.map((q) => q / l)); o.U.push((o.U[a * 2] + o.U[b * 2]) / 2, (o.U[a * 2 + 1] + o.U[b * 2 + 1]) / 2); done = false; } mids.set(k, v); return v; };
+    for (let i = 0; i < T.length; i += 3) {
+      let t = [T[i], T[i + 1], T[i + 2]], m = [mid(t[0], t[1]), mid(t[1], t[2]), mid(t[2], t[0])]; const k = m.filter((v) => v >= 0).length;
+      if (!k) { o.T.push(...t); continue; } if (k === 3) { o.T.push(t[0], m[0], m[2], m[0], t[1], m[1], m[2], m[1], t[2], ...m); continue; }
+      while (k === 1 ? m[0] < 0 : m[2] >= 0) { t = [t[1], t[2], t[0]]; m = [m[1], m[2], m[0]]; } // adu latura împărțită (sau cea întreagă) la locul ei
+      if (k === 1) o.T.push(t[0], m[0], t[2], m[0], t[1], t[2]); else o.T.push(m[0], t[1], m[1], t[0], m[0], m[1], t[0], m[1], t[2]);
+    }
+    if (done) break;
+  }
+}
 if (car.warp) for (const o of bins.values()) if (o.g !== 'wheel') for (let i = 0; i < o.P.length; i += 3) { // îndoaie tabla cu warp([x, y, z]) și înclină normalele odată cu ea
   const p = o.P.slice(i, i + 3), q = car.warp(p); if (Math.hypot(...q.map((v, k) => v - p[k])) < 1e-6) continue;
   const e = 1e-4, [a, b, c] = [0, 1, 2].map((k) => car.warp(p.map((v, j) => v + (j === k ? e : 0))).map((v, j) => (v - q[j]) / e)), x = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], C = [x(b, c), x(c, a), x(a, b)], N = o.N.slice(i, i + 3), n = [0, 1, 2].map((k) => C[0][k] * N[0] + C[1][k] * N[1] + C[2][k] * N[2]), l = Math.hypot(...n) || 1;
