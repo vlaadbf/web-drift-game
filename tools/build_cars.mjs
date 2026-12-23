@@ -99,7 +99,7 @@ Object.assign(CARS, {
     door: { x: 0.45, belt: 0.925, frame: [[0.64, 0.925], [0.454, 1.07], [0.23, 1.224], [0.1, 1.288], [-0.078, 1.323], [-0.25, 1.336], [-0.452, 1.344], [-0.341, 0.925]], panel: [[0.747, 0.312], [0.771, 0.526], [0.774, 0.7], [0.752, 0.782], [0.64, 0.925], [-0.341, 0.925], [-0.318, 0.846], [-0.302, 0.654], [-0.302, 0.51], [-0.315, 0.328]] },
     piece(m, c) {
       const wheel = c.lo[0] > 0.58 && c.lo[2] > 1.04 && c.hi[2] < 1.72 && c.hi[1] < 0.66, other = !wheel && Math.abs(c.lo[0] + c.hi[0]) > 1.16 && Math.abs(Math.abs(c.lo[2] + c.hi[2]) / 2 - 1.381) < 0.34 && c.hi[1] < 0.66 && c.hi[2] - c.lo[2] < 0.66, back = c.hi[2] < -1.9;
-      if (/^interior|color_chart/.test(m)) return null;
+      if (/^interior|color_chart/.test(m) || c.lo[1] > 1.1 && c.lo[2] > 0.05 && c.hi[2] < 0.5 && c.lo[0] > -0.2 && c.hi[0] < 0.2) return null; // și oglinda din mijloc: jocul o are pe a lui
       if (/tyre|rims|steel/.test(m) || (wheel || other) && /chrome|logo|black|alum/.test(m)) return wheel ? ['wheel', m === 'tyre' ? 'tire' : m === 'steel1' ? 'disc' : m === 'logo_blue' ? 'logoB' : m === 'logo_white' ? 'logoW' : /black/.test(m) ? 'plastic' : 'rim'] : null;
       if (m === 'body_color') return ['body', 'paint']; if (m === 'glass_window1') return ['body', 'windows'];
       if (m === 'logo_blue') return ['body', 'logoB']; if (m === 'logo_white') return ['body', 'logoW'];
@@ -109,6 +109,18 @@ Object.assign(CARS, {
       return ['body', 'plastic'];
     },
     simplify: { paint: 0.42, tire: 0.09, rim: 0.12, disc: 0.12, plastic: 0.22, chrome: 0.2, lamphi: 0.2, lens: 0.3, lamp: 0.3, tail: 0.35, tail2: 0.3, logoB: 0.3, logoW: 0.3, amber: 0.3 }, err: { tire: 0.01, rim: 0.01, plastic: 0.008, chrome: 0.008, lamphi: 0.01 },
+  },
+  // „2000 Audi A4” de tonielpro520 (Sketchfab), CC BY 4.0: B6, caroseria din 2001.
+  a4: {
+    map: ([x, y, z]) => [x - 1.168, y - 0.062, z + 2.296], wheel: [0.757, 0.32, 1.326], tire: [0.32, 0.245, 0.107], rings: [[0.633, 2.16, -0.42, 0.04], [0.953, -2.224, -0.4, 0.031]], lining: true, liningBox: { x: 0.75, y: 0.93, z: [-1.75, 0.95] },
+    drop: (m, a, b, c) => m === 'M_01___Default1' && [a, b, c].every((v) => v[1] > 1.1 && v[2] < -0.13 && v[2] > -0.29) && [a, b, c].some((v) => v[2] > -0.15 && Math.abs(v[1] - 1.349) < 0.004) && [a, b, c].some((v) => v[1] < 1.17), // două triunghiuri de tablă lipite peste geamul din față
+    door: { x: 0.45, out: 0.75, belt: 0.907, frame: [[0.822, 0.907], [0.678, 1.064], [0.454, 1.21], [0.23, 1.314], [0.022, 1.362], [-0.14, 1.372], [-0.278, 1.374], [-0.216, 0.907]], panel: [[0.845, 0.25], [0.862, 0.32], [0.863, 0.75], [0.853, 0.846], [0.822, 0.907], [-0.216, 0.907], [-0.196, 0.654], [-0.202, 0.25]] },
+    piece(m, c) {
+      const wheel = c.lo[0] > 0.6 && c.lo[2] > 0.9 && c.hi[2] < 1.7 && c.hi[1] < 0.66, other = !wheel && Math.abs(c.lo[0] + c.hi[0]) > 1.16 && Math.abs(Math.abs(c.lo[2] + c.hi[2]) / 2 - 1.326) < 0.1 && c.hi[2] - c.lo[2] < 0.66 && c.hi[1] < 0.66;
+      if (m === 'tyre1') return null; if (m === 'FrontColor' || m === 'M_02___Default1' && (Math.abs(c.hi[0] - c.lo[0] - 0.476) < 0.01 || c.n > 500)) return null; // plăcuțele și inelele se pun în joc
+      if (/body_color/.test(m) || (wheel || other) && /M_02|M_05/.test(m)) return wheel ? ['wheel', m === 'M_05___Default1' ? 'plastic' : 'rim'] : null;
+      return /M_11/.test(m) ? null : ['body', { Black_glass1: 'piano', FrontColor: 'plastic', M_01___Default1: 'paint', M_02___Default1: c.lo[2] > 1.8 && Math.abs(c.lo[0] + c.hi[0]) > 0.8 && c.lo[1] > 0.5 ? 'lamphi' : 'chrome', M_04___Default1: 'lens', M_05___Default1: 'plastic', mirror1: 'side_mirror', mrrr__Default1: 'windows', rearlght1: 'tail', turnlght1: c.hi[2] < 0 ? 'tailw' : 'amber' }[m]];
+    },
   },
   // „BMW 3 Series (F30) 2011-2018” de szymonpasterczyk (Merc_TV), CC BY 4.0, din varianta pregătită pentru web în BMW_3D_landing. Are ușile separate.
   f30: {
@@ -196,11 +208,20 @@ if (car.tire) { // anvelopă rotunjită, pentru modelele care o desenează în c
   for (let i = 0; i < n; i++) for (let j = 0; j < line.length - 1; j++) { const a = i * line.length + j, b = a + line.length; o.T.push(a, a + 1, b, a + 1, b + 1, b); }
 }
 
+for (const [y, z, tilt, r] of car.rings || []) { // cele patru inele Audi: [y, z, înclinare, raza]
+  const o = bin('body', 'chrome'), n = 28, k = 8, t = r * 0.13, back = z < 0 ? -1 : 1, C = Math.cos(tilt), S = Math.sin(tilt);
+  for (let q = -1.5; q < 2; q++) for (let b = o.P.length / 3, i = 0; i <= n; i++) for (let j = 0; j <= k; j++) {
+    const a = i / n * 2 * Math.PI, c = j / k * 2 * Math.PI, R = r + t * Math.cos(c), turn = (y, z) => [y * C - z * S, y * S + z * C], p = turn(R * Math.sin(a), t * Math.sin(c)), m = turn(Math.cos(c) * Math.sin(a), Math.sin(c));
+    o.P.push(R * Math.cos(a) * back + q * r * 1.55, y + p[0], z + p[1] * back); o.N.push(Math.cos(c) * Math.cos(a) * back, m[0], m[1] * back); o.U.push(0, 0);
+    if (i < n && j < k) { const v = b + i * (k + 1) + j, w = v + k + 1; o.T.push(v, w, v + 1, w, w + 1, v + 1); }
+  }
+}
+
 if (car.lining) { // căptușeala: pielea plafonului și a stâlpilor, împinsă spre interior
   const s = bins.get('body paint'), o = bin('body', 'headliner'), V = (i) => [s.P[i * 3], s.P[i * 3 + 1], s.P[i * 3 + 2]], L = car.liningBox || { y: 0.93, z: [-1.75, 0.95] };
   for (let i = 0; i < s.T.length; i += 3) {
     const t = [s.T[i], s.T[i + 1], s.T[i + 2]], p = t.map(V), c = [0, 1, 2].map((k) => (p[0][k] + p[1][k] + p[2][k]) / 3), n = [0, 1, 2].map((k) => (s.N[t[0] * 3 + k] + s.N[t[1] * 3 + k] + s.N[t[2] * 3 + k]) / 3);
-    if (Math.min(...p.map((q) => q[1])) < L.y || Math.min(...p.map((q) => q[2])) < L.z[0] || Math.max(...p.map((q) => q[2])) > L.z[1] || Math.abs(c[0]) > 0.8 || n[0] * c[0] + n[1] * (c[1] - 0.95) + n[2] * (c[2] + 0.35) <= 0) continue;
+    if (Math.min(...p.map((q) => q[1])) < L.y || Math.min(...p.map((q) => q[2])) < L.z[0] || Math.max(...p.map((q) => q[2])) > L.z[1] || Math.abs(c[0]) > (L.x || 0.8) || n[0] * c[0] + n[1] * (c[1] - 0.95) + n[2] * (c[2] + 0.35) <= 0) continue;
     for (const v of [t[0], t[2], t[1]]) { o.T.push(o.P.length / 3); o.P.push(s.P[v * 3] * 0.955, s.P[v * 3 + 1] - 0.016, s.P[v * 3 + 2]); o.N.push(-s.N[v * 3], -s.N[v * 3 + 1], -s.N[v * 3 + 2]); o.U.push(0, 0); }
   }
 }
