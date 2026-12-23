@@ -421,7 +421,7 @@ export function createCity(renderer, Q, T, night, map, D) {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{ float e=.35, a=wv(wp), k=1./(1.+vViewPosition.z*.012); vec3 n=normalize(vec3((a-wv(wp+vec2(e,0.)))/e*k, 1., (a-wv(wp+vec2(0.,e)))/e*k)); normal=normalize((viewMatrix*vec4(n,0.)).xyz); }')
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb += vec3(${night ? '.03' : '.5'})*smoothstep(.62,.8,vn(wp*vec2(.5,.9)+wT*.12))*smoothstep(.55,.8,vn(wp*2.3+wT*.3))*smoothstep(.45,.7,vn(wp*.05+wT*.02));`);
   };
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-PI / 2), seaM); water.position.y = SEA; water.visible = D.sea.length > 0; water.renderOrder = 5.5; water.layers.enable(1); group.add(water);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-PI / 2), seaM); water.position.y = SEA; water.visible = COUNTY || D.sea.length > 0; water.renderOrder = 5.5; water.layers.enable(1); group.add(water);
 
   const surfaceAt = (x, z) => { if (onDeck && deckAt(x, z)) return 0; const r = fieldAt(x, z, 0); if (r < 0) return 0; const a = fieldAt(x, z, 3); if (a < 0.28 && a - r < 0.4) return 1; if (fieldAt(x, z, 2) < 0) return wild(x, z) > 0.5 ? 2 : 0; if (a < 2.4) return 0; if (wild(x, z) > 0.6) return 2; const c = chunkAt(x, z); if (!c || !c.I) return 0; const k = (Math.min(IN - 1, Math.max(0, Math.floor((z - c.z0 + PAD) * 2))) * IN + Math.min(IN - 1, Math.max(0, Math.floor((x - c.x0 + PAD) * 2)))) * 4; return c.I[k + 1] > 120 || c.I[k + 2] > 120 ? 2 : 0; };
 

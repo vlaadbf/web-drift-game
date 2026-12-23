@@ -8,6 +8,7 @@ import { environment, loadAssets, probe, SUN } from './world.js';
 import { MAPS } from './maps.js';
 import { createCity, loadCity, loadCounty } from './city.js';
 import { createTravel } from './travel.js';
+import { loadStreetCars } from './cars.js';
 import { createTraffic } from './traffic.js';
 import { Hands, Human, lerpPose, loadHuman, placePose } from './human.js';
 import { Skids, Smoke, Snowfall } from './fx.js';
@@ -66,13 +67,13 @@ if (!NIGHT) scene.fog.density = 0.0034;
 await progress('Se construiește mașina…', 12);
 await progress('Se așterne asfaltul…', 38);
 const carFiles = {}, files = (id) => carFiles[id] ||= loadCar(Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()), id).catch((e) => { delete carFiles[id]; throw e; }); // fiecare model se descarcă o singură dată
-let photos, body3d, car, plan, foe; try { const an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); const got = await Promise.all([loadAssets(an, NIGHT), loadHuman(an), files(opt.car), MAP.county ? loadCounty() : loadCity(MAP.data), RACE && files(RACE.car)]); [photos, body3d] = got; plan = got[3]; foe = got[4] && createCar(got[4]); car = createCar(got[2]); scene.add(car.root); } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
+let photos, body3d, car, plan, foe, types; try { const an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); const got = await Promise.all([loadAssets(an, NIGHT), loadHuman(an), files(opt.car), MAP.county ? loadCounty() : loadCity(MAP.data), RACE && files(RACE.car), loadStreetCars()]); [photos, body3d] = got; types = got[5]; plan = got[3]; foe = got[4] && createCar(got[4]); car = createCar(got[2]); scene.add(car.root); } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
 scene.environment = environment(renderer, photos, NIGHT, 512); scene.environmentIntensity = 1;
 await progress(MAP.county ? 'Se încarcă județul…' : 'Se ridică orașul…', 55);
 const world = createCity(renderer, Q, photos, NIGHT, MAP, plan); scene.add(world.group); try { await world.arrive(SPAWN.car[0], SPAWN.car[1]); } catch (e) { console.error(e.stack); $('#load').textContent = 'Harta nu s-a putut descărca. Verifică internetul și reîncarcă pagina.'; throw new Error('Harta lipsește'); } if (MAP.strip) raceDecor({ world, scene, map: MAP, night: NIGHT }); const land = world.height;
 await progress('Se echipează pilotul…', 74);
 const human = new Human(body3d), smoke = new Smoke(Q.smoke, SUN), skids = new Skids(Q.skids, land), sound = new Sound(); scene.add(smoke.mesh, skids.mesh);
-await progress('Vin spectatorii…', 82); const life = createTraffic({ renderer, scene, world, human, night: NIGHT, Q });
+await progress('Vin spectatorii…', 82); const life = createTraffic({ renderer, scene, world, human, types, night: NIGHT, Q });
 
 const sun = new THREE.DirectionalLight(0xfff0da, 4); sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow);
 { const c = sun.shadow.camera; c.left = c.bottom = -Q.area; c.right = c.top = Q.area; c.near = 10; c.far = 190; } sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.025; scene.add(sun, sun.target);

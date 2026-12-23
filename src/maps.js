@@ -13,5 +13,5 @@ export const MAPS = {
   agigea: race('Șoseaua Mangaliei, Agigea', 'agigea', 1.8),
   mamaia: race('Bulevardul Mamaia', 'mamaia', 2.4),
   // Tot județul Constanța: drumuri, clădiri, ape și relief din date reale, descărcate pe careuri în jurul mașinii (city.js)
-  constanta: { name: 'Județul Constanța', city: true, county: true, wall: 0, best: 'bestConstanta', spawn: { car: [1197, 1625, 2.17], player: [1191.6, 1625.4, 1.95] }, probe: [1197, 1622] },
+  constanta: { name: 'Județul Constanța', city: true, county: true, wall: 0, best: 'bestConstanta', spawn: { car: [1096.2, 1600.9, 1.75], player: [1094.3, 1599.3, 0.85] }, probe: [1090, 1599] },
 };
