@@ -2,6 +2,7 @@
 // Ce diferă de la una la alta (bord, ceasuri, volan, scaune, ornamente) stă în spec.look, din fleet.js.
 import * as THREE from 'three';
 import { box, canvasTex, cyl, weaveTexture } from './car.js';
+import { CABINS } from './cabin.js';
 import { Kit, lerp, smooth } from './geo.js';
 import { pad, rear, seat, skin, vent } from './r34.js';
 
@@ -10,7 +11,9 @@ const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
 /* ---------- ceasurile ---------- */
 const W = 1024, H = 400, A0 = PI * 0.78, A1 = PI * 2.22, S0 = PI * 1.1, S1 = PI * 1.9, SIZE = 0.35;
 /** Locul fiecărui cadran: [x, y, rază], în pixeli. La VW și BMW cadranele mici stau între sau pe lângă cele mari. */
-const LAYOUT = {
+export const LAYOUT = {
+  e90: { speed: [267, 200, 163], rpm: [757, 200, 163], fuel: [267, 292, 46], temp: [757, 292, 46] },
+  golf4: { rpm: [283, 206, 146], speed: [741, 206, 146], temp: [448, 96, 58], fuel: [576, 96, 58] },
   vw: { rpm: [300, 200, 168], speed: [724, 200, 168], temp: [512, 122, 62], fuel: [512, 262, 62] },
   bmw: { speed: [352, 200, 168], rpm: [712, 200, 168], fuel: [98, 236, 78], temp: [940, 236, 78] },
   pair: { speed: [330, 200, 178], rpm: [704, 200, 178], fuel: [330, 300, 50], temp: [704, 300, 50] }, // cadranele mici sunt în josul celor mari
@@ -19,7 +22,7 @@ const LAYOUT = {
 function dials({ look, dial: o }, night) { // o dată placa văzută ziua, o dată doar ce luminează noaptea
   const D = LAYOUT[look.dials.layout], q = look.dials, ink = night ? q.glow : q.ink || '#f3f1ea';
   return canvasTex(W, H, (g) => {
-    g.fillStyle = night ? '#000' : q.plate || '#08090a'; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (look.dials.layout === 'golf4' || look.dials.layout === 'e90') { g.beginPath(); g.moveTo(40, H); g.quadraticCurveTo(0, 60, 230, 16); g.quadraticCurveTo(512, -14, W - 230, 16); g.quadraticCurveTo(W, 60, W - 40, H); g.closePath(); g.clip(); } g.fillStyle = night ? '#000' : q.plate || '#08090a'; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
     const ring = ([x, y, r], big) => { if (night || !r) return; if (big && q.ring) { g.fillStyle = q.ring; g.beginPath(); g.arc(x, y, r + 12, 0, 7); g.fill(); g.fillStyle = '#2b2d30'; g.beginPath(); g.arc(x, y, r + 6, 0, 7); g.fill(); } g.fillStyle = q.face || '#0a0b0c'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
     const text = (t, x, y, s, c = ink, f = 'bold') => { g.fillStyle = c; g.font = `${f} ${s}px Arial`; g.fillText(t, x, y); };
     const ticks = ([x, y, r], a0, a1, n, big, label, red = n + 1, size = r * 0.17) => {
@@ -35,7 +38,7 @@ function dials({ look, dial: o }, night) { // o dată placa văzută ziua, o dat
     for (const [d, a, b, hot] of [[D.fuel, '0', '1', 0], [D.temp, 'C', 'H', 1]]) if (d[2]) { const [x, y, r] = d; ticks(d, S0, S1, 4, 1, () => false, hot ? 4 : 99); text(a, x - r * 0.62, y + r * 0.22, r * 0.3); text(b, x + r * 0.62, y + r * 0.22, r * 0.3, hot ? '#ff3420' : ink); }
     // calculatorul de bord: între cadrane la VW și Alfa, jos la BMW
     const lcd = (x, y, w, h, rows) => { if (!night) { g.fillStyle = '#050607'; g.fillRect(x - w / 2, y - h / 2, w, h); g.strokeStyle = '#222'; g.lineWidth = 2; g.strokeRect(x - w / 2, y - h / 2, w, h); } rows.forEach(([t, s], i) => text(t, x, y + (i - (rows.length - 1) / 2) * h / rows.length, s, q.lcd || q.glow)); };
-    if (look.dials.layout === 'vw') lcd(512, 348, 128, 52, [['22:46', 22], ['148 213', 18]]); else if (look.dials.layout === 'alfa') lcd(512, 210, 130, 170, [['22:46', 26], ['4.5 °C', 24], ['9.2 l/100', 20], ['128 406', 20]]); else lcd((sx + rx) / 2, 366, 190, 36, [['148213   -2°C', 20]]);
+    if (look.dials.layout === 'golf4') lcd(512, 262, 150, 150, [['22:46', 30], ['2 °C', 26], ['148 213', 26]]); else if (look.dials.layout === 'vw') lcd(512, 348, 128, 52, [['22:46', 22], ['148 213', 18]]); else if (look.dials.layout === 'alfa') lcd(512, 210, 130, 170, [['22:46', 26], ['4.5 °C', 24], ['9.2 l/100', 20], ['128 406', 20]]); else lcd((sx + rx) / 2, 366, 190, 36, [['148213   -2°C', 20]]);
   });
 }
 const badge = { // embleme desenate simplu, pentru butucul volanului
@@ -53,6 +56,10 @@ function burl() { // lemn de nuc
   const t = canvasTex(256, 64, (g) => { g.fillStyle = '#4a2a14'; g.fillRect(0, 0, 256, 64); for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${Math.random() > 0.5 ? '20,9,3' : '132,82,40'},${0.08 + Math.random() * 0.22})`; g.lineWidth = 0.6 + Math.random() * 1.8; const y = Math.random() * 64; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(80, y + Math.random() * 18 - 9, 170, y + Math.random() * 18 - 9, 256, y + Math.random() * 8 - 4); g.stroke(); } });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
+/** Granulația plasticului moale și a pielii, ca relief fin. */
+let grainT; export function grain() {
+  if (!grainT) { grainT = canvasTex(256, 256, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 5200; i++) { const x = Math.random() * 256, y = Math.random() * 256, r = 1.5 + Math.random() * 2.6, v = Math.random() > 0.5 ? 255 : 0; for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) if (x + dx > -5 && x + dx < 261 && y + dy > -5 && y + dy < 261) { g.fillStyle = `rgba(${v},${v},${v},0.2)`; g.beginPath(); g.arc(x + dx, y + dy, r, 0, 7); g.fill(); } } }, false); grainT.wrapS = grainT.wrapT = THREE.RepeatWrapping; grainT.repeat.set(5, 5); } return grainT;
+}
 export function streetMaterials(m, T, spec) {
   const { look } = spec, S = (o) => new THREE.MeshStandardMaterial(o), P = (o) => new THREE.MeshPhysicalMaterial({ roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, ...o });
   m.paint.aoMap = null; m.lamp.emissiveMap = null; m.chrome.side = THREE.DoubleSide; m.lens.normalMap = null;
@@ -64,11 +71,12 @@ export function streetMaterials(m, T, spec) {
     emblem: S({ map: T.emblems || null, roughness: 0.3, metalness: 0.3 }), badge2: S({ map: T.badge2 || null, roughness: 0.3, metalness: 0.7 }),
     logoB: S({ color: 0x1d5fae, roughness: 0.3 }), logoW: S({ color: 0xe8eaec, roughness: 0.3 }),
     // habitaclul
-    soft: S({ color: look.dash ?? 0x1a1b1d, roughness: 0.88, side: THREE.DoubleSide }), soft2: S({ color: look.lower ?? 0x232427, roughness: 0.92 }), alu: S({ color: 0x94979b, roughness: 0.4, metalness: 0.75 }), gloss: S({ color: 0x08090a, roughness: 0.22 }), piano: S({ color: 0x141517, roughness: 0.5 }),
+    soft: S({ color: look.dash ?? 0x232427, roughness: 0.88, side: THREE.DoubleSide }), soft2: S({ color: look.lower ?? 0x232427, roughness: 0.92 }), alu: S({ color: 0x94979b, roughness: 0.4, metalness: 0.75 }), gloss: S({ color: 0x08090a, roughness: 0.22 }), piano: S({ color: 0x141517, roughness: 0.5 }),
     grey: S(look.seat === 'tartan' ? { map: tartan(), roughness: 0.97 } : typeof look.seat === 'number' ? { color: look.seat, roughness: 0.55 } : { map: weaveTexture(...look.seat), roughness: 0.97 }), dark2: S(typeof look.side === 'number' ? { color: look.side, roughness: look.leather ? 0.5 : 0.85 } : { map: weaveTexture('#17181a', '#25272a'), roughness: 0.97 }),
     stitch: S({ color: look.stitch ?? 0x3a3c40, roughness: 0.7 }), decor: look.decor === 'wood' ? P({ map: burl(), roughness: 0.3 }) : S({ color: look.decor ?? 0x6a6d71, roughness: 0.48, metalness: look.decor === undefined ? 0.75 : 0.4 }), headliner: S({ color: look.roof ?? 0x8c8c89, roughness: 1, envMapIntensity: 0.55, side: THREE.DoubleSide }),
-    gauge: S({ map: dials(spec, false), emissiveMap: dials(spec, true), roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0.1 }), needle: S({ color: look.dials.needle ?? 0xff3a10, emissive: look.dials.needle ?? 0xff2a00, emissiveIntensity: 0.7, roughness: 0.5 }),
+    gauge: S({ map: dials(spec, false), emissiveMap: dials(spec, true), roughness: 0.5, alphaTest: 0.5, emissive: 0xffffff, emissiveIntensity: 0.1 }), needle: S({ color: look.dials.needle ?? 0xff3a10, emissive: look.dials.needle ?? 0xff2a00, emissiveIntensity: 0.7, roughness: 0.5 }),
   });
+  for (const n of ['soft', 'soft2', 'dark2', 'grey', 'leather']) if (!m[n].map && CABINS[spec.id]) { m[n].bumpMap = grain(); m[n].bumpScale = 0.45; }
   if (badge[look.make]) m.badge = S({ map: canvasTex(128, 128, (g) => badge[look.make](g)), roughness: 0.25, metalness: 0.4, transparent: true });
 }
 

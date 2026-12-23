@@ -61,10 +61,13 @@ Pe străzile acelorași locuri. La cursă, adversarul conduce singur pe traseu, 
 
 - `src/car.js` – mașinile: dimensiunile fiecăreia sunt în `CARS`; încarcă modelul din `assets/car/` (E30) sau `assets/r34/` și adaugă interiorul, luminile și ștergătoarele
 - `tools/build_car.py`, `tools/build_r34.py` – pregătesc modelele mașinilor pentru web
-- `src/r34.js` – interiorul lui R34: bord, ceasuri, ecranul multifuncțional cu date vii, consolă, scaune, uși și volan
+- `src/cabin.js` – habitaclurile făcute de autorii modelelor (F30, E90, Golf 4; E92 are bordul lui E90): piesele adăugate, ceasurile și locurile din fiecare
+- `src/dash.js` – habitaclurile desenate din cod după fotografii: E30 M3, E36, E46, Audi A4, Passat, Golf 5 și R34
+- `src/r34.js` – ceasurile și ecranul multifuncțional ale lui R34, plus formele comune (perne, guri de aer, suprafețe)
 - `src/fleet.js` – mașinile de stradă din poveste: dimensiuni, vopsele și cum arată habitaclul fiecăreia; o mașină nouă înseamnă o intrare aici, una în `SPECS` și un model în `assets/<id>/`
-- `src/street.js` – habitaclul lor, făcut din aceleași piese după descrierea din `fleet.js`
+- `src/street.js` – materialele mașinilor de stradă și un habitaclu simplu, pentru mașinile noi, după descrierea din `fleet.js`
 - `tools/build_cars.mjs` – pregătește modelele lor: separă roțile și ușa șoferului, simplifică și comprimă
+- `tools/build_cabins.mjs` – scoate habitaclul din modelele F30, E90 și Golf 4 (`assets/<id>/cabin.bin`) și scaunul comun (`assets/seat/seat.bin`)
 - `src/physics.js` – datele fiecărei mașini (`SPECS`), anvelope, motor, ambreiaj, cutie, transfer de greutate; nu depinde de grafică
 - `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
 - `src/maps.js` – locurile: harta, locul de pornire, linia de start

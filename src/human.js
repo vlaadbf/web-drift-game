@@ -3,6 +3,7 @@
 // se calculează prin cinematică inversă, deci același corp merge, urcă în mașină și conduce.
 import * as THREE from 'three';
 import { lerp, smooth } from './geo.js';
+import { CABINS } from './cabin.js';
 import { BRAKE_GRIP, CARS } from './car.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, RAD = PI / 180;
@@ -183,7 +184,7 @@ export class Human {
   /** Poza de condus, în spațiul caroseriei. */
   /** `hand`: cât de aproape e mâna de frâna de mână; `pull`: cât e trasă maneta. */
   static drive({ wheel = 0, hands = null, throttle = 0, brake = 0, clutch = 0, shift = 0, hand = 0, pull = hand, side = 0, car = CARS.m3 }) {
-    const C = car, O = C.cabin, at = (x, y, z) => V(x + O.x, y + O.y, z + O.z), R = 0.182, ct = Math.cos(C.wheelTilt), st = Math.sin(C.wheelTilt), ahead = V(0, -st, ct);
+    const C = car, O = C.cabin, at = (x, y, z) => V(x + O.x, y + O.y, z + O.z), CB = CABINS[C.id], R = CB?.rim || 0.182, ct = Math.cos(C.wheelTilt), st = Math.sin(C.wheelTilt), ahead = V(0, -st, ct);
     // mâinile urmează volanul până la ~70°, apoi îl lasă să alunece printre degete (ca la contravirare)
     const w = Math.max(-1.2, Math.min(1.2, wheel)), hold = (a, g) => {
       const o = V(Math.cos(a), Math.sin(a) * ct, Math.sin(a) * st), rim = C.wheelPos.clone().addScaledVector(o, R), tan = V(-Math.sin(a), Math.cos(a) * ct, Math.cos(a) * st).multiplyScalar(g);
@@ -195,7 +196,7 @@ export class Human {
     if (hands) for (const [p, h] of [[L, hands.L], [Rr, hands.R]]) p.at.addScaledVector(ahead, -0.075 * h.lift).addScaledVector(p.palm, -0.03 * h.lift);
     const k = smooth(0, 1, shift), h = shift < 0.5 ? smooth(0, 1, hand) : 0;
     const on = (p, at, dir, palm, q) => { p.at.lerp(at, q); p.dir.lerp(dir, q).normalize(); p.palm.lerp(palm, q); p.at.y += Math.sin(q * PI) * 0.05; };
-    if (k) on(Rr, at(0.03, 0.735, 0.03), V(-0.12, -0.42, 0.9), V(0, -0.9, -0.42), k); 
+    if (k) on(Rr, CB ? V(CB.lever[0] + 0.03, CB.lever[1] + 0.26, CB.lever[2] - 0.07) : at(0.03, 0.72, 0.03), V(-0.12, -0.42, 0.9), V(0, -0.9, -0.42), k); 
     if (h) { // pumnul strânge mânerul din dreapta și merge odată cu maneta
       const B = C.brake, t = B.lie - pull * B.pull, dir = V(0.3, 0.12 - Math.sin(t), Math.cos(t)).normalize(), palm = V(0.95, 0, -0.3); palm.addScaledVector(dir, -palm.dot(dir)).normalize();
       on(Rr, at(B.at.x, B.at.y + Math.cos(t) * BRAKE_GRIP, B.at.z + Math.sin(t) * BRAKE_GRIP).addScaledVector(dir, -0.088).addScaledVector(palm, -0.036), dir, palm, h);
