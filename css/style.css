@@ -83,9 +83,13 @@ h1 { position: absolute; left: calc(var(--l) + 6px); top: calc(var(--t) + 4px); 
 #maps img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
 #maps b { position: absolute; inset: auto 0 0; padding: 20px 10px 7px; text-align: left; font-size: 15px; background: linear-gradient(0deg, rgba(0, 0, 0, .8), transparent); }
 #maps button.on { opacity: 1; border-color: var(--fg); transform: translateY(-3px); }
-#go { flex: none; display: flex; flex-direction: column; gap: 10px; width: clamp(200px, 27vw, 300px); } #cars { background: rgba(13, 15, 18, .72); }
+#go { flex: none; display: flex; flex-direction: column; gap: 10px; width: clamp(200px, 27vw, 300px); } #cars { background: rgba(13, 15, 18, .72); } #cars button { white-space: nowrap; padding: 0 4px; }
 #play:disabled { opacity: .55; }
 #play { width: 100%; height: clamp(72px, 20vh, 104px); border: 0; border-radius: 16px; background: var(--red); font-size: clamp(28px, 7.4vh, 42px); font-weight: 900; font-style: italic; letter-spacing: -.01em; box-shadow: 0 6px 26px rgba(224, 48, 30, .35); }
+#duorow { display: flex; gap: 8px; }
+#duo, #duoend { min-height: 48px; border: 0; border-radius: 13px; background: rgba(243, 241, 236, .92); color: #111; font-size: 17px; font-weight: 750; } #duo { flex: 1; } #duoend { width: 48px; background: var(--glass); color: var(--fg); } #duo.on { background: #2f9e5b; color: #fff; }
+#duonote { margin: 0; text-align: center; font-size: 14px; text-shadow: 0 1px 5px #000; }
+#mate { position: absolute; left: 0; top: 0; padding: 3px 9px; border-radius: 8px; background: var(--glass); color: #ffc24a; font-size: 13px; font-weight: 650; white-space: nowrap; }
 #play:active { transform: scale(.97); }
 .round { position: absolute; top: var(--t); right: var(--r); width: 50px; height: 50px; border: 0; border-radius: 50%; background: var(--glass); display: grid; place-items: center; } .round svg { width: 26px; }
 #settings { position: absolute; inset: 0; z-index: 2; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: calc(var(--t) + 4px) calc(var(--r) + 64px) var(--b) calc(var(--l) + 64px); background: rgba(9, 10, 12, .93); display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; align-content: safe center; }

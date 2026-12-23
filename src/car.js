@@ -37,7 +37,7 @@ export const CARS = {
     seat: V(0.36, 0.47, -0.36), eye: V(0.36, 1.115, -0.3), hood: V(0, 1.12, 0.62), wheelPos: V(0.36, 0.86, 0.1), wheelTilt: 0.42,
     hinge: V(0.765, 0, 0.7), handle: V(0.88, 0.79, -0.36), out: 0, hull: [0.8, 2.02, -2.18], exhaust: V(-0.46, 0.27, -2.3),
     ws: { z: (y, x) => 0.862 - (y - 0.905) * 1.557 - 0.33 * x * x, x: [0.63, 0.5], y: [0.9, 1.288], bow: [0.05, 0.05] }, slim: [[0.2, 1], [0.6, 0.95], [0.85, 0.89], [1.1, 0.86], [1.3, 0.83]],
-    brake: { at: V(0.02, 0.44, -0.12), lie: 0.35, pull: 0.45 }, door: [0.71, -0.51], arch: 1.285, plate: 'B 30 DRF', plates: [[0.402, 2.0725, 0, 0], [0.632, -2.1745, 0.2, 1]], lamp: V(0.5, 0.62, 2), dial: { kmh: 240, step: 20, rpm: 7, red: 6.4 },
+    brake: { at: V(0.02, 0.44, -0.12), lie: 0.35, pull: 0.45 }, door: [0.71, -0.51], arch: 1.285, plate: 'B 30 DRF', plates: [[0.402, 2.0725, 0, 0], [0.632, -2.1745, 0.2, 1]], lamp: V(0.5, 0.62, 2), beam: 2, dial: { kmh: 240, step: 20, rpm: 7, red: 6.4 },
   },
   r34: {
     id: 'r34', name: 'Nissan Skyline GT-R R34', dir: 'r34', paints: PAINTS_R34, tex: ['mesh', 'tail', 'lens', 'lens_n', 'emblems', 'tire'],
@@ -45,7 +45,7 @@ export const CARS = {
     seat: V(0.36, 0.435, -0.34), eye: V(0.36, 1.085, -0.28), hood: V(0, 1.08, 0.72), wheelPos: V(0.36, 0.825, 0.12), wheelTilt: 0.42,
     hinge: V(0.8, 0, 0.72), handle: V(0.9, 0.82, -0.39), out: 0.07, hull: [0.84, 2.17, -2.24], exhaust: V(0.4, 0.27, -2.32),
     ws: { z: (y, x) => 0.927 - (y - 0.95) * (1.984 + 0.403 * (y - 0.95) - 0.17 * x * x) - 0.502 * x * x, x: [0.62, 0.49], y: [0.95, 1.25], bow: [0.045, 0.15] }, slim: [[0.2, 1.05], [0.6, 1.05], [0.85, 1], [1.1, 0.9], [1.3, 0.8]],
-    brake: { at: V(0.066, 0.47, -0.22), lie: 1.2, pull: 0.42 }, door: [0.735, -0.56], arch: 1.33, plate: 'B 34 GTR', plates: [[0.5, 2.262, 0, 0], [0.665, -2.3, 0, 1]], lamp: V(0.6, 0.65, 2), dial: { kmh: 300, step: 30, rpm: 10, red: 8 },
+    brake: { at: V(0.066, 0.47, -0.22), lie: 1.2, pull: 0.42 }, door: [0.735, -0.56], arch: 1.33, plate: 'B 34 GTR', plates: [[0.5, 2.262, 0, 0], [0.665, -2.3, 0, 1]], lamp: V(0.6, 0.65, 2), beam: 2.3, dial: { kmh: 300, step: 30, rpm: 10, red: 8 },
   },
 };
 
@@ -443,7 +443,7 @@ hub.add((x < 0 ? calR : calL).clone());
   blob.rotation.x = -PI / 2; blob.position.y = 0.012; blob.renderOrder = 1; root.add(blob);
 
   // lumini reale (doar farurile proiectează lumină)
-  const head = new THREE.SpotLight(0xfff0d6, 0, 60, 0.55, 0.7, 1.4); head.position.set(0, CAR.lamp.y, CAR.lamp.z); head.target.position.set(0, 0.1, 14); body.add(head, head.target);
+  const head = new THREE.SpotLight(0xfff0d6, 0, 60, 0.55, 0.7, 1.4); head.position.set(0, CAR.lamp.y, CAR.beam); head.target.position.set(0, 0.1, 14); body.add(head, head.target);
 
   // o singură lumină roșie: din habitaclu e bordul, din afară sunt stopurile
   const red = new THREE.PointLight(0xff1a08, 0, 9, 2); body.add(red);
