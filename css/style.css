@@ -48,7 +48,7 @@ body.driving #dash { display: block; }
 #touch { position: absolute; inset: 0; }
 #pedals { position: absolute; right: var(--r); bottom: var(--b); display: flex; gap: 10px; align-items: flex-end; touch-action: none; }
 .pad { width: 74px; height: 104px; border-radius: 12px; display: grid; place-items: center; text-align: center; font-size: 13px; line-height: 1.2; font-weight: 600; background: var(--glass); border: 1px solid var(--line); touch-action: none; }
-.pad[data-pad=gas] { height: 148px; } .pad[data-pad=hand] { background: rgba(140, 25, 14, .6); }
+.pad[data-pad=gas] { height: 148px; }
 .pad.on, #run.on { background: rgba(255, 255, 255, .82); color: #111; }
 #run { position: absolute; right: calc(var(--r) + 14px); bottom: calc(var(--b) + 14px); width: 92px; height: 92px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); font-weight: 600; touch-action: none; }
 /* pe telefon, viteza stă lângă hartă, ca mijlocul ecranului să rămână liber */
@@ -60,23 +60,27 @@ body.driving #dash { display: block; }
 /* săgeți: stânga-dreapta sub degetul stâng, înainte-înapoi sub cel drept; aceleași și la mers pe jos */
 #arrows { position: absolute; left: var(--l); bottom: var(--b); display: flex; gap: 12px; touch-action: none; }
 .pad svg { width: 44px; display: block; }
-#arrows .pad { width: 92px; height: 104px; } .pad[data-pad=gas], .pad[data-pad=brake] { width: 84px; height: 104px; }
+#arrows .pad { width: 92px; height: 104px; }
+/* frâna de mână: o manetă culcată peste săgeți, care se ridică la apăsare */
+#arrows .pad[data-pad=hand] { position: absolute; left: 50%; bottom: calc(100% + 10px); width: 116px; height: 50px; margin-left: -58px; } #arrows [data-pad=hand] svg { width: 100%; height: 100%; box-sizing: border-box; padding: 3px 5px; overflow: visible; } .lever { transform-origin: 34px 58px; transition: transform .09s ease-out; }
+#arrows .pad[data-pad=hand].on { background: rgba(150, 26, 16, .72); color: #fff; border-color: #ff6a55; } .pad.on .lever { transform: rotate(-17deg); } .lamp { opacity: .75; } .pad.on .lamp { opacity: 1; color: #ffd0c8; }
+.pad[data-pad=gas], .pad[data-pad=brake] { width: 84px; height: 104px; }
 body:not(.driving) .pad[data-pad=hand] { display: none; }
 #run { right: calc(var(--r) + 196px); bottom: calc(var(--b) + 6px); }
 
 /* cursa de drag: semafor, schimbatul treptelor, rezultat */
-body:not(.drag) :is(#shift, #tree, #result), .drag :is(#engine, #arrows, .pad[data-pad=hand], .pad[data-pad=brake]), .drag #top [data-act=use] { display: none !important; }
+body:not(.drag) #shift, body:not(.drag, .tour) :is(#tree, #result), .tour #engine, .tour #top [data-act=use], .drag :is(#engine, #arrows, .pad[data-pad=hand], .pad[data-pad=brake]), .drag #top [data-act=use] { display: none !important; }
 #tree { position: absolute; left: 50%; top: calc(var(--t) + 74px); transform: translateX(-50%); display: flex; gap: 10px; padding: 9px 12px; border-radius: 24px; background: rgba(13, 15, 18, .72); }
 #tree i { width: 24px; height: 24px; border-radius: 50%; background: #ff9a10; opacity: .16; } #tree i:nth-child(4) { background: #18ff50; } #tree i:nth-child(5) { background: #ff2a1a; } #tree i.on { opacity: 1; box-shadow: 0 0 18px 3px currentColor; color: #ff9a10; } #tree i.on:nth-child(4) { color: #18ff50; } #tree i.on:nth-child(5) { color: #ff2a1a; }
 #shift { position: absolute; left: var(--l); bottom: var(--b); width: 128px; height: 128px; border-radius: 50%; border: 2px solid var(--line); background: var(--glass); font-size: 15px; font-weight: 700; line-height: 1.15; }
 #shift svg { display: block; width: 46px; margin: 0 auto 2px; } #shift small { display: block; font-size: 11px; font-weight: 500; } .is-touch #shift small { display: none; }
 #shift.now, #shift.good { background: #1fd655; color: #06210e; border-color: #baffcd; } #shift.late { background: var(--red); border-color: #ffb3a8; }
 .drag .pad[data-pad=gas] { width: 128px; height: 128px; border-radius: 50%; }
-.drag #msg { top: 44%; margin-top: 0; }
+.drag #msg { top: 44%; margin-top: 0; } .tour #msg { top: calc(var(--t) + 134px); margin-top: 0; }
 #result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px)); padding: 16px 18px; border-radius: 16px; background: rgba(13, 15, 18, .92); text-align: center; pointer-events: auto; }
 #verdict { font-size: 32px; font-weight: 900; font-style: italic; line-height: 1.1; } #result.won #verdict { color: #38e06c; } #note { margin: 4px 0 10px; color: #d8d9db; }
 #times { font-size: 16px; margin-bottom: 12px; text-align: left; } #times dt { color: var(--dim); } #times dd { color: var(--fg); text-align: right; font-weight: 650; }
-#hud:has(#result:not([hidden])) :is(#score, #tree, #dash, #shift, #pedals) { visibility: hidden; }
+#hud:has(#result:not([hidden])) :is(#score, #tree, #dash, #shift, #pedals, #arrows) { visibility: hidden; }
 #prize { display: block; width: 100%; height: auto; margin-bottom: 8px; border-radius: 10px; } #prize[hidden] { display: none; }
 @media (orientation: landscape) and (max-height: 560px) { #result:has(#prize:not([hidden])) { width: min(620px, calc(100vw - 32px)); display: grid; grid-template-columns: 1fr 1.15fr; column-gap: 18px; align-items: center; } #prize:not([hidden]) { grid-row: 1 / 5; margin: 0; } #prize:not([hidden]) ~ * { grid-column: 2; } #prize:not([hidden]) ~ #verdict { font-size: 25px; } }
 #again { width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: var(--red); font-size: 17px; font-weight: 800; }
@@ -106,13 +110,14 @@ h1 { position: absolute; left: calc(var(--l) + 6px); top: calc(var(--t) + 4px); 
 #play { width: 100%; height: clamp(72px, 20vh, 104px); border: 0; border-radius: 16px; background: var(--red); font-size: clamp(28px, 7.4vh, 42px); font-weight: 900; font-style: italic; letter-spacing: -.01em; box-shadow: 0 6px 26px rgba(224, 48, 30, .35); }
 #duorow { display: flex; gap: 8px; }
 #duo, #duoend { min-height: 48px; border: 0; border-radius: 13px; background: rgba(243, 241, 236, .92); color: #111; font-size: 17px; font-weight: 750; } #duo { flex: 1; } #duoend { width: 48px; background: var(--glass); color: var(--fg); } #duo.on { background: #2f9e5b; color: #fff; }
-#duonote { margin: 0; text-align: center; font-size: 14px; text-shadow: 0 1px 5px #000; }
-#mate { position: absolute; left: 0; top: 0; padding: 3px 9px; border-radius: 8px; background: var(--glass); color: #ffc24a; font-size: 13px; font-weight: 650; white-space: nowrap; }
+#duonote { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; text-align: center; font-size: 14px; text-shadow: 0 1px 5px #000; }
+.tag { position: absolute; left: 0; top: 0; max-width: 46vw; padding: 2px 9px; border-radius: 8px; background: var(--glass); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.name { width: 100%; min-height: 44px; padding: 0 14px; border: 2px solid transparent; border-radius: 11px; background: rgba(13, 15, 18, .72); color: var(--fg); font: 600 16px system-ui, -apple-system, sans-serif; text-align: center; -webkit-user-select: text; user-select: text; } .name::placeholder { color: var(--dim); } .name:focus { outline: 0; border-color: var(--fg); } #go:not(.naming) #name, #go.naming #carbtn, #go.naming #tunebtn { display: none; } .naming #name { border-color: #ffc24a; } #myname { max-width: 280px; text-align: left; }
 #play:active { transform: scale(.97); }
 .round { position: absolute; top: var(--t); right: var(--r); width: 50px; height: 50px; border: 0; border-radius: 50%; background: var(--glass); display: grid; place-items: center; } .round svg { width: 26px; }
 #settings { position: absolute; inset: 0; z-index: 2; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: calc(var(--t) + 4px) calc(var(--r) + 64px) var(--b) calc(var(--l) + 64px); background: rgba(9, 10, 12, .93); display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; align-content: safe center; }
 #settings > * { grid-column: 1 / -1; } #settings > .half { grid-column: auto; } #settings h2 { margin: 0 0 7px; font-size: 14px; font-weight: 650; color: #c3c5c9; }
-#garage { position: absolute; inset: 0; z-index: 2; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: calc(var(--t) + 4px) calc(var(--r) + 64px) var(--b) calc(var(--l) + 8px); background: rgba(9, 10, 12, .95); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 44vw), 1fr)); gap: 12px; align-content: start; }
+#garage { position: absolute; inset: 0; z-index: 2; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: calc(var(--t) + 4px) calc(var(--r) + 64px) var(--b) calc(var(--l) + 8px); background: rgba(9, 10, 12, .95); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 44vw), 1fr)); gap: 12px; align-content: start; grid-auto-rows: max-content; }
 #garage button { padding: 0 0 9px; border: 3px solid transparent; border-radius: 14px; background: #1b1e23; overflow: hidden; text-align: left; } #garage .on { border-color: var(--fg); } #garage img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #15181c; } #garage b { display: block; margin: 8px 10px 1px; font-size: 15px; } #garage small { display: block; margin: 0 10px; font-size: 12.5px; color: #c3c5c9; } #garage .locked img { filter: grayscale(1) brightness(.5); } #garage .locked b::before { content: '🔒 '; font-size: .85em; } #garage .locked b { color: #b9bcc1; }
 /* banii și ecranul „Modifică”: lista stă în dreapta, mașina se vede în stânga */
 #money { position: absolute; top: var(--t); right: calc(var(--r) + 60px); z-index: 1; margin: 0; min-height: 50px; padding: 0 16px; display: flex; align-items: center; border-radius: 25px; background: var(--glass); color: #ffc24a; font-weight: 750; font-variant-numeric: tabular-nums; }
@@ -133,7 +138,7 @@ h1 { position: absolute; left: calc(var(--l) + 6px); top: calc(var(--t) + 4px); 
 #rotate { position: fixed; inset: 0; display: none; place-content: center; text-align: center; background: rgba(9, 10, 12, .93); font-size: 18px; } #rotate div { font-size: 54px; }
 @media (orientation: portrait) { .is-touch.playing #rotate { display: grid; } #home { flex-direction: column; align-items: stretch; } #maps button { flex: 1 1 40%; width: auto; } #garage { padding: calc(var(--t) + 64px) var(--r) var(--b) var(--l); } #shop { top: 40%; left: 0; width: auto; padding-left: var(--l); border-radius: 18px 18px 0 0; } #shop header { margin-left: calc(-1 * var(--l)); padding: 14px var(--r) 8px var(--l); } #money { top: calc(var(--t) + 58px); right: var(--r); } h1 { font-size: min(8.1vw, 60px); top: calc(var(--t) + 10px); } #maps img { aspect-ratio: 16 / 7; } #go { width: 100%; } #settings { padding: calc(var(--t) + 64px) var(--r) var(--b) var(--l); } #settings > .half { grid-column: 1 / -1; } #paints { gap: 14px; } }
 @media (max-height: 430px) { #map { width: 96px; height: 80px; } #street { top: calc(var(--t) + 83px); width: 120px; right: calc(var(--r) - 12px); font-size: 12px; } .pad { width: 66px; height: 88px; font-size: 12px; } .is-touch #dash { right: calc(var(--r) + 104px); width: 88px; height: 76px; } .is-touch #gear { margin-top: 12px; font-size: 15px; } .is-touch #kmh { font-size: 26px; } .is-touch #dash small { display: none; } }
-@media (max-height: 430px) { #arrows .pad { width: 84px; height: 92px; } .pad[data-pad=gas], .pad[data-pad=brake] { width: 76px; height: 92px; } #run { right: calc(var(--r) + 176px); width: 80px; height: 80px; } }
+@media (max-height: 430px) { #arrows .pad { width: 84px; height: 92px; } #arrows .pad[data-pad=hand] { width: 108px; height: 46px; margin-left: -54px; } .pad[data-pad=gas], .pad[data-pad=brake] { width: 76px; height: 92px; } #run { right: calc(var(--r) + 176px); width: 80px; height: 80px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* noaptea, din habitaclu, se citesc ceasurile mașinii, nu cele de pe ecran */
@@ -142,4 +147,5 @@ h1 { position: absolute; left: calc(var(--l) + 6px); top: calc(var(--t) + 4px); 
 .is-touch.driving #msg { margin-top: 34px; }
 .night.cockpit .pad { opacity: .6; }
 /* ferestre foarte joase: iPhone pe orizontală, cu barele browserului vizibile */
-@media (max-height: 330px) and (orientation: landscape) { #settings { gap: 9px 20px; } #settings h2 { margin-bottom: 4px; font-size: 13px; } #paints button { width: 40px; height: 40px; } .seg button { min-height: 40px; } #maps button { width: clamp(150px, 27vw, 200px); } #maps img { aspect-ratio: 16 / 7.4; } #story { gap: 6px; } #go { gap: 7px; } #carbtn img { width: 62px; } #play { height: 64px; } .round { width: 44px; height: 44px; } #ios { font-size: 12px; } .credit { font-size: 10.5px; } #arrows .pad, .pad, .pad[data-pad=gas], .pad[data-pad=brake] { height: 78px; } #run { width: 70px; height: 70px; } }
+@media (max-height: 330px) and (orientation: landscape) { #duonote { position: fixed; top: calc(var(--t) + 48px); left: var(--l); max-width: 60vw; text-align: left; } #settings { gap: 9px 20px; } #settings h2 { margin-bottom: 4px; font-size: 13px; } #paints button { width: 40px; height: 40px; } .seg button { min-height: 40px; } #maps button { width: clamp(150px, 27vw, 200px); } #maps img { aspect-ratio: 16 / 7.4; } #story { gap: 6px; } #go { gap: 7px; } #carbtn img { width: 62px; } #play { height: 64px; } .round { width: 44px; height: 44px; } #ios { font-size: 12px; } .credit { font-size: 10.5px; } #arrows .pad, .pad, .pad[data-pad=gas], .pad[data-pad=brake] { height: 78px; } #run { width: 70px; height: 70px; } }
+@media (max-height: 295px) and (orientation: landscape) { #money { right: calc(var(--r) + max(200px, 27vw) + 12px); } #carbtn { margin-right: 52px; min-height: 44px; padding-left: 12px; } #carbtn img { display: none; } }

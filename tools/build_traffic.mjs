@@ -1,24 +1,24 @@
 // Pregătește mașinile din trafic: versiuni ușoare ale modelelor reale din joc (assets/<model>/car.bin), fără interior.
-// Rulare: node tools/build_traffic.mjs <folder cu modelele> <folder cu node_modules/meshoptimizer>   Ieșire: assets/trafic/cars.bin
+// Rulare: node tools/build_traffic.mjs assets <folder cu node_modules/meshoptimizer>   Ieșire: assets/trafic/cars.bin
 // Format: u32 lungimea antetului, antet JSON, apoi pentru fiecare model și nivel: poziții i16×4 (al patrulea: felul suprafeței), normale i8×4, culori u8×4, indici u16.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [, , SRC, LIB] = process.argv, { MeshoptSimplifier: S } = await import(pathToFileURL(path.join(LIB, 'node_modules/meshoptimizer/index.js'))); await S.ready;
+const [, , SRC, LIB] = process.argv, { MeshoptSimplifier: S } = await import(pathToFileURL(path.resolve(LIB, 'node_modules/meshoptimizer/index.js'))); await S.ready;
 const OUT = path.join(import.meta.dirname, '../assets/trafic'); fs.mkdirSync(OUT, { recursive: true });
 const SCALE = 13000, KIND = { paint: 0, trim: 1, glass: 2, front: 3, rear: 4, wheel: 5, rim: 6 };
 // ampatament, ecartament, raza roții; `both`: ușa din dreapta lipsește din caroserie, deci e oglindită cea din stânga
 const CARS = {
-  golf4: { dir: 'golf4', wb: 2.515, tf: 1.466, tr: 1.466, r: 0.321 }, e46: { dir: 'e46', wb: 2.725, tf: 1.513, tr: 1.513, r: 0.3265 },
-  e36: { dir: 'e36', wb: 2.7, tf: 1.408, tr: 1.421, r: 0.31 }, e90: { dir: 'e90', wb: 2.76, tf: 1.5, tr: 1.513, r: 0.317 }, m3: { dir: 'm3', wb: 2.59, tf: 1.41, tr: 1.42, r: 0.311, both: true },
+  golf4: { dir: 'golf4', wb: 2.515, tf: 1.466, tr: 1.466, r: 0.321 }, e46: { dir: 'e46', wb: 2.725, tf: 1.513, tr: 1.513, r: 0.3265 }, e36: { dir: 'e36', wb: 2.7, tf: 1.42, tr: 1.452, r: 0.3235 },
+  e90: { dir: 'e90', wb: 2.762, tf: 1.49, tr: 1.49, r: 0.318 }, a4: { dir: 'a4', wb: 2.65, tf: 1.514, tr: 1.514, r: 0.32 }, f30: { dir: 'f30', wb: 2.81, tf: 1.544, tr: 1.58, r: 0.34 }, m3: { dir: 'car', wb: 2.59, tf: 1.41, tr: 1.42, r: 0.311, both: true },
 };
 const LEVELS = [{ tris: 4200, err: 0.01, w: 0.25, turns: 5 }, { tris: 900, err: 0.03, w: 0.08, turns: 2 }];
 /** Ce devine fiecare material: felul suprafeței și culoarea (liniară); null = nu se vede din stradă. */
 const LOOK = {
   paint: ['paint', [1, 1, 1]], plastic: ['trim', [0.018, 0.018, 0.02]], blackout: ['trim', [0.004, 0.004, 0.004]], chrome: ['trim', [0.55, 0.56, 0.57]], windows: ['glass', [0.012, 0.016, 0.018]], mesh: ['trim', [0.01, 0.01, 0.01]], grille: ['trim', [0.01, 0.01, 0.01]],
   lamp: ['front', [0.75, 0.77, 0.8]], lamphi: ['front', [0.5, 0.52, 0.55]], lens: ['front', [0.55, 0.58, 0.62]], amber: ['trim', [0.7, 0.2, 0.02]], tail: ['rear', [0.32, 0.008, 0.008]], tail2: ['rear', [0.5, 0.12, 0.02]], tailw: ['trim', [0.55, 0.5, 0.48]], red: ['trim', [0.4, 0.01, 0.01]],
-  side_mirror: ['glass', [0.05, 0.06, 0.07]], rim: ['rim', [0.42, 0.43, 0.45]], rimback: ['wheel', [0.01, 0.01, 0.01]], tire: ['wheel', [0.013, 0.013, 0.014]],
+  piano: ['trim', [0.008, 0.008, 0.009]], side_mirror: ['glass', [0.05, 0.06, 0.07]], rim: ['rim', [0.42, 0.43, 0.45]], rimback: ['wheel', [0.01, 0.01, 0.01]], tire: ['wheel', [0.013, 0.013, 0.014]],
 };
 
 function read(dir) {

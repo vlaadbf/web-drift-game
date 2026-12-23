@@ -2,9 +2,52 @@
 // ambreiaj, cutie și diferențial blocat pe spate. Datele fiecărei mașini sunt în SPECS. Fără dependențe, deci se poate testa în Node.
 const G = 9.81, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, smooth = (x) => x * x * (3 - 2 * x), PI = Math.PI;
 
+// drive: 'fwd' = tracțiune față, cu diferențial deschis; fără el, tracțiune spate. tone: turația la care cântă înregistrarea (6 cilindri) față de cea a motorului
 // susp: suspensie de drift, arcuri în N/m (față, spate), amortizoare în N·s/m la comprimare și la revenire
 // torque: cuplu la sarcină plină (Nm), înmulțit cu power; turbo: cât din cuplu vine doar când turbinele au presiune
+/** Mașinile de stradă: cuplul din fișa tehnică e măsurat la volantă, deci peste el se adaugă frecarea pe care o scade modelul motorului. */
+const net = (list) => list.map(([rpm, nm]) => [rpm, nm && nm + 14 + rpm * 0.0058]);
+/** Suspensie de serie: mai moale și cu mai mult ruliu decât la mașinile pregătite de drift. front: cât din greutate stă pe față. */
+const street = (mass, front = 0.5, firm = 1) => { const k = mass / 1240 * firm; return { mass: mass * 0.885, Ix: mass * 0.34, Iy: mass * 1.27, k: [36500 * front * k, 36500 * (1 - front) * k], bar: [10500 * k, 5600 * k], bump: 1650 * k, rebound: 2750 * k, travel: 0.075, droop: 0.085, stop: 150000 * k, anti: 0.22 }; };
+const SIX = [-3.99, 0, 3.36, 2.09, 1.47, 1.1, 0.87, 0.73]; // cutia VW 02Q; treptele 5 și 6 au alt grup final, aici sunt aduse la același
+
 export const SPECS = {
+  golf4: { // 1.8 T 20V de serie: 150 CP la 5700, 210 Nm la 1750
+    mass: 1345, inertia: 1950, a: 1.0, b: 1.515, h: 0.52, tf: 0.733, tr: 0.733, R: 0.321, drive: 'fwd', tone: 2 / 3,
+    gears: [-3.06, 0, 3.3, 1.94, 1.31, 1.03, 0.84], final: 3.94, clutch: 420, bite: 1300,
+    idle: 820, redline: 6500, Ie: 0.17, Iaxle: 2.1, Ifw: 1.25, maxSteer: 0.62, power: 1.08, turbo: 0.3, help: 1, tc: 0.35,
+    susp: street(1345, 0.6), torque: net([[0, 0], [500, 90], [1000, 135], [1750, 210], [4600, 210], [5700, 185], [6300, 158], [6800, 90], [7100, 0]]),
+  },
+  e46: { // 320i, M54B22 de serie: 170 CP la 6100, 210 Nm la 3500
+    mass: 1465, inertia: 2150, a: 1.35, b: 1.375, h: 0.49, tf: 0.757, tr: 0.757, R: 0.3265,
+    gears: [-3.75, 0, 4.23, 2.52, 1.66, 1.22, 1.0], final: 3.46, clutch: 440, bite: 1300,
+    idle: 750, redline: 6500, Ie: 0.17, Iaxle: 2.6, Ifw: 1.15, maxSteer: 0.76, power: 1.08, turbo: 0, help: 1.05, tc: 0.25,
+    susp: street(1465, 0.5, 1.05), torque: net([[0, 0], [500, 90], [1000, 148], [2000, 182], [3000, 204], [3500, 210], [4500, 207], [5500, 203], [6100, 196], [6500, 178], [6900, 90], [7200, 0]]),
+  },
+  e36: { // 328i, M52B28 de serie: 193 CP la 5300, 280 Nm la 3950
+    mass: 1470, inertia: 2100, a: 1.34, b: 1.36, h: 0.48, tf: 0.71, tr: 0.726, R: 0.3235,
+    gears: [-3.75, 0, 4.2, 2.49, 1.66, 1.24, 1.0], final: 2.93, clutch: 520, bite: 1200,
+    idle: 750, redline: 6500, Ie: 0.17, Iaxle: 2.6, Ifw: 1.15, maxSteer: 0.8, power: 1.05, turbo: 0, help: 1.05, tc: 0.22,
+    susp: street(1470, 0.5, 1.12), torque: net([[0, 0], [500, 110], [1000, 185], [2000, 242], [3000, 268], [3950, 280], [4800, 268], [5300, 256], [6000, 218], [6500, 186], [6900, 90], [7200, 0]]),
+  },
+  e90: { // 325i cu motorul N53 de 3 litri: 218 CP la 6100, 270 Nm la 2400–4200
+    mass: 1580, inertia: 2450, a: 1.36, b: 1.402, h: 0.49, tf: 0.745, tr: 0.745, R: 0.318,
+    gears: [-3.93, 0, 4.35, 2.5, 1.66, 1.23, 1.0, 0.85], final: 3.23, clutch: 560, bite: 1200,
+    idle: 700, redline: 7000, Ie: 0.17, Iaxle: 2.7, Ifw: 1.2, maxSteer: 0.76, power: 1.12, turbo: 0, help: 1.1, tc: 0.25,
+    susp: street(1580, 0.5, 1.12), torque: net([[0, 0], [500, 120], [1000, 205], [1700, 250], [2400, 270], [4200, 270], [5000, 263], [6100, 251], [6700, 226], [7100, 120], [7400, 0]]),
+  },
+  a4: { // 1.8 T de serie: 150 CP la 5700, 210 Nm la 1750
+    mass: 1420, inertia: 2250, a: 1.12, b: 1.53, h: 0.5, tf: 0.757, tr: 0.757, R: 0.32, drive: 'fwd', tone: 2 / 3,
+    gears: [-3.44, 0, 3.78, 2.18, 1.43, 1.03, 0.84], final: 3.85, clutch: 420, bite: 1300,
+    idle: 820, redline: 6500, Ie: 0.17, Iaxle: 2.1, Ifw: 1.25, maxSteer: 0.62, power: 1.08, turbo: 0.3, help: 1, tc: 0.35,
+    susp: street(1420, 0.6), torque: net([[0, 0], [500, 90], [1000, 135], [1750, 210], [4600, 210], [5700, 185], [6300, 158], [6800, 90], [7100, 0]]),
+  },
+  f30: { // 328i, N20 de 2 litri cu turbină: 245 CP la 5000–6500, 350 Nm la 1250–4800
+    mass: 1505, inertia: 2380, a: 1.39, b: 1.42, h: 0.48, tf: 0.772, tr: 0.79, R: 0.34, tone: 2 / 3,
+    gears: [-3.73, 0, 4.11, 2.32, 1.54, 1.18, 1.0, 0.85], final: 3.23, clutch: 680, bite: 1300,
+    idle: 750, redline: 7000, Ie: 0.17, Iaxle: 2.8, Ifw: 1.25, maxSteer: 0.76, power: 1.05, turbo: 0.3, help: 1.15, tc: 0.25,
+    susp: street(1505, 0.5, 1.18), torque: net([[0, 0], [500, 130], [1000, 230], [1400, 350], [4800, 350], [5500, 313], [6500, 264], [7000, 215], [7200, 110], [7500, 0]]),
+  },
   m3: { // M20B25 de serie are 226 Nm și 171 CP; cutie Getrag cu 5 trepte
     mass: 1240, inertia: 1750, a: 1.24, b: 1.33, h: 0.47, tf: 0.705, tr: 0.71, R: 0.311,
     gears: [-3.46, 0, 3.83, 2.2, 1.4, 1.0, 0.81], final: 3.91, clutch: 520, bite: 800,
@@ -66,9 +109,13 @@ export class CarPhysics {
     if (g === this.gear || this.shiftT > 0) return false;
     if (g === 0 && this.vx > 2.5) return false;
     // protecție la supraturare când retrogradezi
-    if (d < 0 && g > 1 && Math.abs(this.wr * this.spec.gears[g] * this.spec.final) * 9.55 > this.spec.redline + 700) return false;
+    if (d < 0 && g > 1 && Math.abs(this.wd * this.spec.gears[g] * this.spec.final) * 9.55 > this.spec.redline + 700) return false;
     this.gear = g; this.shiftT = g === 1 ? 0.05 : this.spec.shift || 0.2; this.sinceShift = 0; return true;
   }
+
+  /** Turația roților motoare; tonul la care se aude motorul. */
+  get wd() { return this.spec.drive === 'fwd' ? (this.wf[0] + this.wf[1]) / 2 : this.wr; }
+  get tone() { return this.spec.tone || 1; }
 
   /** c: { steer -1..1 (stânga +), throttle, brake, hand, clutch } */
   step(dt, c) {
@@ -99,7 +146,7 @@ export class CarPhysics {
   /** Asistența la drift. Mașina ține drumul până când driftul e cerut (frână de mână sau ambreiaj);
    *  din acel moment volanul cere un unghi, iar contravirajul și accelerația îl țin, ca un pilot bun. */
   helm(dt, c, target, spd) {
-    const S = this.spec, W = this.wheels, slip = Math.max(W[2].slip, W[3].slip);
+    const S = this.spec, W = this.wheels, fwd = S.drive === 'fwd', slip = fwd ? Math.max(W[0].slip, W[1].slip) : Math.max(W[2].slip, W[3].slip);
     // la viteză mică, un viraj strâns arată și el ca o derapare; acolo contează doar cât alunecă roțile din spate
     const slide = lerp(Math.abs(Math.atan2(this.vy - this.r * S.b, Math.max(this.vx, 0.5))), Math.abs(this.beta), clamp((spd - 5) / 4, 0, 1));
     if (this.vx > 3 && (this.hand > 0.3 || c.clutch && this.throttle > 0.3 && Math.abs(c.steer) > 0.3)) { this.drift = 1; this.driftT = 0.9; } else if (slide > 0.4 && this.vx > 3) { this.drift = 1; this.driftT = Math.max(this.driftT, 0.2); }
@@ -107,7 +154,7 @@ export class CarPhysics {
     const dir = Math.abs(this.beta) > 0.06 ? -Math.sign(this.beta) : Math.sign(c.steer);
     let limit = 1.15;
     if (this.drift && this.vx > 1) {
-      const gas = (0.35 + 0.65 * Math.max(this.throttle, this.hand)) * (this.hand > 0.3 ? 1 : lerp(0.35, 1, clamp((spd - 5) / 5, 0, 1))); // la viteză mică cere mai puțin unghi, ca mașina să prindă viteză
+      const gas = (0.35 + 0.65 * Math.max(this.throttle, this.hand)) * (this.hand > 0.3 ? 1 : lerp(0.35, 1, clamp((spd - 5) / 5, 0, 1))) * (fwd && this.hand < 0.3 ? 0.2 : 1); // la viteză mică cere mai puțin unghi, ca mașina să prindă viteză
       // Unghiul cerut crește și scade lin, ca la un om. Fără săgeată, driftul se mai ține puțin din accelerație, apoi se stinge;
       // săgeata opusă îl micșorează întâi și abia apoi trece mașina pe partea cealaltă.
       const push = Math.abs(c.steer) > 0.15; this.hold = push || this.hand > 0.3 ? 1 : Math.max(0, this.hold - dt / 1.9);
@@ -137,7 +184,7 @@ export class CarPhysics {
     if (this.gear === 0) { if (c.throttle > 0.05 && c.brake < 0.1 && this.vx > -1.2) { this.gear = 2; this.shiftT = 0.15; } return; }
     if (this.gear === 1) { if (c.throttle > 0.03) { this.gear = 2; this.shiftT = 0.12; } return; }
     if (this.sinceShift < 0.55 || this.hand > 0.2) return;
-    const at = (g) => Math.abs(this.wr) * S.gears[g] * S.final * 9.55;
+    const at = (g) => Math.abs(this.wd) * S.gears[g] * S.final * 9.55;
     const sliding = Math.abs(this.beta) > 0.17, ground = Math.max(0, this.vx) / S.R * 9.55 * S.final;
     if (rpm > S.redline - 350 && this.gear < S.gears.length - 1 && (!sliding || ground * S.gears[this.gear + 1] > 3000)) this.shift(1);
     else if (this.gear > 2 && (this.gear > 3 || this.vx < 5) && at(this.gear) < (this.throttle > 0.7 ? 3300 : 2100) && at(this.gear - 1) < S.redline - 1000 && ground * S.gears[this.gear - 1] < S.redline - 800) this.shift(-1);
@@ -146,10 +193,10 @@ export class CarPhysics {
   sub(dt, c) {
     const S = this.spec, W = this.wheels, sinS = Math.sin(this.steer), cosS = Math.cos(this.steer);
     const m = S.mass, km = m / 1240, kj = S.inertia / 1750 * S.help; // reglajele asistenței sunt făcute pe E30, restul mașinilor le primesc după greutate
-    let FX = 0, FY = 0, scrub = 0, MZ = 0, axleT = 0, axleK = 0;
+    let FX = 0, FY = 0, scrub = 0, MZ = 0, axleT = 0, axleK = 0; const fwd = S.drive === 'fwd', Iw = [0, 0], bf = [0, 0];
     const brakeF = this.brake * 2100 * km, brakeR = this.brake * 1150 * km + this.hand * 3400 * km;
 
-    const open = this.assist && !this.drift && this.hand < 0.05 ? clamp((7 - this.speed) / 4, 0, 1) : 0; // la viteză mică diferențialul lasă roata din exterior să meargă mai repede, altfel cele două se frânează între ele
+    const open = fwd ? 1 : this.assist && !this.drift && this.hand < 0.05 ? clamp((7 - this.speed) / 4, 0, 1) : 0; // la viteză mică diferențialul lasă roata din exterior să meargă mai repede, altfel cele două se frânează între ele
     for (let i = 0; i < 4; i++) {
       const w = W[i], front = i < 2, pa = front ? S.a : -S.b, pb = (i % 2 ? -1 : 1) * (front ? S.tf : S.tr);
       const sinH = Math.sin(this.h), cosH = Math.cos(this.h);
@@ -171,7 +218,7 @@ export class CarPhysics {
       const rr = -ROLL[w.surf] * Fz * clamp(vl, -1, 1);
       if (front) {
         let T = -fx * S.R; const I = S.Ifw + dt * K; let nw = om + T * dt / I;
-        const bt = brakeF * dt / I / 2; nw = Math.abs(nw) < bt ? 0 : nw - Math.sign(nw) * bt; this.wf[i] = nw;
+        const bt = brakeF * dt / I / 2; Iw[i] = I; bf[i] = bt; if (!fwd) nw = Math.abs(nw) < bt ? 0 : nw - Math.sign(nw) * bt; this.wf[i] = nw; // la tracțiunea față, frâna vine după motor
         fx += rr;
         const bx = fx * cosS - fy * sinS, by = fx * sinS + fy * cosS; FX += bx; FY += by; scrub += Math.max(0, Math.abs(fy) * Math.abs(sinS)); MZ += pa * by - pb * bx;
       } else { axleT -= fx * S.R; axleK += K; fx += rr; FX += fx; FY += fy; MZ += pa * fy - pb * fx; }
@@ -192,17 +239,19 @@ export class CarPhysics {
     if (this.engine === 'crank') this.we += (26 + 7 * Math.sin(this.crank * 34) - this.we) * Math.min(1, dt * 14);
     else { this.we += (Te - (this.we > 0 ? fr : 0)) / S.Ie * dt; this.we = Math.max(0, this.we); }
 
-    const Ia = S.Iaxle + dt * axleK; let wr = this.wr + axleT * dt / Ia;
+    const Ir = S.Iaxle + dt * axleK; let wr = this.wr + axleT * dt / Ir, wd = fwd ? this.wd : wr;
+    const Ia = fwd ? 4 / (1 / Iw[0] + 1 / Iw[1]) : Ir; // diferențialul deschis împarte cuplul egal la cele două roți din față
     const ratio = S.gears[this.gear] * S.final;
     let eng = this.gear === 1 || this.shiftT > 0 || c.clutch ? 0 : 1;
     if (this.hand > 0.3) eng = 0; // șoferul apasă ambreiajul odată cu frâna de mână
-    if (run && eng) { const sync = Math.abs(wr * ratio) * 9.55; if (sync < S.bite + 500) eng *= clamp((rpm - S.bite) / 1500, 0, 1) * clamp(0.25 + this.throttle, 0, 1); }
+    if (run && eng) { const sync = Math.abs(wd * ratio) * 9.55; if (sync < S.bite + 500) eng *= clamp((rpm - S.bite) / 1500, 0, 1) * clamp(0.25 + this.throttle, 0, 1); }
     this.clutch = eng;
     if (eng > 0 && ratio) {
-      const cap = S.clutch * eng, e = this.we - wr * ratio, J = clamp(e / (1 / S.Ie + ratio * ratio / Ia), -cap * dt, cap * dt);
-      if (this.engine !== 'crank') { this.we = Math.max(0, this.we - J / S.Ie); wr += J * ratio * 0.93 / Ia; }
+      const cap = S.clutch * eng, e = this.we - wd * ratio, J = clamp(e / (1 / S.Ie + ratio * ratio / Ia), -cap * dt, cap * dt);
+      if (this.engine !== 'crank') { this.we = Math.max(0, this.we - J / S.Ie); const T = J * ratio * 0.93; if (fwd) for (const i of [0, 1]) this.wf[i] += T / 2 / Iw[i]; else wr += T / Ia; }
     }
-    const bt = brakeR * dt / Ia; this.wr = Math.abs(wr) < bt ? 0 : wr - Math.sign(wr) * bt;
+    if (fwd) for (const i of [0, 1]) { const w = this.wf[i]; this.wf[i] = Math.abs(w) < bf[i] ? 0 : w - Math.sign(w) * bf[i]; }
+    const bt = brakeR * dt / Ir; this.wr = Math.abs(wr) < bt ? 0 : wr - Math.sign(wr) * bt;
 
     const v = this.speed; FX -= 0.42 * this.vx * v; FY -= 0.9 * this.vy * v;
     if (this.assist && this.vx > 2) { // corecție mică de direcție, cât ar face un pilot cu greutatea și cu frâna

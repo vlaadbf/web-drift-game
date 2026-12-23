@@ -23,7 +23,7 @@ Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)`. Pe
 | Mers / condus | WASD sau săgeți | săgeți pe ecran |
 | Urcă, coboară | F | „Urcă în mașină”, iar din mașină butonul cu ușă, sus în stânga |
 | Pornește motorul | G | START |
-| Frână de mână | Space | pedala roșie |
+| Frână de mână | Space | maneta de deasupra săgeților; aluneci pe ea de pe o săgeată ca să și virezi |
 | Cameră (spate, interior, capotă, orbită) | C | butonul cu aparat foto |
 | Ambreiaj | V | |
 | Harta județului | M | atingi harta mică |
@@ -35,9 +35,9 @@ Merge și cu gamepad.
 
 Pe ecranul de start alegi cursa la care ai ajuns sau plimbarea liberă, apoi apeși JOACĂ. La curse ești deja la volan; la plimbarea liberă mergi până la mașină, te urci și pornești motorul. Mașinile câștigate sunt în garaj, unde se vede și de la cine se câștigă celelalte. Culoarea mașinii, vremea și sunetul sunt sub butonul din dreapta sus. Grafica are o singură treaptă, cea mare; rezoluția se reglează singură dacă telefonul nu ține pasul.
 
-## Joc în doi
+## Joc cu prietenii
 
-Pe ecranul de start apeși „Joacă în doi” și trimiți linkul. Cine îl deschide intră în aceeași sesiune, pe aceeași hartă; dacă unul schimbă harta sau vremea, celălalt îl urmează. Intră cel mult doi. La drag, prietenul ia locul adversarului; în Constanța, traficul e separat pe fiecare telefon.
+Pe ecranul de start îți scrii numele, apeși „Joacă cu prietenii” și trimiți linkul. Cine îl deschide intră în aceeași sesiune, pe aceeași hartă; dacă unul schimbă harta sau vremea, ceilalți îl urmează. Încap cel mult șase. Numele se vede deasupra omului și a mașinii. La drag pornesc toți la același verde, pe culoarul al doilea se vede un singur prieten, iar la final apare clasamentul. În Constanța, traficul e separat pe fiecare telefon.
 
 Nu există server propriu. Jucătorii se găsesc prin două brokere MQTT publice și gratuite (EMQX și HiveMQ, adresele sunt în `src/net.js`), apoi telefoanele vorbesc direct, prin WebRTC. Dacă rețeaua nu permite legătura directă, pozițiile trec prin broker, de zece ori pe secundă. Ce trece prin broker e criptat cu secretul din link. Brokerele publice sunt făcute pentru teste și nu promit că merg mereu; dacă jocul ajunge să fie folosit mult, trebuie înlocuite cu unul propriu.
 
@@ -53,17 +53,25 @@ Locurile, cursele, adversarii și replicile lor sunt în `src/story.js`; o curs�
 
 Driftul aduce un leu la fiecare 25 de puncte, iar o cursă câștigată de la 15 bastoane în sus (jumătate la revanșe și cu un prieten; 250 de lei dacă pierzi). Până la 99 sunt lei, suta e un baston. Sumele, prețurile și efectul pieselor sunt în `src/tuning.js`: motor, cauciucuri, suspensie, cutie și greutate, în câte trei trepte, plus jante, geamuri și eleron. Piesele se cumpără separat pentru fiecare mașină și schimbă doar mașina jucătorului; `SPECS` și adversarii rămân neatinși.
 
+## Cursa cu viraje și driftul
+
+Pe străzile acelorași locuri. La cursă, adversarul conduce singur pe traseu, frânează înainte de curbe și te ocolește; câștigă cine ajunge primul. La drift ai un punctaj de bătut până la sosire: contează unghiul, viteza și cât ții driftul fără pauză, iar punctele vin doar cât înaintezi pe traseu. Panourile roșii cu săgeți și linia galbenă de pe hartă arată drumul, iar butonul ↺ te pune înapoi pe traseu.
+
 ## Structură
 
 - `src/car.js` – mașinile: dimensiunile fiecăreia sunt în `CARS`; încarcă modelul din `assets/car/` (E30) sau `assets/r34/` și adaugă interiorul, luminile și ștergătoarele
 - `tools/build_car.py`, `tools/build_r34.py` – pregătesc modelele mașinilor pentru web
 - `src/r34.js` – interiorul lui R34: bord, ceasuri, ecranul multifuncțional cu date vii, consolă, scaune, uși și volan
+- `src/fleet.js` – mașinile de stradă din poveste: dimensiuni, vopsele și cum arată habitaclul fiecăreia; o mașină nouă înseamnă o intrare aici, una în `SPECS` și un model în `assets/<id>/`
+- `src/street.js` – habitaclul lor, făcut din aceleași piese după descrierea din `fleet.js`
+- `tools/build_cars.mjs` – pregătește modelele lor: separă roțile și ușa șoferului, simplifică și comprimă
 - `src/physics.js` – datele fiecărei mașini (`SPECS`), anvelope, motor, ambreiaj, cutie, transfer de greutate; nu depinde de grafică
 - `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
 - `src/maps.js` – locurile: harta, locul de pornire, linia de start
 - `src/tuning.js`, `src/shop.js`, `src/looks.js` – banii și piesele; ecranul „Modifică mașina”; cum arată piesele pe mașină
 - `src/story.js` – povestea: locuri, curse, premii, ce s-a câștigat
 - `src/drag.js`, `src/strip.js` – cursa de drag: regulile, semaforul, adversarul și rezultatul; linia de start, sosirea, gardurile și publicul
+- `src/route.js`, `src/tour.js` – cursa cu viraje și driftul: traseul, șoferul calculatorului, regulile și punctele; adversarul, afișajul și clasamentul. Traseele sunt în `src/maps.js`
 - `tools/build_races.py` – generează locurile curselor, `assets/city/{topraisar,agigea,industriala,mamaia}.json`; le desenează tot `src/city.js`
 - `src/city.js` – județul și locurile curselor: totul se construiește pe pătrate de 128 m în jurul jucătorului (drumuri, poduri, marcaje, clădiri, copaci, ape, coliziuni). Județul e tăiat în 1.809 careuri de 2 km (`assets/judet/`, generate de `tools/build_judet.py`), care se descarcă pe măsură ce te apropii; cine joacă fără internet are doar zonele prin care a mai trecut
 - `src/countryside.js`, `src/horizon.js` – poduri, căi ferate, garduri, semne de circulație, stâlpi electrici, vii; câmpul, orizontul și turbinele eoliene
@@ -75,12 +83,13 @@ Driftul aduce un leu la fiecare 25 de puncte, iar o cursă câștigată de la 15
 - `src/fx.js`, `src/film.js` – fum, urme, ninsoare; aer luminat de faruri, umbre de contact, mișcare estompată, claritate și granulație
 - `src/audio.js` – motorul din înregistrări reale (`assets/sound/motor.mp3`), restul sunetelor sintetizate
 - `src/main.js` – bucla jocului, camere, meniu, punctaj
-- `src/net.js` – legătura în doi: găsire prin MQTT, WebRTC, rezerva prin broker
-- `src/duo.js` – mașina și omul prietenului: mișcare lină din pachete, urme, fum, sunet, ciocniri
+- `src/net.js` – legătura dintre jucători: găsire prin MQTT, WebRTC, rezerva prin broker
+- `src/friends.js` – camera comună, numele, invitația, locul de pornire
+- `src/duo.js` – mașina și omul unui prieten: mișcare lină din pachete, urme, fum, sunet, ciocniri
 - `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
 
 Harta județului și locurile curselor: drumurile, podurile, clădirile, apele, pădurile, viile, liniile electrice, turbinele și o parte din semne vin din [Overture Maps](https://docs.overturemaps.org/attribution/) (ediția 2026-12-16), adică © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licență ODbL, plus amprente de clădiri din Esri Community Maps și Microsoft ML Buildings. Relieful vine din Terrain Tiles, netezit și cu panta străzilor limitată. Înălțimea clădirilor e cea reală doar unde e trecut numărul de etaje; în rest e estimată după tipul clădirii. Culorile, vitrinele, ogoarele, gardurile, mașinile parcate, cele mai multe semne și cei mai mulți stâlpi și copaci sunt așezați automat, iar înălțimea podurilor e calculată. Limitele cartierelor sunt aproximative.
 
 Sunetul motorului este făcut din trei înregistrări reale de pe Freesound, toate cu licență CC0: [„Bmw E60”](https://freesound.org/s/718130/) de C-R-I-X-U-S (mersul), [„Car Starting and Accelerating”](https://freesound.org/s/433584/) de jackthemurray (pornirea și ralantiul, la eșapament) și [„engine start BMW 320 VG91”](https://freesound.org/s/57939/) de joanfelipsound (electromotorul). Au fost aduse la turație constantă, egalizate și tăiate în bucle; turația buclelor este recalculată pentru un motor cu 6 cilindri.
 
-Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`). Texturile din `assets/` (cer, asfalt, zăpadă, iarbă, frunze, scoarță) sunt prelucrate din fotografii [Poly Haven](https://polyhaven.com), licență CC0. Caroseria și roțile sunt adaptate după [„[FREE] BMW M3 E30”](https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422) de [TinoD2](https://sketchfab.com/TinoD2), licență [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modificat: separat pe piese, comprimat, cu alte materiale). Skyline-ul este adaptat după [„Nissan Skyline R34 GT-R”](https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c) de [Lexyc16](https://sketchfab.com/Lexyc16), aceeași licență [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modificat: separat pe piese, comprimat, cu alte materiale, frâne și interior). Mașinile din trafic sunt versiuni simplificate, sub aceeași licență, ale E30-ului și ale modelelor „Volkswagen Golf Mk4” și „BMW E90” de szymonpasterczyk734, [„BMW E46 MSport”](https://sketchfab.com/3d-models/bmw-e46-msport-614c2f1660474178a1d4717b7492d1c7) de Ricy și „BMW E36” de [TinoD2](https://sketchfab.com/TinoD2). Corpul, hainele și părul personajului și ale oamenilor de pe margine vin din [MakeHuman](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), ale cărui resurse grafice sunt CC0.
+Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`). Texturile din `assets/` (cer, asfalt, zăpadă, iarbă, frunze, scoarță) sunt prelucrate din fotografii [Poly Haven](https://polyhaven.com), licență CC0. Caroseria și roțile sunt adaptate după [„[FREE] BMW M3 E30”](https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422) de [TinoD2](https://sketchfab.com/TinoD2), licență [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modificat: separat pe piese, comprimat, cu alte materiale). Skyline-ul este adaptat după [„Nissan Skyline R34 GT-R”](https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c) de [Lexyc16](https://sketchfab.com/Lexyc16), aceeași licență [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modificat: separat pe piese, comprimat, cu alte materiale, frâne și interior). Mașinile din poveste sunt adaptate la fel, sub aceeași licență: [„Volkswagen Golf Mk4”](https://sketchfab.com/3d-models/volkswagen-golf-mk4-1619tdigtir32-95c8444ef4124a59b1b24cad4770b77a) de szymonpasterczyk734, [„BMW E46 MSport”](https://sketchfab.com/3d-models/bmw-e46-msport-614c2f1660474178a1d4717b7492d1c7) de Ricy, [„BMW E36 M3”](https://sketchfab.com/3d-models/bmw-e36-m3-762b90efd3dc413cb61c3e3c8097b8ac) de TinoD2, [„BMW 3 Series (E90)”](https://sketchfab.com/3d-models/bmw-3-series-e90-2004-2012-e14e0b434bfc4fa5ae28c10fe9379fb4) de szymonpasterczyk734, [„BMW 3 Series (F30)”](https://sketchfab.com/3d-models/bmw-3-series-f30-2011-2018-0a8cbfa6a5df46fdb836174feb712c28) de szymonpasterczyk și [„2000 Audi A4”](https://sketchfab.com/3d-models/2000-audi-a4-22f072849b6a409ebac3a0b13dbb099a) de tonielpro520; habitaclurile lor sunt desenate în cod. Mașinile din trafic sunt versiuni simplificate ale acelorași modele. Corpul, hainele și părul personajului și ale oamenilor de pe margine vin din [MakeHuman](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), ale cărui resurse grafice sunt CC0.

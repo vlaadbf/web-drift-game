@@ -48,7 +48,7 @@ export function createCity(renderer, Q, T, night, map, D) {
   const [HX, HZ] = D.half || [0, 0], BX = COUNTY ? 0 : -HX, BZ = COUNTY ? 0 : -HZ; // colțul pătratului (0, 0)
 
   /* ---------- careuri: 0 lipsă, 1 se descarcă, 2 se așază în indexuri, 3 gata ---------- */
-  const tiles = new Map(), chunks = new Map(), grid = new Map(), nodes = new Map(), names = new Map();
+  const tiles = new Map(), chunks = new Map(), grid = new Map(), nodes = new Map(), roads = [];
   const char = (i, j) => COUNTY ? D.grid[j - D.j0]?.[i - D.i0] || '.' : i || j ? '.' : 'x';
   const tileKey = (i, j) => (i + 500) * 1000 + j + 500, newTile = (i, j) => ({ i, j, x0: COUNTY ? i * TL : -HX, z0: COUNTY ? j * TL : -HZ, w: COUNTY ? TL : HX * 2, d: COUNTY ? TL : HZ * 2, state: 0, chunks: new Set(), cells: new Set(), nodes: new Set(), sea: [], coast: [] });
   let last = null; // aproape toate întrebările cad în același careu
@@ -79,7 +79,7 @@ export function createCity(renderer, Q, T, night, map, D) {
       const [a, b, k, w, one, name] = R, fl = COUNTY ? R[6] : 0; let P = line(R[COUNTY ? 8 : 6]), H = R[9]; { const n = P.length - 1, keep = P.map((p, i) => i === 0 || i === n || (Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) > 0.6 && Math.hypot(p[0] - P[n][0], p[1] - P[n][1]) > 0.6)); if (keep.includes(false)) { P = P.filter((_, i) => keep[i]); H = H?.filter((_, i) => keep[i]); } } // punctele lipite între ele ar da direcții false
       const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
       const r = { id: id + seed, a, b, k, w: w / 10, one, name: F.names[name], P, s, len: s[s.length - 1], t, open: !!(fl & 1), dirt: !!(fl & 8), bridge: !!(fl & 2), vl: COUNTY ? R[7] : 50, y: H && H.map((v) => v / 20 + 0.04) };
-      for (const q of b === a ? [a] : [a, b]) { let l = nodes.get(q); if (!l) nodes.set(q, l = []); l.push(r); t.nodes.add(q); }
+      if (!COUNTY) roads.push(r); for (const q of b === a ? [a] : [a, b]) { let l = nodes.get(q); if (!l) nodes.set(q, l = []); l.push(r); t.nodes.add(q); }
       for (let i = 1; i < P.length; i++) { const e = bounds([P[i - 1], P[i]]); spread(t, e, 24, 'roads', r); if (r.y) spread(t, e, 16, 'decks', r); } if (++n % 120 === 0) yield;
     }
     for (const [id, [st, fl, pts, lm]] of (F.buildings || []).entries()) { let P = line(pts); if (area(P) < 0) P.reverse(); const b = { id: id + seed, st, fl, lm, P, box: bounds(P), t }; spread(t, b.box, 45, 'near', b); into(t, b.box, 2.5, b); const i = Math.floor(((b.box[0] + b.box[1]) / 2 - BX) / CH), j = Math.floor(((b.box[2] + b.box[3]) / 2 - BZ) / CH), c = chunk(i, j, true); t.chunks.add(c); c.own.push(b); if (++n % 90 === 0) yield; }
@@ -162,7 +162,7 @@ export function createCity(renderer, Q, T, night, map, D) {
         .replace('#include <map_fragment>', `
         vec4 fq = texture2D(tField, (wq.xz+${(PAD + 0.5).toFixed(1)})/${FN}.), inf = texture2D(tInfo, (wq.xz+${PAD.toFixed(1)})/${FN}.); if(fq.g>0. && wq.y>wl+.32) discard;
         vec2 cq = clamp(wq.xz/128., 0., 1.); float wild = 1.-smoothstep(.04, .24, mix(mix(city.x,city.y,cq.x), mix(city.z,city.w,cq.x), cq.y));
-        ${night ? `vec4 fd = vec4(fq.r, fq.r, 0., 0.); ${map.strip ? CLEARED : NIGHT_SNOW} gSun = 1.; grs *= mix(1., .82, smoothstep(2.4,2.2,fq.a));`
+        ${night ? `vec4 fd = vec4(fq.r, fq.r, 0., 0.); ${map.strip || map.cleared ? CLEARED : NIGHT_SNOW} gSun = 1.; grs *= mix(1., .82, smoothstep(2.4,2.2,fq.a));`
     : `gSun = inf.r; float big = nn(wp*.07)*.6+nn(wp*.31)*.4, mid = nn(wp*1.7), aa = fwidth(fq.r)+.015; gAsp = 1.-smoothstep(-aa,aa,fq.r);
         vec4 a1 = texture2D(tAsp, wp*.36), a2 = texture2D(tAsp, wp.yx*.083+.3);
         vec3 asp = vec3(.104,.103,.101)*(.4+a1.r*1.0)*(.74+a2.r*.42)*(.8+big*.34);
@@ -432,7 +432,7 @@ export function createCity(renderer, Q, T, night, map, D) {
   if (COUNTY && !night) { sky.scale.setScalar(9); water.scale.setScalar(4); }
   const movers = [], NONE = { b: [], s: [], c: [] };
   return {
-    group, map, city: true, county: COUNTY, wall: 0, wallD, groundWall, grad, houseD, height: roadY, ground: height, track, deckAt, wild, zone, arrive, ready: (x, z) => !!chunkAt(x, z)?.F, places: D.places, tiles, fieldAt, surfaceAt, nearest, along, sky, lamps, headAt, sight, stream, chunkAt, active, nodes, settle, hooks, movers, solids: movers, fans: [],
+    group, map, city: true, county: COUNTY, wall: 0, wallD, groundWall, grad, houseD, height: roadY, ground: height, track, deckAt, wild, zone, arrive, ready: (x, z) => !!chunkAt(x, z)?.F, places: D.places, tiles, fieldAt, surfaceAt, nearest, along, sky, lamps, headAt, sight, stream, chunkAt, active, nodes, roads, settle, hooks, movers, solids: movers, fans: [],
     /** Obstacolele din jurul unui punct: dreptunghiuri (și mașinile din trafic) și cercuri. */
     around: (x, z) => { const l = onDeck ? NONE : cellAt(x, z) || NONE, y = roadY(x, z); return { boxes: movers.length ? l.s.concat(movers.filter((m) => (m.x - x) ** 2 + (m.z - z) ** 2 < 64 && Math.abs((m.y ?? y) - y) < 2.5)) : l.s, rounds: l.c }; },
     boxD, free: (x, z, m) => houseD(x, z) < -m, follow() { water.position.x = sky.position.x; water.position.z = sky.position.z; mills?.update(sky.position); },
