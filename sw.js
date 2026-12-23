@@ -1,5 +1,5 @@
 // Ține jocul în memorie ca să pornească și fără internet; versiunile noi se iau din rețea când există conexiune.
-const CACHE = 'drift-e30-v50';
+const CACHE = 'drift-e30-v51';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'vendor/three.module.min.js',
   ...['sky.jpg', 'asphalt.jpg', 'asphalt_n.jpg', 'grass.jpg', 'dirt.jpg', 'bark_oak.jpg', 'bark_pine.jpg', 'leaves.webp', 'fir.webp', 'blades.webp', 'snow.jpg', 'snow_n.webp', 'pack_n.jpg'].map((f) => `assets/${f}`),
   'assets/ui/cars/m3.webp', 'assets/ui/cars/r34.webp', ...['topraisar', 'agigea', 'industriala', 'mamaia', 'constanta'].map((f) => `assets/ui/${f}.webp`), 'assets/ui/judet.webp', 'assets/judet/judet.json', 'assets/trafic/cars.bin', 'assets/oameni/vara.webp', 'assets/oameni/iarna.webp', ...['industriala', 'topraisar', 'agigea', 'mamaia'].map((f) => `assets/city/${f}.json`), 'assets/sound/motor.mp3',
