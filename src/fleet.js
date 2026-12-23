@@ -63,9 +63,9 @@ export const FLEET = {
     id: 'golf5', name: 'VW Golf 5 GTI', dir: 'golf5', tex: [], info: { year: 2006, hp: 200, kg: 1336, drive: 'față' },
     paints: { rosu: { name: 'Tornadorot', color: 0x9c0b08, metal: 0 }, negru: { name: 'Deep Black', color: 0x0a0b0d, metal: 0.4 }, alb: { name: 'Candy White', color: 0xe6e7e4, metal: 0 }, argintiu: { name: 'Reflexsilber', color: 0x9a9da0, metal: 0.6 }, gri: { name: 'United Grey', color: 0x3c4146, metal: 0.5 } },
     wheelbase: 2.578, zF: 1.289, zR: -1.289, trackF: 1.53, trackR: 1.53, wheelR: 0.318, drop: 0, ...seated(V(0, 0.05, 0.03)),
-    hood: V(0, 1.17, 0.9), hinge: V(0.82, 0, 0.83), handle: V(0.89, 0.83, -0.115), out: 0.08, hull: [0.88, 2.17, -2.1], exhaust: V(0.54, 0.26, -2.1),
+    hood: V(0, 1.17, 0.9), hinge: V(0.82, 0, 0.83), handle: V(0.89, 0.83, -0.115), out: 0.08, hull: [0.88, 2.17, -2.02], exhaust: V(0.54, 0.26, -2.02),
     ws: { z: screen(0.295, 2.557, -1.811, 0.097, -0.334), x: [0.71, 0.61], y: [0.985, 1.38], bow: [0.04, 0.05] }, slim: [[0.2, 1.03], [0.6, 1.03], [0.85, 0.99], [1.1, 0.91], [1.3, 0.82]],
-    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.84, -0.25], arch: 1.289, plate: 'CT 05 MIN', plates: [[0.49, 2.145, 0, 0], [0.5, -2.112, 0, 1]], lamp: V(0.6, 0.69, 1.95), beam: 2.2, dial: { kmh: 280, step: 20, rpm: 8, red: 6.5 },
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.84, -0.25], arch: 1.289, plate: 'CT 05 MIN', plates: [[0.49, 2.145, 0, 0], [0.5, -2.021, 0, 1]], lamp: V(0.6, 0.69, 1.95), beam: 2.2, dial: { kmh: 280, step: 20, rpm: 8, red: 6.5 },
     look: {
       make: 'vw', sill: 0.89, doors: 4, sport: true, hump: [0.1, 0.63, 0.085], vents: 'rect', stack: ['vents', 'radio', 'clima'], seat: ['#26282c', '#8d9095'], knob: 'golf', post: -0.54, rear: -0.1,
       dials: { layout: 'vw', ring: '#b4b8bc', glow: '#5a98ff', needle: 0xff2a18, lcd: '#ff5a3c' }, wheel: { spokes: [[0.05, 0.04, 0.02], [PI - 0.05, 0.04, 0.02], [PI * 1.5, 0.045, 0.024, 'decor']], hub: [0.125, 0.115, 0.6], stitch: true, keys: true }, stitch: 0xa51410,
