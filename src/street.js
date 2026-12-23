@@ -159,13 +159,13 @@ export function streetInterior(M, spec) {
   k.add('piano', cyl(0.014, 0.01, 16), { at: [0.3, 0.8, 0.2], rot: [0, 0, 1.2] });
   for (const [x, w, h, y] of [[0.24, 0.05, 0.17, 0.36], [0.35, 0.065, 0.06, 0.4], [0.46, 0.065, 0.06, 0.4], [0.58, 0.07, 0.17, 0.34]]) { k.add('rubber', box(w, h, 0.012, 0.004), { at: [x, y, 0.68], rot: [0.55, 0, 0] }); for (let i = 0; i < 3; i++) k.add(look.sport ? 'alu' : 'dark', box(w * 0.8, 0.007, 0.004, 0.001, 1), { at: [x, y + (i - 1) * h * 0.24, 0.6725 + (i - 1) * h * 0.147], rot: [0.55, 0, 0] }); if (x < 0.5) k.add('dark', box(0.014, 0.24, 0.014, 0.004), { at: [x, 0.5, 0.74], rot: [0.25, 0, 0] }); }
   // panourile din spate: uși la cele cu patru uși, capitonaj la cele cu două
-  const b = spec.door[1] - spec.cabin.z - 0.03, e = -1.32 + rz, L = b - e; k.add('soft2', skin(8, 12, (u, v) => { const y = lerp(0.3, 0.93, v); return [0.735 - 0.02 * smooth(0.5, 0.62, y) * (1 - smooth(0.7, 0.86, y)) + 0.04 * smooth(0.9, 0.93, y), y, lerp(e, b, u)]; }), { both: true });
+  const b = spec.door[1] - spec.cabin.z - 0.03, e = -1.32 + rz, L = b - e; k.add('soft2', skin(8, 12, (u, v) => { const t = lerp(0.3, 0.93, v), y = t > 0.6 ? 0.6 + (t - 0.6) * look.sill : t; return [0.735 - 0.02 * smooth(0.5, 0.62, t) * (1 - smooth(0.7, 0.86, t)) + 0.04 * smooth(0.9, 0.93, t), y, lerp(e, b, u)]; }), { both: true });
   k.add('grey', pad(L * 0.7, 0.16, 0.03, { crown: 0.006, r: 0.12 }), { at: [0.705, 0.74, (b + e) / 2], rot: [0, -PI / 2, 0], both: true }); k.add('soft', box(0.06, 0.05, L * 0.6, 0.022, 4), { at: [0.695, 0.63, (b + e) / 2], both: true });
   if (look.doors === 4) { k.add('decor', box(0.012, 0.022, L * 0.6, 0.005), { at: [0.7, 0.835, (b + e) / 2], both: true }); k.add('chrome', box(0.012, 0.022, 0.09, 0.006), { at: [0.695, 0.79, b - 0.16], both: true }); }
   // centurile și stâlpii din mijloc, parasolare, plafonieră
   k.add('dark', box(0.004, 0.62, 0.046, 0.001, 1), { at: [0.672, 0.72, post], both: true }); k.add('piano', box(0.016, 0.06, 0.05, 0.006), { at: [0.665, 1.05, post], both: true });
   k.add('soft2', box(0.02, 0.62, 0.42, 0.008), { at: [0.725, 0.56, 0.82], both: true }); // la picioare, lângă prag
-  k.add('headliner', box(0.36, 0.14, 0.014, 0.006), { at: [0.33, top - 0.004, zt - 0.13], rot: [1.5, 0, 0], both: true }); k.add('piano', box(0.13, 0.02, 0.09, 0.008), { at: [0, top, zt - 0.13] });
+  k.add('headliner', box(0.36, 0.14, 0.014, 0.006), { at: [0.33, top - 0.004 + (look.visor || 0), zt - 0.13], rot: [1.5, 0, 0], both: true }); k.add('piano', box(0.13, 0.02, 0.09, 0.008), { at: [0, top, zt - 0.13] });
   return k;
 }
 
