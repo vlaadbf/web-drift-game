@@ -14,7 +14,7 @@ export const driftGoal = (route, level, fwd, night) => Math.round(route.length *
 /** Clasamentul: cine a terminat, după rezultat, apoi cine e încă pe drum, după cât a făcut. */
 export function ranking(list, kind) {
   const key = (q) => q.out ? [2, 0] : q.phase === 3 ? [0, kind === 'drift' ? -q.result : q.result] : [1, -q.progress];
-  return [...list].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1]; });
+  return [...list].sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1] - y[1] || (a.name < b.name ? -1 : 1); });
 }
 
 /** rival: { name, car: mașina lui pe ecran, ride, margin, level }; onResult(win) → premiul, ca la drag. */
@@ -60,7 +60,7 @@ export function createTour({ scene, phys, world, route, kind, rival, night, smok
   let link = null, round = 0, last = [0, 0, 0], waited = 0;
   function meet(dt) {
     if (race.state !== 'wait' || race.go) return; const P = link.peers().filter((q) => q.p); waited += dt; const lead = P.find(({ p }) => p[1] === 2 && p[0] > round && p[5] < 2); if (lead) { round = lead.p[0]; race.go = true; return; }
-    const here = P.filter(({ p }) => p[1] === 1), busy = P.some(({ p }) => p[1] === 2 || p[1] === 3 && waited < 12); if (here.length && !busy && race.t > 1.5 && here.every((q) => link.id < q.id)) { round = Math.max(round, ...P.map(({ p }) => p[0])) + 1; race.go = true; }
+    const here = P.filter(({ p }) => p[1] === 1), late = waited < 15 && link.peers().some(({ p }) => !p || !p[1]), busy = late || P.some(({ p }) => p[1] === 2 || p[1] === 3 && waited < 12); if (here.length && !busy && race.t > 1.5 && here.every((q) => link.id < q.id)) { round = Math.max(round, ...P.map(({ p }) => p[0])) + 1; race.go = true; }
     else if (!here.length || busy) { if (race.t > 5) { race.t = 0; say('Aștept prietenii pe linia de start', 2.5); } }
   }
 
@@ -87,7 +87,7 @@ export function createTour({ scene, phys, world, route, kind, rival, night, smok
   /** Panoul cursei între prieteni: se reface cât timp ceilalți sunt încă pe traseu. */
   function partyResult() {
     const all = ranking([mine(), ...party.others().filter((q) => q.phase)], kind), key = JSON.stringify(all.map((q) => [q.name, q.phase, q.result, q.out])); if (key === shown) return; const first = !shown; shown = key;
-    const place = all.findIndex((q) => q.me) + 1, wait = all.some((q) => q.phase !== 3 && !q.out); race.win = !wait && place === 1; if (!wait && !party.paid) { party.paid = true; party.rows = onParty(place, all.length); }
+    const place = drift && !race.score.total ? all.length : all.findIndex((q) => q.me) + 1, wait = all.some((q) => q.phase !== 3 && !q.out); race.win = !wait && place === 1; if (!wait && !party.paid) { party.paid = true; party.rows = onParty(place, all.length); }
     show(wait ? 'Ai ajuns' : place === 1 ? 'Ai câștigat!' : `Locul ${place}`, race.win, wait ? 'Ceilalți sunt încă pe traseu.' : '', [...all.map((q, i) => [`${i + 1}. ${q.name}`, value(q)]), ...(party.rows || [])], 'ÎNCĂ O DATĂ'); if (first) haptic(40, 0.7);
   }
   function result() {
@@ -119,7 +119,7 @@ export function createTour({ scene, phys, world, route, kind, rival, night, smok
       if (!l) { if (!link) return; link = null; party = null; if (playing) restart(); else { race.reset(0); showRival(0); } return; }
       const had = !!link; link = l; const slot = Math.min(5, l.peers().filter((q) => q.id < l.id).length); if (had && party.slot === slot) return; if (!had) { round = 0; last = [0, 0, 0]; }
       if (had && race.state !== 'wait') { party.slot = slot; return; } // cine e în cursă își termină cursa
-      party = { slot, others: () => link.peers().filter((q) => q.p).map(({ name, p }) => p[4] === round && round ? { name, phase: 3, progress: 0, result: p[2], out: p[3] } : { name, phase: p[0] === round && p[1] === 2 ? 2 : 0, progress: null, result: 0, out: 0 }) };
+      party = { slot, others: () => link.peers().filter((q) => q.p).map(({ name, p }) => p[4] === round && round ? { name, phase: 3, progress: 0, result: p[2], out: p[3] } : { name, phase: p[0] === round && p[1] === 2 ? 2 : 0, progress: p[6] ?? null, result: 0, out: 0 }) };
       if (playing) restart(); else { race.reset(slot, true); showRival(0); }
     },
     /** Cursă între prieteni, fără adversar de la calculator. slot: locul pe grilă, 0-5; others(): [{ name, phase, progress, result, out }]; again: ce face butonul de la final. */
@@ -129,7 +129,7 @@ export function createTour({ scene, phys, world, route, kind, rival, night, smok
     leave() { if (!party) return; party = null; restart(); },
     /** [faza: 1 pe grilă, 2 în cursă, 3 gata; progresul în metri sau puncte; timpul ori punctele finale; descalificat] */
     report(here) {
-      if (link) { if (race.state === 'done') last = [drift ? race.score.total : race.cars[0].time ?? 0, 0, round]; return [round, !here ? 0 : PHASE[race.state], ...last, race.state === 'tree' ? race.t : 9]; }
+      if (link) { const m = mine(); if (race.state === 'done') last = [m.result, m.out, round]; return [round, !here ? 0 : m.phase, ...last, race.state === 'tree' ? race.t : 9, m.progress]; }
       const a = race.cars[0]; return [PHASE[race.state], Math.round(drift ? race.score.total : race.progress), race.state !== 'done' ? 0 : drift ? race.score.total : a.time ?? 0, 0];
     },
     control(dt, c) {

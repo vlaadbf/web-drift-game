@@ -110,7 +110,7 @@ export function createDrag({ scene, phys, strip, rival, night, smoke, sound, opt
     if (race.state !== 'wait' || race.go) return; const P = peers(); waited += dt;
     // altcineva tocmai a dat startul; cine intră în mijlocul cursei o așteaptă pe următoarea
     const lead = P.find(({ p }) => p[1] === 2 && p[0] > round && p[5] < 1.4); if (lead) { round = lead.p[0]; race.go = true; return; }
-    const ready = P.filter(({ p }) => p[1] === 1), busy = P.some(({ p }) => p[1] === 2 || p[1] === 3 && waited < 12);
+    const ready = P.filter(({ p }) => p[1] === 1), late = waited < 15 && duel.peers().some(({ p }) => !p || !p[1]), busy = late || P.some(({ p }) => p[1] === 2 || p[1] === 3 && waited < 12); // cui încă i se încarcă harta îi las timp
     if (ready.length && !busy && race.t > race.delay && ready.every((q) => duel.id < q.id)) { round = Math.max(round, ...P.map(({ p }) => p[0])) + 1; race.go = true; return; }
     if (!ready.length || busy) { if (waited > 2 && (hint -= dt) < 0) { hint = 5; say('Aștept prietenii pe linia de start', 2.5); } }
   }
