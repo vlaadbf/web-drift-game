@@ -43,13 +43,13 @@ export function r34Materials(m) {
 
 /* ---------- forme ---------- */
 /** Suprafață din rânduri de puncte: f(u, v) -> [x, y, z]. */
-function skin(nu, nv, f) {
+export function skin(nu, nv, f) {
   const pos = [], uv = [], idx = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { pos.push(...f(i / nu, j / nv)); uv.push(i / nu, j / nv); }
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 /** Pernă: cutie cu muchii moi, cu marginile ridicate în față (bol), mai îngustă sus (taper) și umflată ușor (crown). */
-function pad(w, h, d, { bol = 0, taper = 0, crown = 0.01, r = 0.28 } = {}) {
+export function pad(w, h, d, { bol = 0, taper = 0, crown = 0.01, r = 0.28 } = {}) {
   let g = new THREE.BoxGeometry(2, 2, 2, 14, 14, 6); const p = g.attributes.position, sq = (a) => Math.sign(a) * (1 - (1 - Math.abs(a)) ** 1.5);
   for (let i = 0; i < p.count; i++) {
     let x = sq(p.getX(i)), y = sq(p.getY(i)), z = p.getZ(i); const e = Math.max(Math.abs(x), Math.abs(y)), k = e > 1 - r ? Math.sqrt(Math.max(0, 1 - ((e - 1 + r) / r) ** 2 * 0.72)) : 1, c = Math.abs(x) * Math.abs(y), q = 1 - 0.1 * c ** 3;
@@ -77,7 +77,7 @@ function dash(k) {
   for (let i = 0; i < 3; i++) k.add('piano', box(0.026, 0.02, 0.012, 0.003), { at: [0.56 + i * 0.034, 0.79, 0.31], rot: [0.1, 0, 0] });
 }
 
-function vent(k, [x, y, z], w, h, rot) {
+export function vent(k, [x, y, z], w, h, rot) {
   const o = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)), at = (a, b, c) => { const p = V(a, b, c).applyMatrix4(o); return [x + p.x, y + p.y, z + p.z]; };
   k.add('piano', box(w + 0.012, h + 0.012, 0.016, 0.006), { at: at(0, 0, 0.004), rot }); k.add('dark', box(w, h, 0.004, 0.001, 1), { at: at(0, 0, -0.0055), rot });
   for (let i = 0; i < 4; i++) k.add('piano', box(w - 0.004, 0.0035, 0.012, 0.001, 1), { at: at(0, (i - 1.5) * h / 4, -0.008), rot: [rot[0] - 0.35, rot[1], rot[2]] });
@@ -112,7 +112,7 @@ function tunnel(k) {
 }
 
 /* ---------- scaune ---------- */
-function seat(k, x, z) {
+export function seat(k, x, z) {
   const at = (p, r = [0, 0, 0]) => ({ at: [x + p[0], p[1], z + p[2]], rot: r }), B = -0.3;
   // pad privește spre +z; șezutul e culcat pe spate
   k.add('dark2', pad(0.5, 0.52, 0.13, { bol: 0.062, taper: -0.03 }), at([0, 0.35, 0.045], [-PI / 2 - 0.12, 0, 0])); k.add('grey', pad(0.27, 0.45, 0.06, { crown: 0.012 }), at([0, 0.41, 0.05], [-PI / 2 - 0.12, 0, 0]));
@@ -123,12 +123,12 @@ function seat(k, x, z) {
   k.add('piano', box(0.03, 0.09, 0.022, 0.006), at([-Math.sign(x) * 0.262, 0.43, -0.2], [-0.2, 0, 0])); k.add('red', box(0.022, 0.012, 0.01, 0.002), at([-Math.sign(x) * 0.262, 0.478, -0.208], [-0.2, 0, 0]));
 }
 
-function rear(k) {
+export function rear(k, dz = 0, cards = true) {
   for (const s of [-1, 1]) {
-    k.add('dark2', pad(0.56, 0.46, 0.14, { bol: 0.03 }), { at: [s * 0.3, 0.4, -0.98], rot: [-PI / 2 - 0.16, 0, 0] }); k.add('grey', pad(0.34, 0.38, 0.05), { at: [s * 0.3, 0.468, -0.98], rot: [-PI / 2 - 0.16, 0, 0] });
-    k.add('dark2', pad(0.56, 0.54, 0.13, { bol: 0.03, taper: 0.08 }), { at: [s * 0.3, 0.66, -1.24], rot: [-0.4, 0, 0] }); k.add('grey', pad(0.34, 0.44, 0.05, { taper: 0.05 }), { at: [s * 0.3, 0.665, -1.182], rot: [-0.4, 0, 0] });
+    k.add('dark2', pad(0.56, 0.46, 0.14, { bol: 0.03 }), { at: [s * 0.3, 0.4, -0.98 + dz], rot: [-PI / 2 - 0.16, 0, 0] }); k.add('grey', pad(0.34, 0.38, 0.05), { at: [s * 0.3, 0.468, -0.98 + dz], rot: [-PI / 2 - 0.16, 0, 0] });
+    k.add('dark2', pad(0.56, 0.54, 0.13, { bol: 0.03, taper: 0.08 }), { at: [s * 0.3, 0.66, -1.24 + dz], rot: [-0.4, 0, 0] }); k.add('grey', pad(0.34, 0.44, 0.05, { taper: 0.05 }), { at: [s * 0.3, 0.665, -1.182 + dz], rot: [-0.4, 0, 0] });
   }
-  k.add('soft', box(1.3, 0.03, 0.42, 0.01), { at: [0, 0.9, -1.46] }); for (const s of [-1, 1]) { k.add('soft2', box(0.05, 0.62, 0.75, 0.02), { at: [s * 0.71, 0.6, -0.95] }); k.add('piano', cyl(0.07, 0.01, 24), { at: [s * 0.42, 0.918, -1.46] }); }
+  k.add('soft', box(1.3, 0.03, 0.42, 0.01), { at: [0, 0.9, -1.46 + dz] }); for (const s of [-1, 1]) { if (cards) k.add('soft2', box(0.05, 0.62, 0.75, 0.02), { at: [s * 0.71, 0.6, -0.95] }); k.add('piano', cyl(0.07, 0.01, 24), { at: [s * 0.42, 0.918, -1.46 + dz] }); }
 }
 
 /* ---------- tot habitaclul ---------- */

@@ -1,6 +1,7 @@
 // Un prieten: mașina și omul lui, mișcate lin din pozițiile primite prin rețea, plus ciocnirea cu el.
 import * as THREE from 'three';
 import { CARS, createCar } from './car.js';
+import { SPECS } from './physics.js';
 import { dress } from './looks.js';
 import { cleanTune } from './tuning.js';
 import { Hands, Human, placePose } from './human.js';
@@ -36,7 +37,7 @@ export function pack(p, me, { mode, seq, lights, still }) {
 }
 
 /** Varianta de departe a unei mașini: puține puncte și o singură bucată pentru fiecare material. Se face o dată de model. */
-const LOW = {}, DARK = new Set(['plastic', 'rubber', 'dark', 'trim', 'blackout', 'amber', 'plate', 'chrome']), SKIP = new Set(['vinyl', 'vinyl2', 'fabric', 'carpet', 'headliner', 'cage', 'leather', 'red', 'gauge', 'needle', 'steel', 'badge', 'mirror', 'emblem', 'caliper', 'brake', 'lens', 'soft', 'soft2', 'dark2', 'grey', 'gloss', 'piano', 'alu', 'stitch']);
+const LOW = {}, DARK = new Set(['plastic', 'rubber', 'dark', 'trim', 'blackout', 'amber', 'plate', 'chrome']), SKIP = new Set(['vinyl', 'vinyl2', 'fabric', 'carpet', 'headliner', 'cage', 'leather', 'red', 'gauge', 'needle', 'steel', 'badge', 'mirror', 'emblem', 'caliper', 'brake', 'lens', 'soft', 'soft2', 'dark2', 'grey', 'gloss', 'piano', 'alu', 'stitch', 'decor', 'badge2']);
 function lowParts(root, M, cell) {
   const inv = root.matrixWorld.clone().invert(), by = {}, key = new Map(Object.entries(M).map(([k, m]) => [m, k])), out = {};
   root.traverse((o) => { const k = o.isMesh && key.get(o.material); if (!k || SKIP.has(k) || !o.geometry.attributes.normal) return; const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)), s = simplify(g, cell); if (s.index.count) (by[DARK.has(k) ? 'dark' : k] ||= []).push(s); });
@@ -77,7 +78,7 @@ export class Mate {
   /** Vocea unui motor străin; sunt două pentru toți prietenii, vezi friends.js. */
   static voice(from) { const s = new Sound(false); s.share(from); return s; }
   sing(S, { inside }) {
-    const s = this.s; if (!s) return; S.update({ rpm: s.rpm, engine: ENGINE[s.engine], load: s.load, speed: Math.hypot(s.wx, s.wz), wr: s.wr, boost: s.boost, gear: s.gear }, { inside, dist: this.dist, slip: Math.max(s.s0, s.s1, s.s2, s.s3), dirt: 0, kerb: 0, snow: this.env.night, other: true });
+    const s = this.s; if (!s) return; S.update({ rpm: s.rpm, engine: ENGINE[s.engine], load: s.load, speed: Math.hypot(s.wx, s.wz), wr: s.wr, boost: s.boost, gear: s.gear, tone: SPECS[this.car.id].tone }, { inside, dist: this.dist, slip: Math.max(s.s0, s.s1, s.s2, s.s3), dirt: 0, kerb: 0, snow: this.env.night, other: true });
   }
 
   push(a) {
