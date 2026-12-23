@@ -78,8 +78,8 @@ export class Sound {
 
   update(p, { inside, dist, slip, dirt, kerb, snow, other = false }) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (a, v, k = 0.04) => a.setTargetAtTime(v, t, k), rpm = Math.max(300, p.rpm), run = p.engine === 'run';
-    const L = this.layers; let i = 0; while (i < L.length - 2 && rpm > L[i + 1].r) i++; const f = Math.min(1, Math.max(0, (rpm - L[i].r) / (L[i + 1].r - L[i].r)));
-    L.forEach((l, j) => { const w = j === i ? Math.cos(f * 1.5708) : j === i + 1 ? Math.sin(f * 1.5708) : 0; set(l.g.gain, w, 0.03); set(l.s.playbackRate, Math.min(this.rec ? 8 : 2.4, rpm / l.r), 0.02); });
+    const L = this.layers, tone = rpm * (p.tone || 1); let i = 0; while (i < L.length - 2 && tone > L[i + 1].r) i++; const f = Math.min(1, Math.max(0, (tone - L[i].r) / (L[i + 1].r - L[i].r)));
+    L.forEach((l, j) => { const w = j === i ? Math.cos(f * 1.5708) : j === i + 1 ? Math.sin(f * 1.5708) : 0; set(l.g.gain, w, 0.03); set(l.s.playbackRate, Math.min(this.rec ? 8 : 2.4, tone / l.r), 0.02); });
     const att = 1 / (1 + (dist / 9) ** 1.5), ld = p.load;
     // după pornire, ralantiul din înregistrarea pornirii trece treptat în bucla de mers
     if (this.first) { if (run && this.lit < 0) this.lit = t; if (p.engine === 'off') { this.first.g.gain.setTargetAtTime(0, t, 0.06); this.first.s.stop(t + 0.5); this.first = null; } }

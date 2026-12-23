@@ -98,7 +98,7 @@ export function createDrag({ scene, phys, strip, rival, night, smoke, sound, opt
   /* mașina adversarului: geamuri fumurii, fără interior, deci costă mult mai puțin decât a jucătorului */
   {
     const b = car2.body, M = car2.M; for (const o of [car2.steer, car2.con, car2.drops, car2.lever, car2.hbrake, car2.head, car2.head.target, ...car2.flares]) o.removeFromParent();
-    const inner = new Set(['vinyl', 'vinyl2', 'fabric', 'gauge', 'needle', 'mirror', 'leather', 'cage', 'carpet', 'headliner'].map((k) => M[k]).filter(Boolean)), gone = []; b.traverse((o) => { if (o.isLight || o.isMesh && inner.has(o.material)) gone.push(o); }); gone.forEach((o) => o.removeFromParent());
+    const inner = new Set(['vinyl', 'vinyl2', 'fabric', 'gauge', 'needle', 'mirror', 'leather', 'cage', 'carpet', 'headliner', 'soft', 'soft2', 'grey', 'dark2', 'gloss', 'piano', 'decor', 'alu', 'stitch', 'badge'].map((k) => M[k]).filter(Boolean)), gone = []; b.traverse((o) => { if (o.isLight || o.isMesh && inner.has(o.material)) gone.push(o); }); gone.forEach((o) => o.removeFromParent());
     const tint = new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: 0.08, metalness: 0.3 }), glass = M.glass; b.traverse((o) => { if (o.isMesh && o.material === glass) o.material = tint; if (o.isMesh && night) o.castShadow = false; });
     M.lamp.emissiveIntensity = night ? 3.2 : 0; M.tail.emissiveIntensity = night ? 0.55 : 0; scene.add(car2.root);
   }
