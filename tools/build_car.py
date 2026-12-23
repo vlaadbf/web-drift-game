@@ -45,6 +45,7 @@ for r in np.unique(b['part']):
     for mat in np.unique(b['mat'][sel]):
         t = b['T'][sel & (b['mat'] == mat)]; name = mat.lower()
         if mat == 'BLACKOUT' and lo[1] > 0.7: continue  # cutia neagră din habitaclu: avem interior adevărat
+        if mat == 'BLACKOUT' and lo[0] > 0.12 and hi[0] < 0.51 and lo[1] > 0.65 and lo[2] > 0.15 and hi[2] < 0.37: continue  # volanul simplu al modelului: avem volanul nostru, care se învârte
         if mat == 'LENS':
             name = 'tail' if c[2] < 0 else 'amber' if c[1] < 0.5 else 'lens'
         elif mat == 'HEADLIGHT_REFLECTOR': name = 'lamp' if abs(c[0]) > 0.5 else 'lamphi'
