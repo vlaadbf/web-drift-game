@@ -19,7 +19,7 @@ export const CARS = {
   golf4: {
     map: ([x, y, z]) => [x, y, z + 0.2535], wheel: [0.733, 0.321, 1.2585], orient: true, lining: true,
     door: { x: 0.45, belt: 0.92, frame: [[0.841, 0.92], [0.841, 0.934], [0.278, 1.288], [0.05, 1.352], [-0.25, 1.367], [-0.454, 1.378], [-0.411, 0.92]], panel: [[0.849, 0.262], [0.878, 0.6], [0.876, 0.72], [0.842, 0.92], [-0.411, 0.92], [-0.425, 0.72], [-0.414, 0.6], [-0.382, 0.4], [-0.35, 0.275], [-0.32, 0.258]] },
-    drop: (m, ...t) => m === 'black' && t.some(([x, y, z]) => Math.abs(x) > 0.54 && Math.abs(x) < 0.645 && y > 1.19 && y < 1.285 && z > 0.2 && z < 0.29) || m === 'black' && t.every(([x, y]) => Math.abs(x) > 0.5 && y > 0.95) && Math.max(...t.map((p) => p[2])) - Math.min(...t.map((p) => p[2])) > 0.8, // rama interioară dreaptă, care taie colțul de sus al geamului
+    drop: (m, ...t) => m === 'black' && t.some(([x, y, z]) => Math.abs(x) > 0.54 && Math.abs(x) < 0.645 && y > 1.19 && y < 1.285 && z > 0.2 && z < 0.29) || m === 'black' && t.every(([x, y]) => Math.abs(x) > 0.5 && y > 0.95) && Math.max(...t.map((p) => p[2])) - Math.min(...t.map((p) => p[2])) > 0.5, // rama interioară dreaptă, care taie colțul de sus al geamului
     piece(m, c, node) {
       const front = c.lo[2] > 1.3, side = Math.abs(c.lo[0] + c.hi[0]) / 2;
       if (node === 'wheel_0') return m === 'paint' ? ['body', 'paint'] : ['wheel', m === 'tire' ? 'tire' : m === 'black' ? 'plastic' : 'rim'];
