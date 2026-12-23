@@ -122,6 +122,20 @@ Object.assign(CARS, {
       return /M_11/.test(m) ? null : ['body', { Black_glass1: 'piano', FrontColor: 'plastic', M_01___Default1: 'paint', M_02___Default1: c.lo[2] > 1.8 && Math.abs(c.lo[0] + c.hi[0]) > 0.8 && c.lo[1] > 0.5 ? 'lamphi' : 'chrome', M_04___Default1: 'lens', M_05___Default1: 'plastic', mirror1: 'side_mirror', mrrr__Default1: 'windows', rearlght1: 'tail', turnlght1: c.hi[2] < 0 ? 'tailw' : 'amber' }[m]];
     },
   },
+  // „E92 Barnfind” de Tushar Singh (Sketchfab), CC BY 4.0, din varianta pe piese din DeniSpasovski/mini-games; roata e a aceluiași model.
+  e92: { // partea stângă e lovită în model, așa că e oglindită cea dreaptă; rămâne kitul lat, fără aripă și siguranțe la capotă, iar partea de jos e ridicată la înălțime de stradă
+    map: ([x, y, z]) => [x, (y < 0.22 ? 0.22 - (0.22 - y) * 0.5 : y) + 0.03, z], wheel: [0.76, 0.334, 1.3685], extra: [['wheel.glb', ([x, y, z]) => [0.76 + x * 0.27, 0.334 + y * 0.4024, 1.3685 + z * 0.4024], 'roata'], ['e90.glb', ([x, y, z]) => [z - 1.025, y - 0.03, 2.196 - x], 'e90 ']], mirror: true, lining: true, liningBox: { x: 0.74, y: 0.93, z: [-1.75, 0.95] }, loose: true,
+    door: { x: 0.45, out: 0.78, belt: 0.862, frame: [[0.654, 0.862], [0.55, 0.945], [0.31, 1.115], [0.006, 1.25], [-0.19, 1.28], [-0.43, 1.292], [-0.672, 1.288], [-0.594, 0.862]], panel: [[0.729, 0.25], [0.745, 0.59], [0.729, 0.686], [0.702, 0.742], [0.654, 0.862], [-0.594, 0.862], [-0.619, 0.782], [-0.598, 0.654], [-0.53, 0.446], [-0.494, 0.358], [-0.406, 0.312]] },
+    pipes: [[0.4, 0.3, -2.3, 0.036], [0.5, 0.3, -2.28, 0.036]],
+    piece(m, c, node) {
+      if (/^e90/.test(m)) return c.lo[0] > 0.7 && c.lo[1] > 0.88 && c.lo[2] > 0.38 && c.hi[2] < 0.7 || c.hi[0] < -0.7 && c.lo[1] > 0.88 && c.lo[2] > 0.38 && c.hi[2] < 0.7 ? ['body', { 'e90 body_color': 'paint', 'e90 black_matt': 'plastic', 'e90 chrome': 'side_mirror' }[m]] : null; // oglinzile de serie, de la E90
+      if (m === 'roata') return ['wheel', node === 'rim' ? 'rim' : 'tire']; const side = Math.abs(c.lo[0] + c.hi[0]) / 2;
+      if (m === 'mirror' || m === 'carbon' && c.lo[2] > 0.4 && c.hi[2] < 0.6 || m === 'carbon' && c.lo[1] > 0.86 && c.hi[2] < -1.8 || m === 'recess' || m === 'chrome' && (side > 0.75 && c.hi[1] < 0.35 || c.lo[1] > 0.72)) return null;
+      if (m === 'carbon' && side > 0.8 && c.hi[1] < 0.42) return ['body', 'paint'];
+      return ['body', { body: 'paint', trim: 'plastic', carbon: 'piano', glass: 'windows', mirror: 'side_mirror', mesh: 'plastic', chrome: 'chrome', lenscover: 'lens', lamphousing: 'lamphi', headled: 'lamp', tailled: 'tail2', redcover: 'tail' }[m]];
+    },
+    simplify: { paint: 0.65, rim: 0.3, tire: 0.6, piano: 0.4, chrome: 0.4, lamphi: 0.5, lens: 0.5, lamp: 0.5, plastic: 0.5 }, err: { rim: 0.01, chrome: 0.01, lamphi: 0.01, lamp: 0.01 },
+  },
   // „BMW 3 Series (F30) 2011-2018” de szymonpasterczyk (Merc_TV), CC BY 4.0, din varianta pregătită pentru web în BMW_3D_landing. Are ușile separate.
   f30: {
     map: ([x, y, z]) => [-z, y - 0.0148, x], wheel: [0, -0.0148, 0], tire: [0.34, 0.243, 0.112], lining: true, loose: true,
@@ -177,12 +191,25 @@ function normals(P, U, T) {
   return [p, n, u, T.map((_, i) => i)];
 }
 
-for (const node of doc.getRoot().listNodes()) {
+/** Păstrează doar partea dreaptă (x < 0) și o pune oglindită și în stânga. */
+function twin(P, N, U, T) {
+  const p = [], n = [], u = [], t = [], get = (v) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2], N[v * 3], N[v * 3 + 1], N[v * 3 + 2], U[v * 2], U[v * 2 + 1]], same = new Map();
+  const put = (v, s) => { const k = s + ',' + v.map((x) => Math.round(x * 1e5)).join(); if (!same.has(k)) { same.set(k, p.length / 3); p.push(v[0] * s, v[1], v[2]); n.push(v[3] * s, v[4], v[5]); u.push(v[6], v[7]); } return same.get(k); };
+  for (let i = 0; i < T.length; i += 3) {
+    const q = [T[i], T[i + 1], T[i + 2]].map(get), o = []; q.forEach((a, j) => { const b = q[(j + 1) % 3]; if (a[0] <= 0) o.push(a); if (a[0] <= 0 !== b[0] <= 0) { const k = a[0] / (a[0] - b[0]); o.push(a.map((x, m) => m ? x + (b[m] - x) * k : 0)); } });
+    for (let j = 1; j + 1 < o.length; j++) { t.push(put(o[0], 1), put(o[j], 1), put(o[j + 1], 1)); t.push(put(o[0], -1), put(o[j + 1], -1), put(o[j], -1)); }
+  }
+  return [p, n, u, t];
+}
+
+const nodes = doc.getRoot().listNodes().map((n) => [n, car.map]); // `extra`: piese din alte fișiere, [numele fișierului de lângă primul, map, eticheta pusă în fața materialului]
+for (const [file, map, tag] of car.extra || []) { const more = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read(path.join(path.dirname(src), file)); for (const n of more.getRoot().listNodes()) nodes.push([n, map, tag]); }
+for (const [node, map3, tag = ''] of nodes) {
   const mesh = node.getMesh(); if (!mesh) continue; const M = node.getWorldMatrix();
-  const at = (e) => car.map([0, 1, 2].map((k) => M[k] * e[0] + M[4 + k] * e[1] + M[8 + k] * e[2] + M[12 + k])), O = at([0, 0, 0]), B = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => at(e).map((v, k) => v - O[k]));
+  const at = (e) => map3([0, 1, 2].map((k) => M[k] * e[0] + M[4 + k] * e[1] + M[8 + k] * e[2] + M[12 + k])), O = at([0, 0, 0]), B = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => at(e).map((v, k) => v - O[k]));
   const X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], C = [X(B[1], B[2]), X(B[2], B[0]), X(B[0], B[1])], det = B[0].reduce((s, v, k) => s + v * C[0][k], 0), flip = det < 0;
   for (const p of mesh.listPrimitives()) {
-    const a = p.getAttribute('POSITION'), b = p.getAttribute('NORMAL') ?? null, u = p.getAttribute('TEXCOORD_0'), n = a.getCount(), P = new Float64Array(n * 3), N = new Float64Array(n * 3), U = new Float64Array(n * 2), e = [], mat = p.getMaterial()?.getName() || '';
+    const a = p.getAttribute('POSITION'), b = p.getAttribute('NORMAL') ?? null, u = p.getAttribute('TEXCOORD_0'), n = a.getCount(), P = new Float64Array(n * 3), N = new Float64Array(n * 3), U = new Float64Array(n * 2), e = [], mat = tag + (p.getMaterial()?.getName() || '');
     for (let i = 0; i < n; i++) {
       a.getElement(i, e); P.set(at(e), i * 3); if (b) b.getElement(i, e); const q = [0, 1, 2].map((k) => (C[0][k] * e[0] + C[1][k] * e[1] + C[2][k] * e[2]) * (flip ? -1 : 1)), l = Math.hypot(...q) || 1; N.set(q.map((v) => v / l), i * 3);
       if (u) { u.getElement(i, e); U[i * 2] = e[0]; U[i * 2 + 1] = 1 - e[1]; }
@@ -192,8 +219,9 @@ for (const node of doc.getRoot().listNodes()) {
       orient(P, T); const F = new Float64Array(n * 3); for (let i = 0; i < T.length; i += 3) { const v = (j, k) => P[T[i + j] * 3 + k], e = [0, 1, 2].map((k) => v(1, k) - v(0, k)), f = [0, 1, 2].map((k) => v(2, k) - v(0, k)), q = X(e, f); for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) F[T[i + j] * 3 + k] += q[k]; }
       for (let i = 0; i < n; i++) if (F[i * 3] * N[i * 3] + F[i * 3 + 1] * N[i * 3 + 1] + F[i * 3 + 2] * N[i * 3 + 2] < 0) for (let k = 0; k < 3; k++) N[i * 3 + k] *= -1;
     }
-    const [P2, N2, U2, T2] = b ? [P, N, U, T] : normals(P, U, turn === false ? T : orient(P, T));
-    const vtx = (v) => [P2[v * 3], P2[v * 3 + 1], P2[v * 3 + 2]], T3 = car.drop ? T2.reduce((o, v, i) => { if (i % 3 === 2 && !car.drop(mat, vtx(T2[i - 2]), vtx(T2[i - 1]), vtx(v))) o.push(T2[i - 2], T2[i - 1], v); return o; }, []) : T2;
+    let [P2, N2, U2, T2] = b ? [P, N, U, T] : normals(P, U, turn === false ? T : orient(P, T));
+    const vtx = (v) => [P2[v * 3], P2[v * 3 + 1], P2[v * 3 + 2]]; let T3 = car.drop ? T2.reduce((o, v, i) => { if (i % 3 === 2 && !car.drop(mat, vtx(T2[i - 2]), vtx(T2[i - 1]), vtx(v))) o.push(T2[i - 2], T2[i - 1], v); return o; }, []) : T2;
+    if (car.mirror && !tag) [P2, N2, U2, T3] = twin(P2, N2, U2, T3);
     for (const c of pieces(P2, T3)) {
       c.n = c.T.length / 3; const r = car.piece(mat, c, node.getName(), mesh.getName()); if (!r) continue;
       const o = bin(r[0], r[1]), base = r[0] === 'wheel' || r[0] === 'caliper' ? car.wheel : [0, 0, 0], map = new Map();
@@ -215,6 +243,11 @@ for (const [y, z, tilt, r] of car.rings || []) { // cele patru inele Audi: [y, z
     o.P.push(R * Math.cos(a) * back + q * r * 1.55, y + p[0], z + p[1] * back); o.N.push(Math.cos(c) * Math.cos(a) * back, m[0], m[1] * back); o.U.push(0, 0);
     if (i < n && j < k) { const v = b + i * (k + 1) + j, w = v + k + 1; o.T.push(v, w, v + 1, w, w + 1, v + 1); }
   }
+}
+
+for (const [x, y, z, r] of car.pipes || []) for (const s of [1, -1]) { // țevi de eșapament: [x, y, z, raza]
+  const n = 24; for (const [g, a, b, m] of [[1, r, r, 'chrome'], [-1, r * 0.86, r * 0.86, 'chrome'], [0, r, r * 0.86, 'chrome'], [0, r * 0.86, 0, 'plastic']]) { const o = bin('body', m), v0 = o.P.length / 3, z0 = m === 'plastic' ? z + 0.05 : z, len = g ? 0.12 : 0;
+    for (let i = 0; i <= n; i++) { const t = i / n * 2 * Math.PI, c = Math.cos(t), d = Math.sin(t); for (const [R, w] of [[a, z0], [b, z0 + len]]) { o.P.push(x * s + R * c, y + R * d, w); o.N.push(c * g, d * g, g ? 0 : -1); o.U.push(0, 0); } if (i < n) { const q = v0 + i * 2; o.T.push(...(g > 0 ? [q, q + 1, q + 2, q + 1, q + 3, q + 2] : [q, q + 2, q + 1, q + 1, q + 2, q + 3])); } } }
 }
 
 if (car.lining) { // căptușeala: pielea plafonului și a stâlpilor, împinsă spre interior
