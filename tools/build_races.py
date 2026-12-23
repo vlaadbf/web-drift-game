@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pregătește locurile de cursă din poveste, din date reale: assets/city/{industriala,topraisar,agigea,mamaia}.json.
 
-Același format și aceleași reguli ca build_constanta.py, dar pe o bucată mică de hartă, rotită astfel încât drumul cursei
+Formatul pe care îl citește src/city.js pentru o hartă dintr-o singură bucată: o bucată mică de hartă, rotită astfel încât drumul cursei
 să meargă spre +x, cu axul pe z = 0 și asfaltul la înălțimea 0. Rulare, câte un loc:
   pip install numpy pillow shapely pyarrow && python3 tools/build_races.py industriala [dosar pentru datele descărcate]
 """
