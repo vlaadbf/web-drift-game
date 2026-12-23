@@ -34,6 +34,12 @@ Merge și cu gamepad.
 
 Pe ecranul de start alegi harta și mașina, apoi apeși JOACĂ. Culoarea mașinii, vremea și sunetul sunt sub butonul din dreapta sus. Grafica are o singură treaptă, cea mare; rezoluția se reglează singură dacă telefonul nu ține pasul.
 
+## Joc în doi
+
+Pe ecranul de start apeși „Joacă în doi” și trimiți linkul. Cine îl deschide intră în aceeași sesiune, pe aceeași hartă; dacă unul schimbă harta sau vremea, celălalt îl urmează. Intră cel mult doi. La drag, prietenul ia locul adversarului; în Constanța, traficul e separat pe fiecare telefon.
+
+Nu există server propriu. Jucătorii se găsesc prin două brokere MQTT publice și gratuite (EMQX și HiveMQ, adresele sunt în `src/net.js`), apoi telefoanele vorbesc direct, prin WebRTC. Dacă rețeaua nu permite legătura directă, pozițiile trec prin broker, de zece ori pe secundă. Ce trece prin broker e criptat cu secretul din link. Brokerele publice sunt făcute pentru teste și nu promit că merg mereu; dacă jocul ajunge să fie folosit mult, trebuie înlocuite cu unul propriu.
+
 ## Cursa de drag
 
 Sfert de milă (402 m) contra unui adversar, pe două culoare. Pilotul e deja la volan. Aștepți cele trei lumini galbene, accelerezi la verde și schimbi treapta când butonul se face verde. Mașina își ține singură culoarul și frânează după sosire. Cine accelerează înainte de verde pierde startul. După fiecare victorie vine un adversar mai rapid, până la al zecelea.
@@ -55,6 +61,8 @@ Sfert de milă (402 m) contra unui adversar, pe două culoare. Pilotul e deja la
 - `src/fx.js`, `src/film.js` – fum, urme, ninsoare; aer luminat de faruri, umbre de contact, mișcare estompată, claritate și granulație
 - `src/audio.js` – motorul din înregistrări reale (`assets/sound/motor.mp3`), restul sunetelor sintetizate
 - `src/main.js` – bucla jocului, camere, meniu, punctaj
+- `src/net.js` – legătura în doi: găsire prin MQTT, WebRTC, rezerva prin broker
+- `src/duo.js` – mașina și omul prietenului: mișcare lină din pachete, urme, fum, sunet, ciocniri
 - `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
 
 Harta Ebisu: traseul, clădirile și drumurile sunt © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licență ODbL. Relieful vine din [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) (în Japonia, date GSI). Pantele pistei sunt netezite și limitate la 11%, iar lățimea, bordurile, portalul și finisajele clădirilor sunt aproximate.
