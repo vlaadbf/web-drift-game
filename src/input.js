@@ -6,7 +6,7 @@ export class Input {
     this.keys = new Set(); this.act = act; this.look = { x: 0, y: 0 }; this.pads = {}; this.kSteer = 0; this.enabled = false; this.pad0 = [];
     this.touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && !matchMedia('(pointer: fine)').matches;
     document.body.classList.toggle('is-touch', this.touch);
-    const map = { KeyF: 'use', KeyG: 'engine', KeyC: 'camera', KeyL: 'lights', KeyR: 'reset', Space: 'shift', Escape: 'menu' };
+    const map = { KeyG: 'engine', KeyC: 'camera', KeyL: 'lights', KeyR: 'reset', Space: 'shift', Escape: 'menu' };
     addEventListener('keydown', (e) => {
       if (!this.enabled && e.code !== 'Escape') return; if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^(Arrow|Space|Key[WASD])/.test(e.code)) e.preventDefault();
@@ -35,32 +35,23 @@ export class Input {
     zone.addEventListener('pointermove', (e) => { if (pts.has(e.pointerId)) { pts.set(e.pointerId, [e.clientX, e.clientY]); scan(); } });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(n, (e) => { pts.delete(e.pointerId); scan(); });
     }
-    this.drag(document.getElementById('run'), (x, y, el) => { this.pads.run = 1; el.classList.add('on'); }, (el) => { this.pads.run = 0; el.classList.remove('on'); });
-  }
-
-  drag(el, move, end) {
-    let id = null;
-    el.addEventListener('pointerdown', (e) => { if (id !== null) return; e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch { /* pointer deja eliberat */ } move(e.clientX, e.clientY, el); });
-    el.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e.clientX, e.clientY, el); });
-    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, (e) => { if (e.pointerId === id) { id = null; end(el); } });
   }
 
   read(dt, speed) {
-    const K = this.keys, k = (...c) => c.some((q) => K.has(q)) ? 1 : 0, o = { throttle: k('KeyW', 'ArrowUp'), brake: k('KeyS', 'ArrowDown'), hand: k('Space'), clutch: k('KeyV'), run: k('ShiftLeft', 'ShiftRight') || this.pads.run };
-    const L = k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight') + (this.pads.left || 0) - (this.pads.right || 0); o.mx = -clamp(L, -1, 1);
+    const K = this.keys, k = (...c) => c.some((q) => K.has(q)) ? 1 : 0, o = { throttle: k('KeyW', 'ArrowUp'), brake: k('KeyS', 'ArrowDown'), hand: k('Space'), clutch: k('KeyV') };
+    const L = k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight') + (this.pads.left || 0) - (this.pads.right || 0);
     // tastele sunt 0/1, deci volanul virează progresiv, mai lent la viteză mare
     const rate = (L === 0 || Math.sign(L) !== Math.sign(this.kSteer) ? 6 : 2.8) / (1 + speed * 0.018); this.kSteer += clamp(L - this.kSteer, -rate * dt, rate * dt);
     o.steer = this.kSteer;
     o.throttle = Math.max(o.throttle, this.pads.gas || 0); o.brake = Math.max(o.brake, this.pads.brake || 0); o.hand = Math.max(o.hand, this.pads.hand || 0);
-    o.my = o.throttle - o.brake; o.turn = this.touch;
     const g = [...(navigator.getGamepads?.() || [])].find((q) => q && q.connected);
     if (g) {
       const ax = (i) => Math.abs(g.axes[i] || 0) > 0.09 ? g.axes[i] : 0, b = (i) => g.buttons[i]?.value || 0;
-      o.steer -= ax(0); o.mx += ax(0); o.my -= ax(1); o.throttle = Math.max(o.throttle, b(7)); o.brake = Math.max(o.brake, b(6)); o.hand = Math.max(o.hand, b(0)); this.look.x += ax(2) * dt * 2.4; this.look.y += ax(3) * dt * 1.6;
-      const M = { 1: 'use', 3: 'camera', 9: 'engine', 8: 'reset', 0: 'shift' }; for (const i in M) { const on = b(i) > 0.5; if (on && !this.pad0[i] && this.enabled) this.act(M[i]); this.pad0[i] = on; } if (b(10) > 0.5) o.run = 1;
+      o.steer -= ax(0); o.throttle = Math.max(o.throttle, b(7)); o.brake = Math.max(o.brake, b(6)); o.hand = Math.max(o.hand, b(0)); this.look.x += ax(2) * dt * 2.4; this.look.y += ax(3) * dt * 1.6;
+      const M = { 3: 'camera', 9: 'engine', 8: 'reset', 0: 'shift' }; for (const i in M) { const on = b(i) > 0.5; if (on && !this.pad0[i] && this.enabled) this.act(M[i]); this.pad0[i] = on; }
     }
     o.steer = clamp(o.steer, -1, 1);
-    if (!this.enabled) Object.assign(o, { throttle: 0, brake: 0, hand: 0, steer: 0, mx: 0, my: 0 });
+    if (!this.enabled) Object.assign(o, { throttle: 0, brake: 0, hand: 0, steer: 0 });
     return o;
   }
   takeLook() { const l = { ...this.look }; this.look.x = this.look.y = 0; return l; }

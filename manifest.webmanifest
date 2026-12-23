@@ -1,7 +1,7 @@
 {
-  "name": "Drift E30",
-  "short_name": "Drift E30",
-  "description": "Simulator de drift cu un BMW E30",
+  "name": "Kilometrul Zero",
+  "short_name": "Kilometrul 0",
+  "description": "Pleci din Topraisar cu o mașină ieftină și câștigi mașina fiecărui adversar",
   "lang": "ro",
   "id": "./",
   "start_url": "./",
