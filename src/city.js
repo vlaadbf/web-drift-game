@@ -8,13 +8,13 @@ import { deckMesh, fenceMesh, pylons, railMesh, railTexture, signMesh, vineGeome
 import { FIELD_GLSL, horizon, turbines } from './horizon.js';
 import { landmark } from './landmarks.js';
 import { canvasTexture, NOISE, NOISE_GLSL, rng } from './textures.js';
-import { lampGlow, NIGHT_SNOW, nightSky, skyMaterial, snowOn, SUN, treeKit, WIND } from './world.js';
+import { CLEARED, lampGlow, NIGHT_SNOW, nightSky, skyMaterial, snowOn, SUN, treeKit, WIND } from './world.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const CH = 128, FN = 131, IN = 262, PAD = 1; // pătratul de oraș; câmpul de distanțe la 1 m; imaginea suprafețelor la 0,5 m
 const CELL = 16;
 
-export async function loadCity() { const r = await fetch(new URL('../assets/city/constanta.json', import.meta.url)); if (!r.ok) throw new Error('Harta lipsește'); return r.json(); }
+export async function loadCity(name = 'constanta') { const r = await fetch(new URL(`../assets/city/${name}.json`, import.meta.url)); if (!r.ok) throw new Error('Harta lipsește'); return r.json(); }
 
 const undelta = (a, ox, oz) => { const o = new Array(a.length / 2); let x = 0, z = 0; for (let i = 0; i < o.length; i++) { x += a[i * 2]; z += a[i * 2 + 1]; o[i] = [ox + x / 10, oz + z / 10]; } return o; };
 const pairs = (a) => { const o = new Array(a.length / 2); for (let i = 0; i < o.length; i++) o[i] = [a[i * 2] / 10, a[i * 2 + 1] / 10]; return o; };
@@ -44,7 +44,7 @@ const PASTEL = [[238, 226, 196], [236, 214, 170], [226, 205, 180], [240, 238, 23
 const SIGNS = ['FARMACIE', 'COVRIGI', 'CAFEA', 'PÂINE CALDĂ', 'FLORI', 'SHAORMA', 'COAFOR', 'MAGAZIN MIXT', 'PIZZA', 'OPTICĂ', 'PENSIUNE', 'PESCĂRIE', 'LIBRĂRIE', 'GELATO', 'BIJUTERIE', 'PATISERIE'];
 
 export function createCity(renderer, Q, T, night, map, D) {
-  const COUNTY = !!D.grid, TL = 2048, ST = D.half ? D.dem.step : 16, group = new THREE.Group(), S = (o) => new THREE.MeshStandardMaterial(o), RANGE = night ? 250 : Q.lod ? 420 : 500, NEAR = night ? 170 : Q.lod ? 175 : 210;
+  const COUNTY = !!D.grid, SEA = D.level ?? 0, /* înălțimea mării; la curse, zero e asfaltul */ TL = 2048, ST = D.half ? D.dem.step : 16, group = new THREE.Group(), S = (o) => new THREE.MeshStandardMaterial(o), RANGE = night ? 250 : Q.lod ? 420 : 500, NEAR = night ? 170 : Q.lod ? 175 : 210;
   const [HX, HZ] = D.half || [0, 0], BX = COUNTY ? 0 : -HX, BZ = COUNTY ? 0 : -HZ; // colțul pătratului (0, 0)
 
   /* ---------- careuri: 0 lipsă, 1 se descarcă, 2 se așază în indexuri, 3 gata ---------- */
@@ -54,7 +54,7 @@ export function createCity(renderer, Q, T, night, map, D) {
   let last = null; // aproape toate întrebările cad în același careu
   const tileAt = (x, z) => { if (last && x >= last.x0 && z >= last.z0 && x < last.x0 + last.w && z < last.z0 + last.d) return last; const t = COUNTY ? tiles.get(tileKey(Math.floor(x / TL), Math.floor(z / TL))) : tiles.get(tileKey(0, 0)); if (!t || x < t.x0 || z < t.z0 || x > t.x0 + t.w || z > t.z0 + t.d) return null; return last = t; };
   const chunkKey = (i, j) => (i + 5000) * 10000 + j + 5000;
-  const chunk = (i, j, make) => { const k = chunkKey(i, j); let c = chunks.get(k); if (!c && make) { const x0 = i * CH + BX, z0 = j * CH + BZ; chunks.set(k, c = { i, j, x0, z0, roads: [], decks: [], near: [], own: [], park: [], green: [], paved: [], sand: [], paths: [], wood: [], vine: [], rails: [], trees: [], lamps: [], cars: [], cross: [], lights: [], stops: [], benches: [], signs: [], level: 0, wl: 0 }); } return c; };
+  const chunk = (i, j, make) => { const k = chunkKey(i, j); let c = chunks.get(k); if (!c && make) { const x0 = i * CH + BX, z0 = j * CH + BZ; chunks.set(k, c = { i, j, x0, z0, roads: [], decks: [], near: [], own: [], park: [], green: [], paved: [], sand: [], paths: [], wood: [], vine: [], rails: [], trees: [], lamps: [], cars: [], cross: [], lights: [], stops: [], benches: [], signs: [], level: 0, wl: SEA }); } return c; };
   const ready = (i, j) => { const x = i * CH + BX + CH / 2, z = j * CH + BZ + CH / 2, t = tileAt(x, z); return t ? t.state === 3 : COUNTY && char(Math.floor(x / TL), Math.floor(z / TL)) !== 'x'; };
   const chunkAt = (x, z) => { const t = tileAt(x, z); if (!t || t.state < 3) return null; const i = Math.floor((x - BX) / CH), j = Math.floor((z - BZ) / CH), c = chunk(i, j, true); c.t ||= t; return c; };
 
@@ -162,7 +162,7 @@ export function createCity(renderer, Q, T, night, map, D) {
         .replace('#include <map_fragment>', `
         vec4 fq = texture2D(tField, (wq.xz+${(PAD + 0.5).toFixed(1)})/${FN}.), inf = texture2D(tInfo, (wq.xz+${PAD.toFixed(1)})/${FN}.); if(fq.g>0. && wq.y>wl+.32) discard;
         vec2 cq = clamp(wq.xz/128., 0., 1.); float wild = 1.-smoothstep(.04, .24, mix(mix(city.x,city.y,cq.x), mix(city.z,city.w,cq.x), cq.y));
-        ${night ? `vec4 fd = vec4(fq.r, fq.r, 0., 0.); ${NIGHT_SNOW} gSun = 1.; grs *= mix(1., .82, smoothstep(2.4,2.2,fq.a));`
+        ${night ? `vec4 fd = vec4(fq.r, fq.r, 0., 0.); ${map.strip ? CLEARED : NIGHT_SNOW} gSun = 1.; grs *= mix(1., .82, smoothstep(2.4,2.2,fq.a));`
     : `gSun = inf.r; float big = nn(wp*.07)*.6+nn(wp*.31)*.4, mid = nn(wp*1.7), aa = fwidth(fq.r)+.015; gAsp = 1.-smoothstep(-aa,aa,fq.r);
         vec4 a1 = texture2D(tAsp, wp*.36), a2 = texture2D(tAsp, wp.yx*.083+.3);
         vec3 asp = vec3(.104,.103,.101)*(.4+a1.r*1.0)*(.74+a2.r*.42)*(.8+big*.34);
@@ -421,7 +421,7 @@ export function createCity(renderer, Q, T, night, map, D) {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{ float e=.35, a=wv(wp), k=1./(1.+vViewPosition.z*.012); vec3 n=normalize(vec3((a-wv(wp+vec2(e,0.)))/e*k, 1., (a-wv(wp+vec2(0.,e)))/e*k)); normal=normalize((viewMatrix*vec4(n,0.)).xyz); }')
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb += vec3(${night ? '.03' : '.5'})*smoothstep(.62,.8,vn(wp*vec2(.5,.9)+wT*.12))*smoothstep(.55,.8,vn(wp*2.3+wT*.3))*smoothstep(.45,.7,vn(wp*.05+wT*.02));`);
   };
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-PI / 2), seaM); water.position.y = 0; water.renderOrder = 5.5; water.layers.enable(1); group.add(water);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-PI / 2), seaM); water.position.y = SEA; water.visible = D.sea.length > 0; water.renderOrder = 5.5; water.layers.enable(1); group.add(water);
 
   const surfaceAt = (x, z) => { if (onDeck && deckAt(x, z)) return 0; const r = fieldAt(x, z, 0); if (r < 0) return 0; const a = fieldAt(x, z, 3); if (a < 0.28 && a - r < 0.4) return 1; if (fieldAt(x, z, 2) < 0) return wild(x, z) > 0.5 ? 2 : 0; if (a < 2.4) return 0; if (wild(x, z) > 0.6) return 2; const c = chunkAt(x, z); if (!c || !c.I) return 0; const k = (Math.min(IN - 1, Math.max(0, Math.floor((z - c.z0 + PAD) * 2))) * IN + Math.min(IN - 1, Math.max(0, Math.floor((x - c.x0 + PAD) * 2)))) * 4; return c.I[k + 1] > 120 || c.I[k + 2] > 120 ? 2 : 0; };
 
@@ -432,9 +432,9 @@ export function createCity(renderer, Q, T, night, map, D) {
   if (COUNTY && !night) { sky.scale.setScalar(9); water.scale.setScalar(4); }
   const movers = [], NONE = { b: [], s: [], c: [] };
   return {
-    group, map, city: true, county: COUNTY, wall: 0, wallD, groundWall, grad, houseD, height: roadY, ground: height, track, deckAt, wild, zone, arrive, ready: (x, z) => !!chunkAt(x, z)?.F, places: D.places, tiles, fieldAt, surfaceAt, nearest, along, sky, lamps, headAt, sight, stream, chunkAt, active, nodes, settle, hooks, movers, solids: movers,
+    group, map, city: true, county: COUNTY, wall: 0, wallD, groundWall, grad, houseD, height: roadY, ground: height, track, deckAt, wild, zone, arrive, ready: (x, z) => !!chunkAt(x, z)?.F, places: D.places, tiles, fieldAt, surfaceAt, nearest, along, sky, lamps, headAt, sight, stream, chunkAt, active, nodes, settle, hooks, movers, solids: movers, fans: [],
     /** Obstacolele din jurul unui punct: dreptunghiuri (și mașinile din trafic) și cercuri. */
     around: (x, z) => { const l = onDeck ? NONE : cellAt(x, z) || NONE, y = roadY(x, z); return { boxes: movers.length ? l.s.concat(movers.filter((m) => (m.x - x) ** 2 + (m.z - z) ** 2 < 64 && Math.abs((m.y ?? y) - y) < 2.5)) : l.s, rounds: l.c }; },
-    boxD, free: (x, z, m) => houseD(x, z) < -m, cones: [], resetCones() {}, updateCones() { water.position.x = sky.position.x; water.position.z = sky.position.z; mills?.update(sky.position); },
+    boxD, free: (x, z, m) => houseD(x, z) < -m, follow() { water.position.x = sky.position.x; water.position.z = sky.position.z; mills?.update(sky.position); },
   };
 }

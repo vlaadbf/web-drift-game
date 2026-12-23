@@ -1,6 +1,8 @@
 // Celălalt jucător: mașina și omul lui, mișcate lin din pozițiile primite prin rețea, plus ciocnirea cu el.
 import * as THREE from 'three';
 import { CARS, createCar } from './car.js';
+import { dress } from './looks.js';
+import { cleanTune } from './tuning.js';
 import { Hands, Human, placePose } from './human.js';
 import { Sound } from './audio.js';
 
@@ -26,9 +28,9 @@ export class Mate {
     this.human = new Human({ ...body3d, parts: near }); this.human.root.traverse((o) => o.layers.enable(1)); this.hands = new Hands(); this.sound = new Sound(false); this.list = []; this.off = null; this.late = 60; this.s = null; this.acc = [0, 0, 0, 0]; this.wheelAng = 0; this.mode = -1; this.t = 0; this.visible = false; this.car = null; this.garage = {};
   }
   /** Mașina și culoarea lui; un model nou se descarcă întâi, apoi îl înlocuiește pe cel vechi. */
-  async dress(id, paint) {
+  async dress(id, paint, tune) {
     if (!CARS[id]) id = 'm3'; this.want = id; let car; try { const data = await this.env.files(id); car = this.garage[id] ||= this.build(data); } catch { return; } // rămâne mașina veche; următorul mesaj încearcă iar
-    if (this.want !== id) return; if (paint) car.setPaint(paint); if (car === this.car) return;
+    if (this.want !== id) return; if (paint) car.setPaint(paint); dress(car, cleanTune(tune), this.env.night); if (car === this.car) return;
     this.car?.root.removeFromParent(); this.car = car; this.close = null; this.mode = -1; if (this.visible) this.env.scene.add(car.root);
   }
   build(data) {
@@ -69,7 +71,7 @@ export class Mate {
     if (!this.visible) { this.visible = true; scene.add(car.root); this.sound.setMuted(ear.muted); }
     // planul roților pe teren, ca la mașina mea
     const P = car.wheels.map((w) => this.world(w.base.x, w.base.z)), y = P.map(([x, z]) => land(x, z)), f = (y[0] + y[1] - y[2] - y[3]) / 2 / (CAR.zF - CAR.zR), l = ((y[0] - y[1]) / CAR.trackF + (y[2] - y[3]) / CAR.trackR) / 2, y0 = (y[0] + y[1] + y[2] + y[3]) / 4 - f * (CAR.zF + CAR.zR) / 2;
-    car.root.position.set(s.x, y0, s.z); car.root.rotation.set(-Math.atan(f), s.h, Math.atan(l), 'YXZ'); car.body.position.y = CAR.drop + s.heave; car.body.rotation.set(s.pitch, 0, s.roll);
+    car.root.position.set(s.x, y0, s.z); car.root.rotation.set(-Math.atan(f), s.h, Math.atan(l), 'YXZ'); car.body.position.y = CAR.drop + s.heave - (car.low || 0); car.body.rotation.set(s.pitch, 0, s.roll);
     car.wheels.forEach((w, i) => { w.hub.position.y = w.base.y + clamp(y[i] - y0 - f * w.base.z - l * w.base.x, -0.05, 0.05); w.hub.rotation.y = w.front ? s.steer : 0; w.ang = (w.ang || 0) + (w.front ? s.wf : s.wr) * dt; w.spin.rotation.x = w.ang * w.dir; w.hub.rotation.z = (w.dir > 0 ? 1 : -1) * (w.front ? 0.045 : 0.025); });
     this.wheelAng += clamp((-s.steer * 7.5 - this.wheelAng) * (1 - Math.exp(-dt * 13)), -17 * dt, 17 * dt); car.steerSpin.rotation.z = this.wheelAng;
     car.setLights(!!s.lights && (!night || !!s.ign || MODES[s.mode] !== 'drive'), !!s.ign && s.brake > 0.1 && s.gear !== 0, !!s.ign, false);
@@ -80,11 +82,11 @@ export class Mate {
     if (s.mode !== this.mode) {
       const was = MODES[this.mode]; this.mode = s.mode;
       if (mode === 'foot') { scene.add(H.root); H.move = 0; } else { car.body.add(H.root); H.root.position.set(0, 0, 0); H.root.rotation.set(0, 0, 0); }
-      if (mode === 'enter') { const [a, b] = this.local(s.px, s.pz), out = was !== 'foot'; let yaw = out ? -1.35 : ang(s.yaw, s.h); if (yaw > PI / 2 + 0.3) yaw -= 2 * PI; this.from = placePose(Human.stand(this.t), out ? V(1.75 + CAR.out, -CAR.drop, -0.95) : V(a, -CAR.drop, b), yaw); }
+      if (mode === 'enter') { const [a, b] = this.local(s.px, s.pz), out = was !== 'foot'; let yaw = out ? -1.35 : ang(s.yaw, s.h); if (yaw > PI / 2 + 0.3) yaw -= 2 * PI; this.from = placePose(Human.stand(this.t), out ? V(1.75 + CAR.out, (car.low || 0) - CAR.drop, -0.95) : V(a, (car.low || 0) - CAR.drop, b), yaw); }
     }
     let door = 0;
     if (mode === 'foot') { const w = ang(s.yaw, this.yaw ?? s.yaw) / Math.max(dt, 1e-3); this.yaw = s.yaw; H.walk(dt, s.pv, this.t, w, night); H.root.position.set(s.px, land(s.px, s.pz), s.pz); H.root.rotation.y = s.yaw; }
-    else if (mode === 'enter') { const e = this.env.enterPose(s.seq, this.from, CAR); door = e.door; H.apply(e.pose); }
+    else if (mode === 'enter') { const e = this.env.enterPose(s.seq, this.from, CAR, car.low); door = e.door; H.apply(e.pose); }
     else H.apply(Human.drive({ car: CAR, wheel: this.wheelAng, hands: this.hands.update(dt, this.wheelAng, s.hand > 0.3), throttle: s.throttle, brake: s.brake, hand: s.hand > 0.3 ? 1 : 0, side: clamp(-s.roll * 0.6, -0.1, 0.1) }));
     car.doorL.rotation.y = door;
 

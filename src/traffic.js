@@ -42,10 +42,10 @@ export function createTraffic({ renderer, scene, world, human, night, Q }) {
   const pose = (x, z, a, y) => { const s = Math.sin(a), c = Math.cos(a), f = h(x + s * 1.3, z + c * 1.3), b = h(x - s * 1.3, z - c * 1.3); o.position.set(x, y ?? (f + b) / 2, z); o.rotation.set(-Math.atan2(f - b, 2.6), a, 0, 'YXZ'); o.updateMatrix(); return o.matrix; };
 
   /* mașini parcate: apar și dispar odată cu pătratul lor de oraș */
-  world.hooks.push((c, show) => {
+  const park = (c, show) => {
     if (show) { const L = [[], [], []]; c.cars.forEach((p, i) => L[Math.abs(i * 7 + c.i) % 5 % 3].push([...p, i])); L.forEach((l, t) => { if (!l.length) return; for (const [g, m] of [[geo[t].paint, paint], [geo[t].trim, trim], [geo[t].lights, off]]) { const I = new THREE.InstancedMesh(g, m, l.length); l.forEach((p, i) => { I.setMatrixAt(i, pose(p[0], p[1], p[2])); if (m === paint) I.setColorAt(i, c3.setHex(COLORS[Math.abs(p[3] * 5 + c.j * 3) % COLORS.length])); }); I.castShadow = m !== off; I.receiveShadow = true; I.computeBoundingSphere(); I.userData.shared = true; I.updateMatrixWorld(); I.matrixAutoUpdate = false; c.detail.add(I); } }); }
     people.dirty = true;
-  });
+  }; world.hooks.push(park);
 
   /* trafic */
   const N = night ? 12 : Q.lod ? 14 : 18, rand = Math.random, cars = [], mesh = geo.map((g) => [[g.paint, paint], [g.trim, trim], [g.lights, on]].map(([q, m]) => { const I = new THREE.InstancedMesh(q, m, N); I.count = 0; I.frustumCulled = false; I.castShadow = m !== on && !night; I.receiveShadow = true; scene.add(I); return I; }));
@@ -83,10 +83,11 @@ export function createTraffic({ renderer, scene, world, human, night, Q }) {
 
   /* oameni pe trotuare, mereu cei mai apropiați */
   const MAX = night ? 90 : Q.lod ? 150 : 220, people = crowd(renderer, scene, human, Array.from({ length: MAX }, () => [0, -50, 0]), night, []), pg = people.mesh.geometry; people.dirty = true; people.uniforms.dodge.value = 1;
-  const folk = (c) => c.folk ||= (() => { const r = rng(Math.abs(c.i * 57 + c.j * 131)), L = []; for (const q of c.roads) { if ((q.k < 2 && q.k !== 0) || q.open || q.dirt || q.y) continue; const dens = q.k === 0 ? 0.07 : q.k > 2 ? 0.05 : 0.018; for (let i = 0; i < q.len * dens; i++) { const s = r() * q.len, a = world.along(q, s), o2 = q.k ? (q.w + 0.8 + r() * 1.3) * (r() < 0.5 ? 1 : -1) : (0.55 + r() * 0.6) * q.w * (r() < 0.5 ? 1 : -1), x = a[0] + a[3] * o2, z = a[1] - a[2] * o2, n = r() < 0.4 ? 2 : 1; for (let j = 0; j < n; j++) { const X = x + j * 0.65, Z = z + j * 0.3; if (world.chunkAt(X, Z) === c && world.wallD(X, Z) < -0.4 && (q.k === 0 || world.fieldAt(X, Z, 0) > 0.4)) r() > (world.county ? world.wild(X, Z) : 0) * 0.8 && L.push([X, h(X, Z), Z, r(), r(), r()]); } } } return L; })();
+  const folk = (c) => c.folk ||= (() => { const r = rng(Math.abs(c.i * 57 + c.j * 131)), L = []; for (const q of c.roads) { if ((q.k < 2 && q.k !== 0) || q.open || q.dirt || q.y) continue; const dens = q.k === 0 ? 0.07 : q.k > 2 ? 0.05 : 0.018; for (let i = 0; i < q.len * dens; i++) { const s = r() * q.len, a = world.along(q, s), o2 = q.k ? (q.w + 0.8 + r() * 1.3) * (r() < 0.5 ? 1 : -1) : (0.55 + r() * 0.6) * q.w * (r() < 0.5 ? 1 : -1), x = a[0] + a[3] * o2, z = a[1] - a[2] * o2, n = r() < 0.4 ? 2 : 1; for (let j = 0; j < n; j++) { const X = x + j * 0.65, Z = z + j * 0.3; if (world.chunkAt(X, Z) === c && world.wallD(X, Z) < -0.4 && (q.k === 0 || world.fieldAt(X, Z, 0) > 0.4)) r() > (world.county ? world.wild(X, Z) : 0) * 0.8 && L.push([X, h(X, Z), Z, r(), r(), r()]); } } } for (const [x, z] of world.fans) if (world.chunkAt(x, z) === c && world.wallD(x, z) < -0.3) L.push([x, h(x, z), z, r(), r(), r()]); return L; })();
   function placePeople(p) { const L = []; for (const c of world.active) if (c.level === 6) for (const q of folk(c)) L.push(q); L.sort((a, b) => (a[0] - p.x) ** 2 + (a[2] - p.z) ** 2 - (b[0] - p.x) ** 2 - (b[2] - p.z) ** 2); const A = pg.attributes.at, W = pg.attributes.who, n = Math.min(MAX, L.length); for (let i = 0; i < n; i++) { const q = L[i]; A.setXYZW(i, q[0], q[1], q[2], 0.9 + q[3] * 0.16); W.setXYZW(i, Math.floor(q[4] * 4), 0.27 + q[5] * 0.73, q[3] * 8, night ? 0.24 : 0.66 + q[4] * 0.24); } pg.instanceCount = n; A.needsUpdate = W.needsUpdate = true; }
 
   let hype = 0, at = { x: 1e9, z: 0 }, first = true;
+  for (const c of world.active) if (c.level === 6) park(c, true); // pătratele de lângă plecare sunt gata înainte să existe traficul
   return { cars, spots: [], solids: world.movers, update(dt, { score = 0, x, z, h: yaw, on: lit, foot, frozen }) {
     WIND.value += dt; const p = { x, z, foot }, t = Math.min(1, score / 900); hype += (t - hype) * Math.min(1, dt * (t > hype ? 1.6 : 0.35)); const u = people.uniforms; u.hype.value = hype; u.head.value.set(x + Math.sin(yaw) * 2, h(x, z) + 0.7, z + Math.cos(yaw) * 2, night && lit ? 1 : 0); u.dir.value.set(Math.sin(yaw), 0, Math.cos(yaw));
     const f = foot || p; if (people.dirty || Math.hypot(at.x - f.x, at.z - f.z) > 25) { at = { x: f.x, z: f.z }; people.dirty = false; placePeople(f); }
