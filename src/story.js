@@ -14,18 +14,23 @@ export const PLACES = [
 /** Mașina de început. Cât timp modelul ei lipsește din joc, se pornește cu a doua. */
 export const FIRST = ['golf4', 'm3'];
 
-/** Cursele. `car`: mașina adversarului și premiul; `says`: ce spune înainte de start; `lost`: ce spune când pierde. */
+/** Cursele. `car`: mașina adversarului și premiul; `kind`: drag, cursa (cursă normală) sau drift; `says`: ce spune înainte de start; `lost`: ce spune când pierde. */
 export const RACES = [
-  { car: 'e46', place: 'topraisar', who: 'Nelu', says: 'Cu Golful ăla vii la mine? Hai, până la capătul satului.', lost: 'Na, cheile. Ai grijă de el.' },
-  { car: 'golf5', place: 'topraisar', who: 'Gabi', says: 'L-ai prins pe Nelu obosit. Eu nu dorm.', lost: 'Bine, mă. Du-te la Agigea, acolo se merge tare.' },
-  { car: 'passat', place: 'agigea', who: 'Costel', says: 'Pe drumul ăsta fac naveta în fiecare zi. Îl știu pe de rost.', lost: 'Mâine merg cu autobuzul.' },
-  { car: 'e36', place: 'agigea', who: 'Sorin', says: 'E mai bătrână decât tine și tot nu mă ajungi.', lost: 'Ține-o la turații, așa îi place.' },
-  { car: 'a159', place: 'industriala', who: 'Dani', says: 'Aici nu mai ești la țară. Aici e Industriala.', lost: 'Ai grijă de ea. Nu găsești alta neagră ca asta.' },
-  { car: 'e90', place: 'industriala', who: 'Marius', says: 'Pe strada asta n-am pierdut niciodată.', lost: 'Până în seara asta.' },
-  { car: 'f30', place: 'mamaia', who: 'Alex', says: 'Ai venit din Topraisar până aici ca să pierzi?', lost: 'E a ta. Roșu îți stă bine.' },
-  { car: 'm3', place: 'mamaia', who: 'Vali', says: 'Asta nu e mașină, e istorie. Nu o dau ușor.', lost: 'Istoria merge mai departe cu tine.' },
-  { car: 'r34', place: 'mamaia', who: 'Radu', says: 'Ultimul care m-a bătut aici s-a mutat la București.', lost: 'Ești cel mai tare de pe litoral. La București te așteaptă alții.' },
+  { car: 'e46', place: 'topraisar', kind: 'drag', who: 'Nelu', says: 'Cu Golful ăla vii la mine? Hai, până la capătul satului.', lost: 'Na, cheile. Ai grijă de el.' },
+  { car: 'a4', place: 'topraisar', kind: 'cursa', who: 'Alex', says: 'Are douăzeci și ceva de ani și încă trage. Hai să vezi.', lost: 'Ia-l. Dar schimbă-i uleiul la timp.' },
+  { car: 'golf5', place: 'topraisar', kind: 'drag', who: 'Minerva', says: 'L-ai prins pe Nelu obosit. Eu nu dorm.', lost: 'Bine, mă. Du-te la Agigea, acolo se merge tare.' },
+  { car: 'passat', place: 'agigea', kind: 'cursa', who: 'Costel', says: 'Pe drumul ăsta fac naveta în fiecare zi. Îl știu pe de rost.', lost: 'Mâine merg cu autobuzul.' },
+  { car: 'e36', place: 'agigea', kind: 'drift', who: 'Sorin', says: 'E mai bătrână decât tine și tot nu mă ajungi.', lost: 'Ține-o la turații, așa îi place.' },
+  { car: 'a159', place: 'industriala', kind: 'cursa', who: 'Dani', says: 'Aici nu mai ești la țară. Aici e Industriala.', lost: 'Ai grijă de ea. Nu găsești alta neagră ca asta.' },
+  { car: 'e90', place: 'industriala', kind: 'drift', who: 'Virgil', says: 'Pe strada asta n-am pierdut niciodată.', lost: 'Până în seara asta.' },
+  { car: 'f30', place: 'mamaia', kind: 'drag', who: 'Vlad', says: 'Ai venit din Topraisar până aici ca să pierzi?', lost: 'E a ta. Roșu îți stă bine.' },
+  { car: 'm3', place: 'mamaia', kind: 'drift', who: 'Vali', says: 'Asta nu e mașină, e istorie. Nu o dau ușor.', lost: 'Istoria merge mai departe cu tine.' },
+  { car: 'e92', place: 'mamaia', kind: 'cursa', who: 'Andy', says: 'Virgil mi-a zis de tine. La mine nu merge așa ușor.', lost: 'Frumos mers. Mai ai unul, și ăla nu iartă.' },
+  { car: 'r34', place: 'mamaia', kind: 'drag', who: 'Radu', says: 'Ultimul care m-a bătut aici s-a mutat la București.', lost: 'Ești cel mai tare de pe litoral. La București te așteaptă alții.' },
 ];
+
+/** Numele felurilor de curse, pentru meniu. */
+export const KINDS = { drag: 'Drag', cursa: 'Cursă', drift: 'Drift' };
 
 const mix = (a, b, k) => a + (b - a) * k;
 
@@ -51,8 +56,10 @@ export class Story {
   by(car) { return this.races.find((r) => r.car === car); }
   at(place) { return this.races.filter((r) => r.place === place); }
   place(r) { return PLACES.find((p) => p.id === r.place); }
-  /** Harta cursei; un loc care nu e încă desenat folosește o pistă existentă. */
-  map(r) { return [r.place, 'industriala'].find((id) => this.maps[id]?.strip); }
+  /** Harta cursei. Cursele normale și de drift au harta lor, `<loc>-<fel>`; cât timp lipsește, se aleargă drag pe strada locului. */
+  map(r) { return [r.kind !== 'drag' && `${r.place}-${r.kind}`, r.place, 'industriala'].find((id) => id && (this.maps[id]?.strip || this.maps[id]?.route)); }
+  /** Felul în care se aleargă acum cursa: drag, cursa sau drift. */
+  kind(r) { return this.maps[this.map(r)]?.route ? r.kind : 'drag'; }
   /** Starea unui loc pe drum: soon, locked, now, done. */
   state(p) { const all = this.at(p.id); return p.soon || !all.length ? 'soon' : all.every((r) => this.owns(r.car)) ? 'done' : all.some((r) => this.open(r)) ? 'now' : 'locked'; }
   /** A câștigat cursa: întoarce true dacă primește o mașină nouă. */

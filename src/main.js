@@ -18,7 +18,7 @@ import { newSecret, Room } from './net.js';
 import { lerp, smooth } from './geo.js';
 import { createDrag, rivalPower } from './drag.js';
 import { raceDecor } from './strip.js';
-import { PLACES, Story, TITLE } from './story.js';
+import { KINDS, PLACES, Story, TITLE } from './story.js';
 import { dress } from './looks.js';
 import { createShop } from './shop.js';
 import { cash, driftPay, racePay, Workshop } from './tuning.js';
@@ -506,8 +506,8 @@ $('#route').replaceChildren(...PLACES.map((p) => { const b = node('button', '', 
   const all = story.at(p.id).filter((r) => story.open(r)), r = all[(all.indexOf(story.race) + 1) % all.length]; if (!r) return; opt.race = r.car; opt.map = story.map(r); save(); applyOptions(); }; return b; }));
 $('#tale').onclick = () => { opt.map = story.map(story.race); save(); applyOptions(); }; $('#free').onclick = () => { opt.map = FREE; save(); applyOptions(); };
 function storyUi() {
-  const r = story.race, p = story.place(r), free = !MAPS[opt.map].strip, src = `assets/ui/${story.map(r)}.webp`; if ($('#tale img').getAttribute('src') !== src) $('#tale img').src = src;
-  $('#tale b').firstChild.data = p.name; $('#tale small').textContent = `${story.owns(r.car) ? 'Revanșă cu' : 'Contra'} ${r.who}, ${CARS[r.car].name}`; for (const [id, on] of [['#tale', !free], ['#free', free]]) { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on); }
+  const r = story.race, p = story.place(r), free = !MAPS[opt.map].strip, src = `assets/ui/${story.map(r).split('-')[0]}.webp`; if ($('#tale img').getAttribute('src') !== src) $('#tale img').src = src;
+  $('#tale b').firstChild.data = p.name; $('#tale small').textContent = `${KINDS[story.kind(r)]}${story.owns(r.car) ? ', revanșă cu' : ' contra'} ${r.who}, ${CARS[r.car].name}`; for (const [id, on] of [['#tale', !free], ['#free', free]]) { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on); }
   for (const b of $('#route').children) { const q = PLACES.find((x) => x.id === b.value), st = story.state(q); b.className = st + (q === p && !free ? ' on' : ''); b.disabled = st === 'soon' || st === 'locked'; b.setAttribute('aria-label', `${q.name}, ${{ soon: 'în curând', locked: 'blocat', now: 'aici ai ajuns', done: 'terminat' }[st]}`); }
   const have = story.cars.filter((id) => story.owns(id)).length; $('#carbtn img').src = photo(opt.car); $('#carbtn b').textContent = CARS[opt.car].name; $('#carbtn small').textContent = `Garaj · ${have} din ${story.cars.length}`;
 }
