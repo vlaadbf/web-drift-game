@@ -19,6 +19,7 @@ export const CARS = {
   golf4: {
     map: ([x, y, z]) => [x, y, z + 0.2535], wheel: [0.733, 0.321, 1.2585], orient: true, lining: true,
     door: { x: 0.45, belt: 0.92, frame: [[0.841, 0.92], [0.841, 0.934], [0.278, 1.288], [0.05, 1.352], [-0.25, 1.367], [-0.454, 1.378], [-0.411, 0.92]], panel: [[0.849, 0.262], [0.878, 0.6], [0.876, 0.72], [0.842, 0.92], [-0.411, 0.92], [-0.425, 0.72], [-0.414, 0.6], [-0.382, 0.4], [-0.35, 0.275], [-0.32, 0.258]] },
+    drop: (m, ...t) => m === 'black' && t.some(([x, y, z]) => Math.abs(x) > 0.54 && Math.abs(x) < 0.645 && y > 1.19 && y < 1.285 && z > 0.2 && z < 0.29) || m === 'black' && t.every(([x, y]) => Math.abs(x) > 0.5 && y > 0.95) && Math.max(...t.map((p) => p[2])) - Math.min(...t.map((p) => p[2])) > 0.8, // rama interioară dreaptă, care taie colțul de sus al geamului
     piece(m, c, node) {
       const front = c.lo[2] > 1.3, side = Math.abs(c.lo[0] + c.hi[0]) / 2;
       if (node === 'wheel_0') return m === 'paint' ? ['body', 'paint'] : ['wheel', m === 'tire' ? 'tire' : m === 'black' ? 'plastic' : 'rim'];
@@ -31,7 +32,7 @@ export const CARS = {
         if (front && side > 0.3 && c.lo[1] > 0.5) return ['body', 'lamp'];
         return Math.abs(c.lo[2]) < 1.2 && c.hi[2] < 0.6 && side < 0.3 ? null : ['body', 'chrome'];
       }
-      if (m === 'glass') return ['body', 'lens'];
+      if (m === 'glass') return Math.abs(c.lo[2]) < 1.3 ? null : ['body', 'lens']; // fără sticla ceasurilor vechi
       if (m === 'material') return ['body', 'windows'];
       if (/^taillamp$|_RR/.test(m)) return ['body', 'tail'];
       if (m === 'taillamp_ind') return ['body', 'tail2'];
@@ -176,7 +177,8 @@ for (const node of doc.getRoot().listNodes()) {
       for (let i = 0; i < n; i++) if (F[i * 3] * N[i * 3] + F[i * 3 + 1] * N[i * 3 + 1] + F[i * 3 + 2] * N[i * 3 + 2] < 0) for (let k = 0; k < 3; k++) N[i * 3 + k] *= -1;
     }
     const [P2, N2, U2, T2] = b ? [P, N, U, T] : normals(P, U, orient(P, T));
-    for (const c of pieces(P2, T2)) {
+    const vtx = (v) => [P2[v * 3], P2[v * 3 + 1], P2[v * 3 + 2]], T3 = car.drop ? T2.reduce((o, v, i) => { if (i % 3 === 2 && !car.drop(mat, vtx(T2[i - 2]), vtx(T2[i - 1]), vtx(v))) o.push(T2[i - 2], T2[i - 1], v); return o; }, []) : T2;
+    for (const c of pieces(P2, T3)) {
       c.n = c.T.length / 3; const r = car.piece(mat, c, node.getName(), mesh.getName()); if (!r) continue;
       const o = bin(r[0], r[1]), base = r[0] === 'wheel' || r[0] === 'caliper' ? car.wheel : [0, 0, 0], map = new Map();
       for (const v of c.T) { if (!map.has(v)) { map.set(v, o.P.length / 3); for (let k = 0; k < 3; k++) { o.P.push(P2[v * 3 + k] * (k ? 1 : r[2] || 1) - base[k]); o.N.push(N2[v * 3 + k]); } o.U.push(U2[v * 2], U2[v * 2 + 1]); } o.T.push(map.get(v)); }
