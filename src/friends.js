@@ -92,8 +92,9 @@ export function createFriends(E) {
   function put(el, x, y, z, text, far) {
     at.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); const back = at.z > -0.1, side = at.x; if (back) { if (!far) { el.hidden = true; return; } at.z = -0.1; } at.applyMatrix4(camera.projectionMatrix);
     // cine e în afara ecranului are numele lipit de margine, sub harta mică
-    const off = back || Math.abs(at.x) > 0.86, x = (off ? Math.sign(side || 1) * 0.43 : at.x / 2) * innerWidth + innerWidth / 2, h = (0.5 - (back ? 0 : clamp(at.y, -0.3, 0.6)) / 2) * innerHeight;
-    if (el.textContent !== text) { el.textContent = text; el.wide = 0; } el.hidden = false; el.wide ||= el.offsetWidth; shown.push({ el, x, y: off ? Math.max(h, innerHeight * 0.46) : h });
+    const off = back || Math.abs(at.x) > 0.86; if (off && !far) { el.hidden = true; return; }
+    const u = (off ? Math.sign(side || 1) * 0.43 : at.x / 2) * innerWidth + innerWidth / 2, h = (0.5 - (back ? 0 : clamp(at.y, -0.3, 0.6)) / 2) * innerHeight;
+    if (el.textContent !== text) { el.textContent = text; el.wide = 0; } el.hidden = false; el.wide ||= el.offsetWidth; const m = el.wide / 2 + 12; shown.push({ el, x: clamp(u, m, innerWidth - m), y: off ? Math.max(h, innerHeight * 0.46) : h });
   }
   /** Numele care s-ar suprapune se așază unul deasupra altuia. */
   function stack() {
