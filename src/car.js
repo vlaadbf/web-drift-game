@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { NOISE, NOISE_GLSL } from './textures.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from '../vendor/jsm/utils/BufferGeometryUtils.js';
-import { r34Console, r34Door, r34Interior, r34Materials, R34_CLUSTER, r34Screen, r34Wheel } from './r34.js';
+import { r34Materials, R34_CLUSTER } from './r34.js';
 import { FLEET } from './fleet.js';
 import { streetCluster, streetConsole, streetDoor, streetInterior, streetKnob, streetMaterials, streetScreen, streetWheel } from './street.js';
 import { cabinInterior, CABINS } from './cabin.js';
+import { DASHED, dashMaterials, dashTrim } from './dash.js';
 import { curve, Kit, lerp, panel, roundPoly, smooth, tube } from './geo.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -227,7 +228,7 @@ function materials(T, spec) {
     r34Materials(m);
     m.lamp.emissiveMap = null; m.chrome.side = THREE.DoubleSide;
   } else if (spec.look) streetMaterials(m, T, spec);
-  const { arch } = spec; weather(m.paint, { snow: 1, coat: true, arch }); weather(m.trim, { snow: 0.7, arch }); weather(m.rubberT); weather(m.rim); weather(m.chrome); glassy(m.glass); glassy(m.lens);
+  dashMaterials(m, spec); const { arch } = spec; weather(m.paint, { snow: 1, coat: true, arch }); weather(m.trim, { snow: 0.7, arch }); weather(m.rubberT); weather(m.rim); weather(m.chrome); glassy(m.glass); glassy(m.lens);
   return m;
 }
 
@@ -255,11 +256,11 @@ function unpack(bin, weave = false) {
 export async function loadCar(aniso, id = 'm3') {
   const spec = CARS[id], url = (f) => new URL(`../assets/${spec.dir}/` + f, import.meta.url).href, L = new THREE.TextureLoader(), T = {};
   const tex = async (n) => { const t = await L.loadAsync(url(n + '.webp')); if (!/_(n|orm|ao)$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; T[n] = t; };
-  const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }), cab = CABINS[id];
-  const [bin, inner] = await Promise.all([get(url('car.bin')), cab && get(new URL(`../assets/${cab.file}/cabin.bin`, import.meta.url).href), ...spec.tex.map(tex)]), parts = unpack(bin);
+  const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }), cab = CABINS[id], file = cab ? `../assets/${cab.file}/cabin.bin` : DASHED.has(id) && '../assets/seat/seat.bin';
+  const [bin, inner] = await Promise.all([get(url('car.bin')), file && get(new URL(file, import.meta.url).href), ...spec.tex.map(tex)]), parts = unpack(bin);
   if (inner) {
     Object.assign(parts, unpack(inner, true));
-    for (const [, g] of parts.body) for (const [lo, hi] of cab.clear || []) { // resturi din habitaclul modelului, lipite de caroserie
+    for (const [, g] of parts.body) for (const [lo, hi] of cab?.clear || []) { // resturi din habitaclul modelului, lipite de caroserie
       const P = g.attributes.position, x = g.index.array, ok = [], K = ['getX', 'getY', 'getZ'], q = (v) => K.every((f, k) => P[f](v) > lo[k] && P[f](v) < hi[k]);
       for (let i = 0; i < x.length; i += 3) if (!(q(x[i]) && q(x[i + 1]) && q(x[i + 2]))) ok.push(x[i], x[i + 1], x[i + 2]); if (ok.length < x.length) g.setIndex(new THREE.BufferAttribute(Uint16Array.from(ok), 1));
     }
@@ -283,92 +284,6 @@ function squeeze(k, spec, sill = 1) {
   return k;
 }
 
-/* ---------- ușă (partea stângă) ---------- */
-function door(M, spec, k = new Kit(M)) {
-  const [a, b] = spec.door;
-  // fața interioară
-  k.add('vinyl', panel([[a - 0.02, 0.3], [a - 0.02, 0.93], [b + 0.02, 0.93], [b + 0.02, 0.3]], (z, y) => V(0.735 - 0.02 * smooth(0.8, 0.95, y), y, z), { flip: false, edge: 0.2, flange: -0.05 }));
-  k.add('fabric', box(0.02, 0.22, 0.85, 0.01), { at: [0.715, 0.72, 0.03] });
-  k.add('vinyl2', box(0.075, 0.06, 0.42, 0.025, 3), { at: [0.695, 0.66, -0.05] });
-  k.add('vinyl2', box(0.05, 0.12, 0.6, 0.02), { at: [0.7, 0.4, 0.15] });
-  k.add('chrome', box(0.014, 0.025, 0.09, 0.006), { at: [0.7, 0.76, 0.3] });
-  k.add('plastic', cyl(0.07, 0.012, 24), { at: [0.707, 0.47, 0.43], rot: [0, 0, PI / 2] });
-  k.add('plastic', cyl(0.012, 0.05, 10), { at: [0.69, 0.6, 0.12], rot: [0, 0, PI / 2] });
-  return k;
-}
-
-/* ---------- interior ---------- */
-function seat(k, x, z) {
-  const at = (p) => ({ at: [x + p[0], p[1], z + p[2]], rot: p[3] || [0, 0, 0] });
-  k.add('fabric', box(0.36, 0.12, 0.47, 0.05, 4), at([0, 0.37, 0.04, [-0.12, 0, 0]]));
-  for (const s of [1, -1]) {
-    k.add('vinyl2', box(0.085, 0.16, 0.46, 0.04, 4), at([s * 0.205, 0.39, 0.04, [-0.12, 0, s * 0.12]]));
-    k.add('vinyl2', box(0.085, 0.5, 0.15, 0.04, 4), at([s * 0.2, 0.71, -0.265, [-0.3, s * 0.3, 0]]));
-  }
-  k.add('fabric', box(0.36, 0.58, 0.11, 0.05, 4), at([0, 0.7, -0.29, [-0.3, 0, 0]]));
-  k.add('vinyl2', box(0.42, 0.62, 0.05, 0.025, 3), at([0, 0.69, -0.335, [-0.3, 0, 0]]));
-  k.add('fabric', box(0.25, 0.16, 0.09, 0.04, 4), at([0, 1.075, -0.405, [-0.2, 0, 0]]));
-  k.add('steel', box(0.36, 0.05, 0.4, 0.01), at([0, 0.265, 0.02]));
-  k.add('red', box(0.045, 0.5, 0.012, 0.004), at([0.09, 0.73, -0.222, [-0.3, 0, 0]])).add('red', box(0.045, 0.5, 0.012, 0.004), at([-0.09, 0.73, -0.222, [-0.3, 0, 0]]));
-}
-
-function interior(M, spec) {
-  const k = new Kit(M);
-  k.add('carpet', box(1.4, 0.03, 1.9, 0.01), { at: [0, 0.235, -0.1] });
-  k.add('carpet', box(0.24, 0.17, 1.5, 0.06, 3), { at: [0, 0.31, -0.15] });
-  k.add('carpet', box(1.4, 0.5, 0.03, 0.01), { at: [0, 0.48, 0.88], rot: [0.25, 0, 0] });
-  k.add('carpet', box(0.03, 0.09, 1.6, 0.01), { at: [0.69, 0.27, 0.05], both: true });
-  k.add('vinyl', box(0.05, 0.55, 0.62, 0.02), { at: [0.71, 0.65, -0.86], both: true });
-  // bord: secțiune constantă, măturată pe lățime
-  const prof = [[0.88, 0.62], [0.72, 0.945], [0.6, 0.952], [0.4, 0.94], [0.33, 0.915], [0.325, 0.89], [0.36, 0.78], [0.37, 0.71], [0.42, 0.62]];
-  const sh = new THREE.Shape(prof.map(([z, y]) => new THREE.Vector2(-z, y)));
-  const dg = new THREE.ExtrudeGeometry(sh, { depth: 1.42, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, steps: 1 }); dg.rotateY(PI / 2); dg.translate(-0.71, 0, 0);
-  k.add('vinyl', dg);
-  // cozorocul ceasurilor
-  const hood = new THREE.Shape(roundPoly([[-0.195, 0], [0.195, 0], [0.182, 0.143], [-0.182, 0.143]], 0.03).map((p) => new THREE.Vector2(...p)));
-  hood.holes.push(new THREE.Path(roundPoly([[-0.177, 0.01], [0.177, 0.01], [0.168, 0.131], [-0.168, 0.131]], 0.02).map((p) => new THREE.Vector2(...p))));
-  k.add('vinyl', new THREE.ExtrudeGeometry(hood, { depth: 0.2, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 2 }), { at: [0.36, 0.856, 0.235], rot: [-0.05, 0, 0] });
-  // consola centrală, întoarsă spre șofer
-  k.add('vinyl', box(0.32, 0.36, 0.12, 0.02, 3), { at: [0.0, 0.76, 0.33], rot: [-0.16, 0.16, 0] });
-  k.add('plastic', box(0.2, 0.055, 0.02, 0.006), { at: [0.012, 0.76, 0.268], rot: [-0.16, 0.16, 0] });
-  k.add('steel', box(0.09, 0.014, 0.004, 0.001), { at: [0.012, 0.77, 0.2565], rot: [-0.16, 0.16, 0] });
-  for (const s of [-0.08, 0.1]) k.add('steel', cyl(0.011, 0.016, 16), { at: [s, 0.758, 0.262], rot: [PI / 2 - 0.16, 0, 0.16] });
-  for (let i = 0; i < 3; i++) { k.add('plastic', cyl(0.021, 0.03, 20), { at: [-0.06 + i * 0.072, 0.675, 0.252], rot: [PI / 2 - 0.16, 0, 0] }); k.add('cage', box(0.003, 0.016, 0.003, 0.001, 1), { at: [-0.06 + i * 0.072, 0.683, 0.236] }); }
-  for (const s of [-0.055, 0.075]) for (let i = 0; i < 6; i++) k.add('plastic', box(0.115, 0.004, 0.015, 0.001, 1), { at: [s, 0.83 + i * 0.012, 0.264 + i * 0.002], rot: [-0.5, 0.16, 0] });
-  for (const s of [0.64, -0.64]) { k.add('plastic', box(0.09, 0.055, 0.02, 0.006), { at: [s, 0.86, 0.335] }); for (let i = 0; i < 4; i++) k.add('steel', box(0.08, 0.002, 0.006, 0.0008, 1), { at: [s, 0.843 + i * 0.011, 0.322] }); }
-  k.add('vinyl2', box(0.42, 0.13, 0.02, 0.01), { at: [-0.42, 0.745, 0.355], rot: [0.08, 0, 0] });
-  k.add('vinyl2', box(0.17, 0.07, 0.6, 0.02), { at: [0, 0.42, 0.02] });
-  k.add('leather', new THREE.CylinderGeometry(0.018, 0.062, 0.1, 16), { at: [0, 0.485, 0.1] });
-  // coloană + manete
-  k.add('plastic', box(0.09, 0.09, 0.24, 0.03, 3), { at: [0.36, 0.805, 0.21], rot: [spec.wheelTilt, 0, 0] });
-  k.add('plastic', cyl(0.006, 0.17, 8), { at: [0.47, 0.855, 0.17], rot: [0, 0, 1.35] }).add('plastic', cyl(0.006, 0.17, 8), { at: [0.25, 0.855, 0.17], rot: [0, 0, -1.35] });
-  k.add('steel', cyl(0.014, 0.01, 16), { at: [0.305, 0.8, 0.2], rot: [0, 0, 1.2] });
-  // pedale
-  for (const [x, w] of [[0.24, 0.05], [0.35, 0.065], [0.46, 0.065]]) { k.add('steel', box(w, x < 0.3 ? 0.17 : 0.06, 0.012, 0.004), { at: [x, x < 0.3 ? 0.36 : 0.4, 0.68], rot: [0.55, 0, 0] }); k.add('dark', box(0.014, 0.24, 0.014, 0.004), { at: [x, 0.5, 0.74], rot: [0.25, 0, 0] }); }
-  seat(k, 0.36, -0.36); seat(k, -0.36, -0.36);
-  // spate golit + bare de protecție
-  k.add('carpet', box(1.3, 0.35, 0.05, 0.02), { at: [0, 0.5, -1.02], rot: [-0.25, 0, 0] });
-  k.add('vinyl', box(1.36, 0.03, 0.5, 0.01), { at: [0, 0.915, -1.36] });
-  const c = 0.019;
-  k.add('cage', tube([[0.6, 0.26, -0.76], [0.61, 0.8, -0.77], [0.555, 1.2, -0.78], [0.44, 1.275, -0.78], [0, 1.285, -0.78], [-0.44, 1.275, -0.78], [-0.555, 1.2, -0.78], [-0.61, 0.8, -0.77], [-0.6, 0.26, -0.76]], c, 80, 10));
-  k.add('cage', tube([[0.57, 0.3, -0.76], [0, 0.78, -0.775], [-0.52, 1.21, -0.78]], c, 20, 10)).add('cage', tube([[0.6, 0.8, -0.77], [-0.6, 0.8, -0.77]], c, 4, 10));
-  k.add('cage', tube([[0.5, 1.245, -0.78], [0.5, 0.95, -1.35]], c, 6, 10), { both: true });
-  // parasolare, plafonieră
-  k.add('headliner', box(0.36, 0.13, 0.014, 0.006), { at: [0.33, 1.292, 0.0], rot: [1.35, 0, 0], both: true });
-  return k;
-}
-
-function steeringWheel(M) {
-  const k = new Kit(M), r = 0.182;
-  k.add('leather', new THREE.TorusGeometry(r, 0.0155, 14, 56));
-  for (const a of [-PI / 2, 0.14, PI - 0.14]) k.add('leather', box(0.04, r - 0.03, 0.013, 0.006), { at: [Math.cos(a) * r / 2, Math.sin(a) * r / 2, 0.012], rot: [-0.0, 0, a - PI / 2] });
-  k.add('leather', cyl(0.055, 0.035, 28, 0.048), { at: [0, 0, 0.008], rot: [-PI / 2, 0, 0] });
-  k.add('badge', new THREE.CircleGeometry(0.024, 24), { at: [0, 0, -0.011], rot: [0, PI, 0] });
-  for (const [i, c] of [['red', PI / 2 - PI]]) k.add(i, cyl(0.004, 0.012, 8), { at: [Math.cos(c) * 0.09, Math.sin(c) * 0.09, 0.004], rot: [PI / 2, 0, 0] });
-  k.add('red', box(0.012, 0.034, 0.034, 0.004), { at: [0, r, 0] });
-  return k.build();
-}
-
 const blobTexture = () => canvasTex(128, 256, (g, W, H) => {
   const im = g.createImageData(W, H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -380,10 +295,10 @@ const blobTexture = () => canvasTex(128, 256, (g, W, H) => {
 
 /* ---------- ansamblul ---------- */
 /** Interiorul fiecărei mașini: habitaclu, ușă, volan, ceasuri, consola luminată și ecranul. */
-const trimOf = (spec) => spec.id === 'r34' ? { interior: r34Interior, door: r34Door, wheel: r34Wheel, cluster: R34_CLUSTER, con: r34Console, screen: r34Screen }
-  : spec.look ? { interior: streetInterior, door: streetDoor, wheel: streetWheel, cluster: streetCluster(spec), con: streetConsole, screen: streetScreen, knob: streetKnob } : { interior, door, wheel: steeringWheel };
+const trimOf = (spec, seat) => DASHED.has(spec.id) ? { cluster: R34_CLUSTER, ...dashTrim(spec, seat) }
+  : { interior: streetInterior, door: streetDoor, wheel: streetWheel, cluster: streetCluster(spec), con: streetConsole, screen: streetScreen, knob: streetKnob };
 export function createCar({ parts, T, spec = CARS.m3 }) {
-  const M = materials(T, spec), CAR = spec, wsMap = windshield(spec), CB = parts.shell && CABINS[spec.id], X = CB ? { ...trimOf(spec), ...CB.trim(spec) } : trimOf(spec), CL = X.cluster;
+  const M = materials(T, spec), CAR = spec, wsMap = windshield(spec), CB = parts.shell && CABINS[spec.id], X = CB ? { ...trimOf(spec), ...CB.trim(spec) } : trimOf(spec, parts.seat), CL = X.cluster;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   body.position.y = CAR.drop;
   const cab = new THREE.Group(); cab.position.copy(CAR.cabin); body.add(cab);

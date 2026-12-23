@@ -8,7 +8,7 @@ import { LAYOUT } from './street.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** Un plan de lucru: centrul și înclinarea unui panou; at(x, y, z) dă locul unei piese pe el, z negativ iese spre șofer. */
-const panelAt = (c, rx = 0, ry = 0) => { const o = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')), f = (x, y, z = 0) => { const p = V(x, y, z).applyMatrix4(o); return [c[0] + p.x, c[1] + p.y, c[2] + p.z]; }, e = new THREE.Euler().setFromRotationMatrix(o); return { f, rot: [e.x, e.y, e.z], put: (x, y, z = 0) => ({ at: f(x, y, z), rot: [e.x, e.y, e.z] }), knob: (x, y, z = 0) => { const q = new THREE.Euler().setFromRotationMatrix(o.clone().multiply(new THREE.Matrix4().makeRotationX(PI / 2))); return { at: f(x, y, z), rot: [q.x, q.y, q.z] }; } }; };
+export const panelAt = (c, rx = 0, ry = 0) => { const o = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')), f = (x, y, z = 0) => { const p = V(x, y, z).applyMatrix4(o); return [c[0] + p.x, c[1] + p.y, c[2] + p.z]; }, e = new THREE.Euler().setFromRotationMatrix(o); return { f, rot: [e.x, e.y, e.z], put: (x, y, z = 0) => ({ at: f(x, y, z), rot: [e.x, e.y, e.z] }), knob: (x, y, z = 0) => { const q = new THREE.Euler().setFromRotationMatrix(o.clone().multiply(new THREE.Matrix4().makeRotationX(PI / 2))); return { at: f(x, y, z), rot: [q.x, q.y, q.z] }; } }; };
 /** Scris luminat pe un panou: draw(g, px) desenează în metri, față de centru. */
 function glow(P, w, h, R, draw, z = -0.012) {
   const t = canvasTex(Math.round(w * R), Math.round(h * R), (g, W, H) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g, (s, x, y, size, c, f = 'bold') => { g.fillStyle = c; g.font = `${f} ${size * R}px Arial`; g.fillText(s, W / 2 - x * R, H / 2 - y * R); }, (x, y) => [W / 2 - x * R, H / 2 - y * R]); });
@@ -24,7 +24,7 @@ function cluster(spec, { at, w, tilt }) {
 }
 
 /* ---------- schimbătorul ---------- */
-function bmwKnob(k, spec) { // nucă de piele cu schema treptelor, pe tijă cu burduf
+export function bmwKnob(k, spec) { // nucă de piele cu schema treptelor, pe tijă cu burduf
   k.add('leather', new THREE.LatheGeometry([[0.046, 0], [0.04, 0.012], [0.041, 0.018], [0.03, 0.034], [0.031, 0.04], [0.018, 0.062], [0.012, 0.078]].map((p) => new THREE.Vector2(...p)), 24)); k.add('steel', cyl(0.0065, 0.07, 12), { at: [0, 0.085, 0] });
   k.add('leather', new THREE.LatheGeometry([[0.0105, 0.094], [0.0125, 0.096], [0.0155, 0.112], [0.022, 0.13], [0.0245, 0.146], [0.0215, 0.158], [0.012, 0.165], [0, 0.166]].map((p) => new THREE.Vector2(...p)), 28)); k.add('chrome', cyl(0.0132, 0.005, 24), { at: [0, 0.097, 0] }); k.add(spec.id === 'e92' ? 'gloss' : 'alu', cyl(0.0135, 0.003, 28), { at: [0, 0.1655, 0], rot: [0.12, 0, 0] });
 }
@@ -82,10 +82,10 @@ function golfParts(k) {
 const golfGlow = (spec) => group(glow(GR, 0.2, 0.06, 2600, (g, t) => { t('FM 98.4', 0, 0.018, 0.0125, '#ff4a30'); ['1', '2', '3', '4', '5', '6'].forEach((s, i) => t(s, (2.5 - i) * 0.0168, -0.0165, 0.006, '#ff5a3c')); }, -0.0145));
 
 export const CABINS = {
-  f30: { file: 'f30', clear: [[[-0.16, 1.18, 0.12], [0.16, 1.34, 0.32]]], mirror: [0, 1.25, 0.19], door: (k) => k.add('soft', panelTri([[0.32, 0.93], [0.7, 0.9], [0.68, 0.95], [0.36, 1.12]], 0.742)), lever: [0, 0.655, 0.255], parts: f30Parts, badge: (g, M) => disc(g, M, 0.022, -0.05), trim: (spec) => ({ cluster: cluster(spec, { at: [0.34, 0.936, 0.533], w: 0.292, tilt: 0.02 }), con: f30Glow, knob: bmwKnob, screen: (p) => drive(p, spec, [-0.022, 0.989, 0.566], 0.2, 0.084, -0.23) }) },
-  e90: { file: 'e90', lever: [0.012, 0.54, 0.165], parts: e90Parts, badge: (g, M) => disc(g, M, 0.022, -0.066), trim: (spec) => ({ cluster: cluster(spec, { at: [0.364, 0.926, 0.543], w: 0.36, tilt: 0.17 }), con: e90Glow, knob: bmwKnob, screen: null }) },
+  f30: { file: 'f30', rim: 0.172, clear: [[[-0.16, 1.18, 0.12], [0.16, 1.34, 0.32]]], mirror: [0, 1.25, 0.19], door: (k) => k.add('soft', panelTri([[0.32, 0.93], [0.7, 0.9], [0.68, 0.95], [0.36, 1.12]], 0.742)), lever: [0, 0.655, 0.255], parts: f30Parts, badge: (g, M) => disc(g, M, 0.022, -0.05), trim: (spec) => ({ cluster: cluster(spec, { at: [0.34, 0.936, 0.533], w: 0.292, tilt: 0.02 }), con: f30Glow, knob: bmwKnob, screen: (p) => drive(p, spec, [-0.022, 0.989, 0.566], 0.2, 0.084, -0.23) }) },
+  e90: { file: 'e90', rim: 0.175, lever: [0.012, 0.54, 0.165], parts: e90Parts, badge: (g, M) => disc(g, M, 0.022, -0.066), trim: (spec) => ({ cluster: cluster(spec, { at: [0.364, 0.926, 0.543], w: 0.36, tilt: 0.17 }), con: e90Glow, knob: bmwKnob, screen: null }) },
   // E92 are bordul și scaunele de la E90, dar plafonul, stâlpii și geamurile lui: din model rămâne doar ce e sub geam
-  e92: { file: 'e90', shift: [0, -0.03, 0.06], skip: ['headliner'], lever: [0.012, 0.51, 0.225], parts: e90Parts, badge: (g, M) => disc(g, M, 0.022, -0.066), trim: (spec) => ({ cluster: cluster(spec, { at: [0.364, 0.896, 0.603], w: 0.36, tilt: 0.17 }), con: e90Glow, knob: bmwKnob, screen: (p) => drive(p, spec, [-0.042, 0.92, 0.5305], 0.21, 0.08, -0.12) }) },
+  e92: { file: 'e90', rim: 0.175, shift: [0, -0.03, 0.06], skip: ['headliner'], lever: [0.012, 0.51, 0.225], parts: e90Parts, badge: (g, M) => disc(g, M, 0.022, -0.066), trim: (spec) => ({ cluster: cluster(spec, { at: [0.364, 0.896, 0.603], w: 0.36, tilt: 0.17 }), con: e90Glow, knob: bmwKnob, screen: (p) => drive(p, spec, [-0.042, 0.92, 0.5305], 0.21, 0.08, -0.12) }) },
   golf4: { file: 'golf4', clear: [[[-0.5, 0.55, -0.1], [0.55, 1.1, 0.75]]], lever: [0, 0.5, 0.33], parts: golfParts, trim: (spec) => ({ cluster: cluster(spec, { at: [0.3665, 0.884, 0.622], w: 0.36, tilt: 0.25 }), con: golfGlow, screen: null }) },
 };
 /** Placă subțire, văzută din habitaclu: puncte [z, y] la distanța x de mijloc. */

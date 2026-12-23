@@ -46,7 +46,7 @@ const RECIPES = {
   },
   // „BMW 3 Series (E90) 2004-2012” de szymonpasterczyk734: tot habitaclul e oglindit, ca volanul să ajungă pe stânga
   e90: {
-    map: ([x, y, z]) => [z - 1, y, 2.136 - x], flip: () => true, ratio: 0.36, err: 0.004, wheel: [[0.366, 0.877, 0.299], 0.35], keep: { cabWheel: 0.8 }, cuts: (c) => c.n < 4000 ? [] : c.lo[2] < -1 ? seams(c, 0.3, -0.4, 0.33, 0.18) : seams(c, 0.2, 0.31, 0.405, 0.14),
+    map: ([x, y, z]) => [z - 1, y, 2.136 - x], flip: () => true, ratio: 0.36, err: 0.004, seat: [[0.1, 0.66, -0.75, 0.42], [0.405, 0.03, 0.22]], wheel: [[0.366, 0.877, 0.299], 0.35], keep: { cabWheel: 0.8 }, cuts: (c) => c.n < 4000 ? [] : c.lo[2] < -1 ? seams(c, 0.3, -0.4, 0.33, 0.18) : seams(c, 0.2, 0.31, 0.405, 0.14),
     piece(m, c) {
       if (inside(c, -0.14, 0.14, 1.15, 1.35, 0.1, 0.3) || inside(c, -0.05, 0.05, 0.57, 0.7, 0.14, 0.21)) return null; // oglinda și maneta schimbătorului
       if (/^interior/.test(m)) return m === 'interior_1' && inside(c, 0.17, 0.56, 0.7, 1.08, 0.18, 0.35) && c.n > 1000 ? ['cabWheel', 'leather'] : ['shell', m];
@@ -135,13 +135,25 @@ function weld(o) {
   const ids = new Map(), P = [], N = [], T = [], idx = (v) => { const k = [0, 1, 2].map((j) => Math.round(o.P[v * 3 + j] * SCALE)).join() + '|' + [0, 1, 2].map((j) => Math.round(o.N[v * 3 + j] * 40)).join(); let i = ids.get(k); if (i === undefined) { ids.set(k, i = P.length / 3); for (let j = 0; j < 3; j++) { P.push(o.P[v * 3 + j]); N.push(o.N[v * 3 + j]); } } return i; };
   for (let i = 0; i < o.T.length; i += 3) { const a = idx(o.T[i]), b = idx(o.T[i + 1]), c = idx(o.T[i + 2]); if (a !== b && b !== c && a !== c) T.push(a, b, c); } return { ...o, P, N, T };
 }
-const parts = [], blob = []; let at = 0, tris = 0;
-for (let o of [...bins.values()].sort((a, b) => (a.g + a.m < b.g + b.m ? -1 : 1))) {
-  o = weld(o);
-  const n = o.P.length / 3; if (n > 65535) throw new Error(`${o.g} ${o.m}: prea multe puncte (${n})`);
-  const buf = [Buffer.from(Int16Array.from({ length: n * 4 }, (_, i) => i % 4 === 3 ? 0 : Math.round(o.P[(i >> 2) * 3 + i % 4] * SCALE)).buffer), Buffer.from(Int8Array.from({ length: n * 4 }, (_, i) => i % 4 === 3 ? 0 : Math.round(o.N[(i >> 2) * 3 + i % 4] * 127)).buffer), Buffer.from(Uint16Array.from(o.T).buffer)];
-  let len = buf.reduce((s, b) => s + b.length, 0); if (len % 4) { buf.push(Buffer.alloc(4 - len % 4)); len += 4 - len % 4; }
-  parts.push({ g: o.g, m: o.m, v: n, i: o.T.length, uv: 0, fine: 0, at }); blob.push(...buf); at += len; tris += o.T.length / 3; console.log(o.g, o.m, o.T.length / 3);
+/** Scrie grupurile în formatul compact citit de unpack() din src/car.js. */
+function write(list, file) {
+  const parts = [], blob = []; let at = 0, tris = 0;
+  for (let o of list) {
+    o = weld(o); const n = o.P.length / 3; if (n > 65535) throw new Error(`${o.g} ${o.m}: prea multe puncte (${n})`);
+    const buf = [Buffer.from(Int16Array.from({ length: n * 4 }, (_, i) => i % 4 === 3 ? 0 : Math.round(o.P[(i >> 2) * 3 + i % 4] * SCALE)).buffer), Buffer.from(Int8Array.from({ length: n * 4 }, (_, i) => i % 4 === 3 ? 0 : Math.round(o.N[(i >> 2) * 3 + i % 4] * 127)).buffer), Buffer.from(Uint16Array.from(o.T).buffer)];
+    let len = buf.reduce((s, b) => s + b.length, 0); if (len % 4) { buf.push(Buffer.alloc(4 - len % 4)); len += 4 - len % 4; }
+    parts.push({ g: o.g, m: o.m, v: n, i: o.T.length, uv: 0, fine: 0, at }); blob.push(...buf); at += len; tris += o.T.length / 3; console.log(o.g, o.m, o.T.length / 3);
+  }
+  let head = Buffer.from(JSON.stringify({ scale: SCALE, parts })); head = Buffer.concat([head, Buffer.alloc((4 - (head.length + 4) % 4) % 4, ' ')]); const len = Buffer.alloc(4); len.writeUInt32LE(head.length);
+  fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.concat([len, head, ...blob])); console.log(path.basename(file), Math.round((at + head.length) / 1024), 'KB,', tris, 'triunghiuri');
 }
-let head = Buffer.from(JSON.stringify({ scale: SCALE, parts })); head = Buffer.concat([head, Buffer.alloc((4 - (head.length + 4) % 4) % 4, ' ')]); const len = Buffer.alloc(4); len.writeUInt32LE(head.length);
-fs.writeFileSync(path.join(root, 'assets', id, 'cabin.bin'), Buffer.concat([len, head, ...blob])); console.log('din', JSON.stringify(count)); console.log('cabin.bin', Math.round((at + head.length) / 1024), 'KB,', tris, 'triunghiuri');
+const sorted = [...bins.values()].sort((a, b) => (a.g + a.m < b.g + b.m ? -1 : 1));
+write(sorted, path.join(root, 'assets', id, 'cabin.bin')); console.log('din', JSON.stringify(count));
+if (R.seat) { // scaunul șoferului, singur, cu mijlocul în origine: îl folosesc mașinile cu habitaclul din cod
+  const [[x0, x1, z0, z1], O] = R.seat, out = [];
+  for (const o of sorted) {
+    if (o.g !== 'shell' || !['grey', 'dark2'].includes(o.m)) continue; const T = [], fits = (v) => { const [x, y, z] = o.P.slice(v * 3, v * 3 + 3); return x > x0 && x < x1 && z > z0 && z < z1 && (z > -0.5 || y > 0.62); }; for (let i = 0; i < o.T.length; i += 3) if (o.T.slice(i, i + 3).every(fits)) T.push(...o.T.slice(i, i + 3));
+    out.push({ ...o, g: 'seat', P: o.P.map((v, i) => v - O[i % 3]), T });
+  }
+  write(out, path.join(root, 'assets', 'seat', 'seat.bin'));
+}

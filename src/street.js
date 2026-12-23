@@ -71,12 +71,12 @@ export function streetMaterials(m, T, spec) {
     emblem: S({ map: T.emblems || null, roughness: 0.3, metalness: 0.3 }), badge2: S({ map: T.badge2 || null, roughness: 0.3, metalness: 0.7 }),
     logoB: S({ color: 0x1d5fae, roughness: 0.3 }), logoW: S({ color: 0xe8eaec, roughness: 0.3 }),
     // habitaclul
-    soft: S({ color: look.dash ?? 0x1a1b1d, roughness: 0.88, side: THREE.DoubleSide }), soft2: S({ color: look.lower ?? 0x232427, roughness: 0.92 }), alu: S({ color: 0x94979b, roughness: 0.4, metalness: 0.75 }), gloss: S({ color: 0x08090a, roughness: 0.22 }), piano: S({ color: 0x141517, roughness: 0.5 }),
+    soft: S({ color: look.dash ?? 0x232427, roughness: 0.88, side: THREE.DoubleSide }), soft2: S({ color: look.lower ?? 0x232427, roughness: 0.92 }), alu: S({ color: 0x94979b, roughness: 0.4, metalness: 0.75 }), gloss: S({ color: 0x08090a, roughness: 0.22 }), piano: S({ color: 0x141517, roughness: 0.5 }),
     grey: S(look.seat === 'tartan' ? { map: tartan(), roughness: 0.97 } : typeof look.seat === 'number' ? { color: look.seat, roughness: 0.55 } : { map: weaveTexture(...look.seat), roughness: 0.97 }), dark2: S(typeof look.side === 'number' ? { color: look.side, roughness: look.leather ? 0.5 : 0.85 } : { map: weaveTexture('#17181a', '#25272a'), roughness: 0.97 }),
     stitch: S({ color: look.stitch ?? 0x3a3c40, roughness: 0.7 }), decor: look.decor === 'wood' ? P({ map: burl(), roughness: 0.3 }) : S({ color: look.decor ?? 0x6a6d71, roughness: 0.48, metalness: look.decor === undefined ? 0.75 : 0.4 }), headliner: S({ color: look.roof ?? 0x8c8c89, roughness: 1, envMapIntensity: 0.55, side: THREE.DoubleSide }),
     gauge: S({ map: dials(spec, false), emissiveMap: dials(spec, true), roughness: 0.5, alphaTest: 0.5, emissive: 0xffffff, emissiveIntensity: 0.1 }), needle: S({ color: look.dials.needle ?? 0xff3a10, emissive: look.dials.needle ?? 0xff2a00, emissiveIntensity: 0.7, roughness: 0.5 }),
   });
-  for (const n of ['soft', 'soft2', 'dark2', 'grey', 'leather']) if (!m[n].map && CABINS[spec.id]) { m[n].bumpMap = grain(); m[n].bumpScale = 0.9; }
+  for (const n of ['soft', 'soft2', 'dark2', 'grey', 'leather']) if (!m[n].map && CABINS[spec.id]) { m[n].bumpMap = grain(); m[n].bumpScale = 0.45; }
   if (badge[look.make]) m.badge = S({ map: canvasTex(128, 128, (g) => badge[look.make](g)), roughness: 0.25, metalness: 0.4, transparent: true });
 }
 
