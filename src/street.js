@@ -59,8 +59,9 @@ export function streetMaterials(m, T, spec) {
     tail: P(T.tail ? { map: T.tail, emissiveMap: T.tail, emissive: 0xffffff, emissiveIntensity: 0 } : { color: 0x8a0606, emissive: 0xff1408, emissiveIntensity: 0 }),
     tail2: P({ color: 0xa84a08 }), tailw: P({ color: 0xb9bcbf }), tailback: S({ color: 0x240404, roughness: 0.4 }), amber: P({ color: 0xd9721a }),
     rim: S({ color: 0xa9acb0, roughness: 0.28, metalness: 0.85, side: THREE.DoubleSide }), rubberT: S({ map: T.tire || null, color: T.tire ? 0x8a8a8a : 0x141414, roughness: 0.9 }), rimback: S({ color: 0x17181a, roughness: 0.7, metalness: 0.5, side: THREE.DoubleSide }),
-    brake: S({ color: 0x3a3c3f, roughness: 0.5, metalness: 0.8, side: THREE.DoubleSide }), caliper: S({ color: 0x55585c, roughness: 0.45, metalness: 0.6 }),
+    brake: S({ map: T.brake || null, color: T.brake ? 0xffffff : 0x3a3c3f, roughness: 0.5, metalness: 0.8, side: THREE.DoubleSide }), caliper: S({ color: 0x55585c, roughness: 0.45, metalness: 0.6 }),
     emblem: S({ map: T.emblems || null, roughness: 0.3, metalness: 0.3 }), badge2: S({ map: T.badge2 || null, roughness: 0.3, metalness: 0.7 }),
+    logoB: S({ color: 0x1d5fae, roughness: 0.3 }), logoW: S({ color: 0xe8eaec, roughness: 0.3 }),
     // habitaclul
     soft: S({ color: look.dash ?? 0x1a1b1d, roughness: 0.88, side: THREE.DoubleSide }), soft2: S({ color: look.lower ?? 0x232427, roughness: 0.92 }), alu: S({ color: 0x94979b, roughness: 0.4, metalness: 0.75 }), gloss: S({ color: 0x08090a, roughness: 0.22 }), piano: S({ color: 0x141517, roughness: 0.5 }),
     grey: S(look.seat === 'tartan' ? { map: tartan(), roughness: 0.97 } : typeof look.seat === 'number' ? { color: look.seat, roughness: 0.55 } : { map: weaveTexture(...look.seat), roughness: 0.97 }), dark2: S(typeof look.side === 'number' ? { color: look.side, roughness: look.leather ? 0.5 : 0.85 } : { map: weaveTexture('#17181a', '#25272a'), roughness: 0.97 }),

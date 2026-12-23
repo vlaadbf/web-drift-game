@@ -72,6 +72,52 @@ export const CARS = {
   },
 };
 
+Object.assign(CARS, {
+  // „BMW E36 M3” de TinoD2 (Martin Trafas), CC BY 4.0
+  e36: {
+    map: ([x, y, z]) => { const k = 0.1939; return [x * k, (y - 0.965) * k, (z - 0.4775) * k]; }, wheel: [0.71, 0.3235, 1.35], lining: true, orient: true,
+    piece(m, c) {
+      const wheel = c.lo[0] > 0.5 && c.lo[2] > 1.0 && c.hi[2] < 1.72 && c.hi[1] < 0.68, other = Math.abs(c.lo[0] + c.hi[0]) > 1.0 && !wheel && Math.abs(Math.abs(c.lo[2] + c.hi[2]) / 2 - 1.35) < 0.1 && c.hi[1] < 0.68 && c.hi[2] - c.lo[2] < 0.7;
+      if (m === 'Scene') return null;
+      if (/Tire|MainColor|Seconadry|Textures/.test(m)) return wheel ? ['wheel', /Tire/.test(m) ? 'tire' : /Textures/.test(m) ? 'brake' : 'rim'] : null;
+      if (other && m === 'Plastic') return ['body', 'plastic'];
+      if (m === 'CarPaint') return ['body', 'paint']; if (m === 'Windows') return ['body', 'windows']; if (m === 'Mirror') return ['body', c.lo[1] > 0.8 ? 'side_mirror' : 'lamphi'];
+      if (m === 'HeadLights') return ['body', 'lens']; if (m === 'Light') return ['body', 'lamp']; if (m === 'RearLights') return ['body', 'tail']; if (m === 'Exhaust') return ['body', 'chrome'];
+      if (m === 'LicencePlate') return c.hi[1] - c.lo[1] > 0.1 ? null : ['body', 'emblems'];
+      if (m === 'Cover') return c.hi[1] - c.lo[1] < 0.2 || c.lo[2] > 1 || c.hi[2] < -1.2 ? ['body', 'blackout'] : null;
+      return ['body', 'plastic'];
+    },
+    simplify: { rim: 0.62, plastic: 0.5 }, tex: { tail: ['RearLights', 512], tire: ['Tire.001', 512], emblems: ['LicencePlate', 512], brake: ['Textures.001', 256] },
+  },
+  // „BMW 3 Series (E90) 2004-2012” de szymonpasterczyk734, CC BY 4.0
+  e90: {
+    map: ([x, y, z]) => [z - 1, y, 2.136 - x], wheel: [0.745, 0.318, 1.381], lining: true, orient: true,
+    piece(m, c) {
+      const wheel = c.lo[0] > 0.58 && c.lo[2] > 1.04 && c.hi[2] < 1.72 && c.hi[1] < 0.66, other = !wheel && Math.abs(c.lo[0] + c.hi[0]) > 1.16 && Math.abs(Math.abs(c.lo[2] + c.hi[2]) / 2 - 1.381) < 0.34 && c.hi[1] < 0.66 && c.hi[2] - c.lo[2] < 0.66, back = c.hi[2] < -1.9;
+      if (/^interior|color_chart/.test(m)) return null;
+      if (/tyre|rims|steel/.test(m) || (wheel || other) && /chrome|logo|black|alum/.test(m)) return wheel ? ['wheel', m === 'tyre' ? 'tire' : m === 'steel1' ? 'disc' : m === 'logo_blue' ? 'logoB' : m === 'logo_white' ? 'logoW' : /black/.test(m) ? 'plastic' : 'rim'] : null;
+      if (m === 'body_color') return ['body', 'paint']; if (m === 'glass_window1') return ['body', 'windows'];
+      if (m === 'logo_blue') return ['body', 'logoB']; if (m === 'logo_white') return ['body', 'logoW'];
+      if (m === 'glass_lamp') return ['body', back ? 'tailw' : 'lens']; if (m === 'glass_lamp_fr') return ['body', c.hi[2] < 1 ? 'amber' : 'lens']; if (m === 'glass_lamp_rear' || m === 'light_red_1' || m === 'chrome_red') return ['body', 'tail'];
+      if (m === 'light2' || m === 'chrome_or') return ['body', back ? 'tail2' : 'amber']; if (m === 'light') return ['body', back ? 'tail' : 'lamp'];
+      if (m === 'chrome') return ['body', c.lo[2] > 1.6 && c.hi[1] < 0.76 && Math.abs(c.lo[0] + c.hi[0]) > 0.7 ? 'lamphi' : 'chrome']; if (m === 'aluminium') return ['body', 'chrome'];
+      return ['body', 'plastic'];
+    },
+    simplify: { paint: 0.42, tire: 0.09, rim: 0.12, disc: 0.12, plastic: 0.22, chrome: 0.2, lamphi: 0.2, lens: 0.3, lamp: 0.3, tail: 0.35, tail2: 0.3, logoB: 0.3, logoW: 0.3, amber: 0.3 }, err: { tire: 0.01, rim: 0.01, plastic: 0.008, chrome: 0.008, lamphi: 0.01 },
+  },
+  // „BMW 3 Series (F30) 2011-2018” de szymonpasterczyk (Merc_TV), CC BY 4.0, din varianta pregătită pentru web în BMW_3D_landing. Are ușile separate.
+  f30: {
+    map: ([x, y, z]) => [z, y + 0.03, x + 0.02], wheel: null, doorNode: 'doorFL', glass: 'doorFL',
+    piece(m, c, node) {
+      if (node === 'wheel') return null;
+      const g = node === 'doorFL' ? 'door' : 'body'; if (m === 'interior' || m === 'headliner' && false) return null;
+      if (m === 'under') return ['body', 'blackout'];
+      return [g, { paint: 'paint', trim: 'chrome2', satin: 'plastic', metal: 'plastic', glassRoof: 'windows', headliner: 'headliner', black: 'plastic', chrome: 'chrome', glassClear: 'lens', fog: 'lens', gloss: 'gloss2', headInner: 'lamphi', drl: 'lamp', blade: 'plastic', reflector: 'tail', tailDark: 'tailback', tailLed: 'tail', tailLens: 'tailglass', glass: 'windows', mirror: 'side_mirror' }[m] || 'plastic'];
+    },
+    simplify: { paint: 0.3 },
+  },
+});
+
 /* ---------- citirea modelului ---------- */
 const car = CARS[id]; if (!car) throw new Error('mașină necunoscută: ' + id);
 await MeshoptDecoder.ready; await MeshoptSimplifier.ready; fs.mkdirSync(OUT, { recursive: true });
