@@ -15,7 +15,7 @@ import { Hands, Human, lerpPose, loadHuman, placePose } from './human.js';
 import { Skids, Smoke, Snowfall } from './fx.js';
 import { CameraPass, ScreenPass } from './film.js';
 import { Sound } from './audio.js';
-import { Input } from './input.js';
+import { Input, RUN } from './input.js';
 import { createFriends, openSession, spotsNear } from './friends.js';
 import { lerp, smooth } from './geo.js';
 import { createDrag, rivalPower } from './drag.js';
@@ -185,8 +185,8 @@ function sequence(dt) {
 
 /* ---------- pe jos ---------- */
 function walk(dt, c) {
-  const l = Math.min(1, Math.hypot(c.mx, c.my)), tv = l * (c.run ? 4.6 : 1.75); me.v = damp(me.v, tv, tv > me.v ? 4.5 : 7, dt); const y0 = me.yaw;
-  if (c.turn) G.camYaw -= c.mx * 1.9 * dt; // cu săgețile, camera se rotește odată cu mersul
+  const l = Math.min(1, Math.hypot(c.mx, c.my)), tv = c.stick ? (l < RUN ? l / RUN * 1.75 : lerp(1.75, 4.6, (l - RUN) / (1 - RUN))) : l * (c.run ? 4.6 : 1.75); me.v = damp(me.v, tv, tv > me.v ? 4.5 : 7, dt); const y0 = me.yaw;
+  if (c.stick) G.camYaw -= c.mx * 1.3 * dt; // cu cercul, camera vine încet după om
   if (l > 0.08) { const a = G.camYaw + Math.atan2(-c.mx, c.my); me.yaw += angDiff(a, me.yaw) * (1 - Math.exp(-dt * 8)); }
   let x = me.x + Math.sin(me.yaw) * me.v * dt, z = me.z + Math.cos(me.yaw) * me.v * dt;
   const d = world.wallD(x, z) + 0.35; if (d > 0) { const [gx, gz] = world.grad(x, z); x -= gx * d; z -= gz * d; }
@@ -406,7 +406,7 @@ const friends = createFriends({ duo, opt, save, say, G, phys, me, camera, land, 
 function advance(dt) {
   if (MAP.city) { const c = G.mode === 'foot' ? me : phys; world.track(c.x, c.z); if (MAP.county && !world.ready(c.x, c.z)) { world.stream(c.x, c.z, 12); say('Se încarcă drumul…', 0.6); input.read(dt, 0); return; } } // internet lent: jocul așteaptă harta
   G.t += dt; G.dt = dt; const c = input.read(dt, phys.speed);
-  if (G.mode === 'foot') walk(dt, c); else if (G.mode === 'enter') sequence(dt);
+  document.body.classList.toggle('walking', G.mode === 'foot'); if (G.mode === 'foot') walk(dt, c); else if (G.mode === 'enter') sequence(dt);
   const idle = { steer: 0, throttle: 0, brake: 0, hand: G.mode === 'drive' ? 0 : 1, clutch: 0 }, stop = G.stopping && G.mode === 'drive', cc = stop ? { ...idle, brake: phys.gear && phys.vx > 0 ? 1 : 0, hand: 1 } : G.mode === 'drive' ? drag ? drag.control(dt, c) : c : idle;
   // „Coboară” la viteză mică: mașina frânează singură, apoi șoferul coboară; accelerația anulează
   if (G.stopping) { if (!stop || c.throttle > 0.1) G.stopping = false; else if (phys.speed < 0.4) { G.stopping = false; leave(); } }
@@ -525,7 +525,7 @@ function play(auto) {
   if (!rebuilt()) { friends.leaving(); startAfterReload(); reload(); return; }
   if (auto === true) addEventListener('pointerup', () => { sound.unlock(); wide(); }, { once: true }); else { sound.unlock(); wide(); }
   panel(''); $('#menu').hidden = true; $('#hud').hidden = false; document.body.classList.add('playing'); G.playing = true; G.manual = false; input.enabled = true;
-  if (!G.started && drag) { G.started = true; G.mode = 'drive'; drag.restart(); blendCam(1.2); } else if (!G.started) { G.started = true; G.mode = 'foot'; G.camYaw = me.yaw; blendCam(1.2); say(input.touch ? 'Mergi la mașină cu săgețile' : 'Mergi la mașină cu W A S D', 4.5); } else { G.mode = prev; blendCam(0.5); } applyOptions();
+  if (!G.started && drag) { G.started = true; G.mode = 'drive'; drag.restart(); blendCam(1.2); } else if (!G.started) { G.started = true; G.mode = 'foot'; G.camYaw = me.yaw; blendCam(1.2); say(input.touch ? 'Mergi la mașină cu cercul din stânga' : 'Mergi la mașină cu W A S D', 4.5); } else { G.mode = prev; blendCam(0.5); } applyOptions();
 }
 $('#play').addEventListener('click', () => play());
 document.addEventListener('visibilitychange', () => { if (!sound.ctx) return; if (document.hidden) sound.ctx.suspend(); else if (G.playing) sound.ctx.resume(); });

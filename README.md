@@ -20,7 +20,8 @@ Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)`. Pe
 
 | | Calculator | Telefon |
 |---|---|---|
-| Mers / condus | WASD sau săgeți | săgeți pe ecran |
+| Mers pe jos | WASD sau săgeți, Shift ca să alergi | cercul din stânga jos; tras până la margine, omul aleargă |
+| Condus | WASD sau săgeți | săgeți și pedale pe ecran |
 | Urcă, coboară | F | „Urcă în mașină”, iar din mașină butonul cu ușă, sus în stânga |
 | Pornește motorul | G | START |
 | Frână de mână | Space | maneta de deasupra accelerației; aluneci pe ea de pe pedală ca să ții și accelerația |
