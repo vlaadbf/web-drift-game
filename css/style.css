@@ -67,7 +67,9 @@ h1 { position: absolute; left: calc(var(--l) + 6px); top: calc(var(--t) + 4px); 
 #maps img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
 #maps b { position: absolute; inset: auto 0 0; padding: 20px 10px 7px; text-align: left; font-size: 15px; background: linear-gradient(0deg, rgba(0, 0, 0, .8), transparent); }
 #maps button.on { opacity: 1; border-color: var(--fg); transform: translateY(-3px); }
-#play { flex: none; min-width: clamp(170px, 26vw, 290px); height: clamp(72px, 20vh, 104px); border: 0; border-radius: 16px; background: var(--red); font-size: clamp(28px, 7.4vh, 42px); font-weight: 900; font-style: italic; letter-spacing: -.01em; box-shadow: 0 6px 26px rgba(224, 48, 30, .35); }
+#go { flex: none; display: flex; flex-direction: column; gap: 10px; width: clamp(200px, 27vw, 300px); } #cars { background: rgba(13, 15, 18, .72); }
+#play:disabled { opacity: .55; }
+#play { width: 100%; height: clamp(72px, 20vh, 104px); border: 0; border-radius: 16px; background: var(--red); font-size: clamp(28px, 7.4vh, 42px); font-weight: 900; font-style: italic; letter-spacing: -.01em; box-shadow: 0 6px 26px rgba(224, 48, 30, .35); }
 #play:active { transform: scale(.97); }
 .round { position: absolute; top: var(--t); right: var(--r); width: 50px; height: 50px; border: 0; border-radius: 50%; background: var(--glass); display: grid; place-items: center; } .round svg { width: 26px; }
 #settings { position: absolute; inset: 0; z-index: 2; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: calc(var(--t) + 4px) calc(var(--r) + 64px) var(--b) calc(var(--l) + 64px); background: rgba(9, 10, 12, .93); display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; align-content: safe center; }
@@ -79,7 +81,7 @@ h1 { position: absolute; left: calc(var(--l) + 6px); top: calc(var(--t) + 4px); 
 #ios, .credit { margin: 0; font-size: 13px; color: #c3c5c9; } .credit { font-size: 11.5px; color: var(--dim); } .credit a { color: inherit; } dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: 13.5px; } dt { color: var(--fg); } dd { margin: 0; color: var(--dim); }
 .is-touch .desk-only { display: none; }
 #rotate { position: fixed; inset: 0; display: none; place-content: center; text-align: center; background: rgba(9, 10, 12, .93); font-size: 18px; } #rotate div { font-size: 54px; }
-@media (orientation: portrait) { .is-touch.playing #rotate { display: grid; } #home { flex-direction: column; align-items: stretch; } #maps button { flex: 1; width: auto; } #play { width: 100%; } #settings { padding: calc(var(--t) + 64px) var(--r) var(--b) var(--l); } #settings > .half { grid-column: 1 / -1; } #paints { gap: 14px; } }
+@media (orientation: portrait) { .is-touch.playing #rotate { display: grid; } #home { flex-direction: column; align-items: stretch; } #maps button { flex: 1; width: auto; } #go { width: 100%; } #settings { padding: calc(var(--t) + 64px) var(--r) var(--b) var(--l); } #settings > .half { grid-column: 1 / -1; } #paints { gap: 14px; } }
 @media (max-height: 430px) { #map { width: 96px; height: 80px; } .pad { width: 66px; height: 88px; font-size: 12px; } .is-touch #dash { right: calc(var(--r) + 104px); width: 88px; height: 76px; } .is-touch #gear { margin-top: 12px; font-size: 15px; } .is-touch #kmh { font-size: 26px; } .is-touch #dash small { display: none; } }
 @media (max-height: 430px) { #arrows .pad { width: 84px; height: 92px; } .pad[data-pad=gas], .pad[data-pad=brake] { width: 76px; height: 92px; } #run { right: calc(var(--r) + 176px); width: 80px; height: 80px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

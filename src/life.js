@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { Human } from './human.js';
 import { Kit } from './geo.js';
-import { PAINTS } from './car.js';
 import { canvasTexture, rng } from './textures.js';
 import { snowOn, WIND, windy } from './world.js';
 
@@ -81,7 +80,7 @@ function parked(scene, car, spots, night) {
     if (!o.isMesh || !o.visible || o.isSprite || skip.has(o.material) || Array.isArray(o.material) || !o.geometry.attributes.normal || o.material.isShaderMaterial || o.material.isMeshBasicMaterial || (o.material.transparent && o.material !== car.M.glass)) return;
     const g = o.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); const s = simplify(g, o.material === car.M.paint ? 0.045 : 0.05); if (s.index.count) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(s); }
   });
-  const o = new THREE.Object3D(), c = new THREE.Color(), group = new THREE.Group(), cols = Object.values(PAINTS).map((p) => p.color); cols.push(0x1d4a2a, 0xb8860b);
+  const o = new THREE.Object3D(), c = new THREE.Color(), group = new THREE.Group(), cols = Object.values(car.spec.paints).map((p) => p.color); cols.push(0x1d4a2a, 0xb8860b);
   for (const [m, L] of by) {
     let q = m.clone(); if (m === car.M.paint) { q.color.setHex(0xffffff); q.aoMap = null; } else if (m === car.M.glass) q = new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: 0.08, metalness: 0.3 }); if (night) snowOn(q, 0.95);
     const I = new THREE.InstancedMesh(mergeGeometries(L), q, spots.length); spots.forEach((s, i) => { o.position.set(s[0], s[1], s[2]); o.rotation.set(s[4] || 0, s[3], 0, 'YXZ'); o.updateMatrix(); I.setMatrixAt(i, o.matrix); if (m === car.M.paint) I.setColorAt(i, c.setHex(cols[(i * 2 + 1) % cols.length])); });

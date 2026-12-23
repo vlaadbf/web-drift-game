@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Drift E30</title>
-<meta name="description" content="Simulator de drift cu un BMW E30: te urci în mașină, pornești motorul și derapezi. Merge pe telefon și pe calculator.">
+<meta name="description" content="Simulator de drift cu un BMW E30 M3 sau un Nissan Skyline R34: te urci în mașină, pornești motorul și derapezi. Merge pe telefon și pe calculator.">
 <meta name="theme-color" content="#0d0f12">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,6 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/style.css">
 <link rel="preload" as="fetch" href="assets/human/human.bin" crossorigin>
-<link rel="preload" as="fetch" href="assets/car/car.bin" crossorigin>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="src/main.js">
@@ -68,7 +67,7 @@
   <div id="loading"><p id="load">Se încarcă…</p><div id="bar"><i></i></div></div>
   <div id="home" hidden>
     <div id="maps" data-opt="map"><button value="arena"><img src="assets/ui/arena.webp" alt="" width="320" height="180"><b>Arena</b></button><button value="ebisu"><img src="assets/ui/ebisu.webp" alt="" width="320" height="180"><b>Ebisu, Japonia</b></button></div>
-    <button id="play">JOACĂ</button>
+    <div id="go"><div id="cars" class="seg" data-opt="car" role="group" aria-label="Mașina"><button value="m3">BMW M3</button><button value="r34">Skyline R34</button></div><button id="play">JOACĂ</button></div>
   </div>
   <div id="settings" hidden>
     <div><h2>Culoarea mașinii</h2><div id="paints"></div></div>
@@ -78,7 +77,7 @@
     <p id="ios" hidden>Ca să-l ai pe ecranul iPhone-ului: în Safari apasă <b>Partajare</b>, apoi <b>Adaugă la ecranul principal</b>.</p>
     <div class="desk-only"><dl>
       <dt>W A S D / săgeți</dt><dd>mers; accelerație, frână, volan</dd><dt>F</dt><dd>urcă / coboară</dd><dt>G</dt><dd>pornește / oprește motorul</dd><dt>Space</dt><dd>frână de mână</dd><dt>C</dt><dd>schimbă camera</dd><dt>V</dt><dd>ambreiaj</dd><dt>L</dt><dd>faruri</dd><dt>R</dt><dd>reașază mașina</dd><dt>Shift</dt><dd>aleargă</dd><dt>Mouse</dt><dd>privește în jur</dd></dl></div>
-    <p class="credit">Mașina: <a href="https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422" target="_blank" rel="noopener">[FREE] BMW M3 E30</a> de TinoD2, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificată. Harta Ebisu: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>; relief: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a>. Sunetul motorului: înregistrări de C-R-I-X-U-S, jackthemurray și joanfelipsound pe <a href="https://freesound.org/s/718130/" target="_blank" rel="noopener">Freesound</a>, CC0.</p>
+    <p class="credit">Mașinile: <a href="https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422" target="_blank" rel="noopener">[FREE] BMW M3 E30</a> de TinoD2, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificată; <a href="https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c" target="_blank" rel="noopener">Nissan Skyline R34 GT-R</a> de Lexyc16, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificată. Harta Ebisu: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>; relief: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a>. Sunetul motorului: înregistrări de C-R-I-X-U-S, jackthemurray și joanfelipsound pe <a href="https://freesound.org/s/718130/" target="_blank" rel="noopener">Freesound</a>, CC0.</p>
   </div>
 </div>
 <div id="rotate"><div>⟳</div>Întoarce telefonul pe orizontală</div>

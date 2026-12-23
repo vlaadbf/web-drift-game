@@ -25,6 +25,7 @@ export class Sound {
     const loop = (type, f, q, dest = this.cabin) => { const s = c.createBufferSource(); s.buffer = this.white; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(dest); s.start(0, Math.random()); return { b, g, s }; };
     this.squeal = loop('bandpass', 950, 14); this.squeal2 = loop('bandpass', 1480, 18); this.scrub = loop('bandpass', 380, 0.8); this.wind = loop('lowpass', 500, 0.3); this.road = loop('lowpass', 160, 0.5); this.dirt = loop('bandpass', 260, 0.6);
     this.crunch = loop('bandpass', 700, 0.5); this.crunch.s.stop(); { const s = c.createBufferSource(); s.buffer = this.crunchLoop(); s.loop = true; s.connect(this.crunch.b); s.start(); this.crunch.s = s; }
+    this.turbo = loop('bandpass', 5000, 22); // turbinele: un șuierat subțire care urcă odată cu presiunea
     const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 60; this.diffG = c.createGain(); this.diffG.gain.value = 0; const df = c.createBiquadFilter(); df.type = 'bandpass'; df.frequency.value = 700; df.Q.value = 2; o.connect(df).connect(this.diffG).connect(this.cabin); o.start(); this.whine = o;
   }
 
@@ -81,6 +82,7 @@ export class Sound {
     set(this.roomG.gain, inside ? 0.5 : 0, 0.1); set(this.echoG.gain, inside ? 0 : 0.22, 0.1);
     set(this.squeal.g.gain, sq * 0.62 * att); set(this.squeal.b.frequency, 830 + v * 9 + Math.sin(t * 23) * 25); set(this.squeal2.g.gain, sq * sq * 0.34 * att); set(this.squeal2.b.frequency, 1320 + v * 13 + Math.sin(t * 17) * 40); set(this.scrub.g.gain, (snow ? sl * 0.4 + Math.min(0.1, v * 0.008) : sq * 0.3) * att);
     set(this.wind.g.gain, Math.min(0.32, v * v * 0.00028) * (inside ? 0.7 : 1)); set(this.road.g.gain, Math.min(0.5, v * 0.018) * att); set(this.dirt.g.gain, (dirt * Math.min(1, v / 8) * 0.55 + kerb * 0.5 * Math.min(1, v / 6)) * att);
+    const bo = run ? p.boost || 0 : 0; set(this.turbo.g.gain, bo * bo * (inside ? 0.5 : 0.34) * att, 0.05); set(this.turbo.b.frequency, 2600 + bo * 3600 + rpm * 0.18, 0.05); if (p.bov > 0) { this.blowoff(p.bov * att); p.bov = 0; }
     set(this.whine.frequency, Math.min(1800, Math.abs(p.wr) * 9)); set(this.diffG.gain, inside ? Math.min(0.018, Math.abs(p.wr) * 0.0002) : 0);
   }
 
@@ -102,6 +104,8 @@ export class Sound {
   fire() { if (this.first) return; this.burst({ f: 420, dur: 0.4, gain: 0.8, sweep: 0.5 }); this.thump(90, 0.3, 0.6); }
   pop() { this.burst({ f: 1500, dur: 0.07, gain: 0.8, sweep: 0.3 }); this.thump(130, 0.06, 0.6); }
   shift() { this.burst({ f: 1500, type: 'bandpass', q: 2, dur: 0.05, gain: 0.3 }); this.thump(150, 0.05, 0.25); }
+  /** Supapa turbinelor: „pșșt” când ridici piciorul de pe accelerație. */
+  blowoff(g) { if (this.ctx.currentTime - (this.bovT || -1) < 0.35) return; this.bovT = this.ctx.currentTime; this.burst({ f: 3400, type: 'bandpass', q: 0.9, dur: 0.32, gain: 0.5 * g, sweep: 0.45 }); this.burst({ f: 6200, type: 'bandpass', q: 2, dur: 0.16, gain: 0.3 * g, sweep: 0.6 }); }
   wiper(back) { this.burst({ f: back ? 900 : 1250, type: 'bandpass', q: 1.2, dur: 0.6, gain: 0.07, sweep: back ? 1.5 : 0.7 }); this.thump(75, 0.09, 0.12, 0.58); }
   creak(g) { this.burst({ f: 420 + Math.random() * 900, type: 'bandpass', q: 9, dur: 0.05, gain: g }); }
   crash(v) { const g = Math.min(1.4, 0.25 + v * 0.12); this.thump(85, 0.3, g); this.burst({ f: 1900, dur: 0.35, gain: g, sweep: 0.2 }); this.burst({ f: 4200, type: 'bandpass', q: 1, dur: 0.25, gain: g * 0.4, when: 0.03 }); }
