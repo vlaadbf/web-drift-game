@@ -25,7 +25,7 @@ export function makeRoute(pts) {
 
 /** Viteza cu care se poate merge pe fiecare metru, după aderență. */
 function speeds(R, grip, last = R.end) {
-  const lat = 7.2 * grip, slow = 5.2 * grip, V = R.K.map((k, i) => R.S[i] > last ? 60 : Math.min(60, Math.sqrt(lat / Math.max(1e-4, Math.abs(k)))));
+  const lat = 7.9 * grip, slow = 5.2 * grip, V = R.K.map((k, i) => R.S[i] > last ? 60 : Math.min(60, Math.sqrt(lat / Math.max(1e-4, Math.abs(k)))));
   for (let i = R.n - 2; i >= 0; i--) V[i] = Math.min(V[i], Math.sqrt(V[i + 1] ** 2 + 2 * slow * (R.S[i + 1] - R.S[i]))); return V;
 }
 

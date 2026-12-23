@@ -28,7 +28,7 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault());
 
-    // degetul care urcă de pe o săgeată pe frâna de mână ține și direcția, ca să poți vira și trage deodată
+    // degetul care urcă de pe accelerație pe frâna de mână ține și accelerația, ca să le poți apăsa deodată
     // săgeți și pedale: un singur deget poate aluneca de pe una pe alta sau poate apăsa două odată, dacă e între ele
     for (const zone of [document.getElementById('pedals'), document.getElementById('arrows')]) {
     const pts = new Map(), scan = () => {
@@ -37,8 +37,8 @@ export class Input {
         for (const q of pts.values()) {
           if (q.x < r.left - 9 || q.x > r.right + 9) continue;
           if (hand) on ||= q.y > r.top - 40 && q.y < r.bottom;
-          else if (q.y < r.bottom + 40 && q.y > r.top - (zone.id === 'pedals' ? 30 : 5)) on = q.arrow = true;
-          else on ||= !!q.arrow && q.y < r.top;
+          else if (q.y < r.bottom + 40 && q.y > r.top - 5) on = q.held = true;
+          else on ||= !!q.held && q.y < r.top;
         }
         p.classList.toggle('on', on); this.pads[p.dataset.pad] = on ? 1 : 0;
       }
@@ -61,7 +61,7 @@ export class Input {
     const K = this.keys, k = (...c) => c.some((q) => K.has(q)) ? 1 : 0, o = { throttle: k('KeyW', 'ArrowUp'), brake: k('KeyS', 'ArrowDown'), hand: k('Space'), clutch: k('KeyV'), run: k('ShiftLeft', 'ShiftRight') || this.pads.run };
     const L = k('KeyA', 'ArrowLeft') - k('KeyD', 'ArrowRight') + (this.pads.left || 0) - (this.pads.right || 0); o.mx = -clamp(L, -1, 1);
     // tastele sunt 0/1, deci volanul virează progresiv, mai lent la viteză mare
-    const rate = (L === 0 || Math.sign(L) !== Math.sign(this.kSteer) ? 6 : 2.8) / (1 + speed * 0.018); this.kSteer += clamp(L - this.kSteer, -rate * dt, rate * dt);
+    const rate = (L === 0 || Math.sign(L) !== Math.sign(this.kSteer) ? 8 : 3.4) / (1 + speed * 0.018); this.kSteer += clamp(L - this.kSteer, -rate * dt, rate * dt);
     o.steer = this.kSteer;
     o.throttle = Math.max(o.throttle, this.pads.gas || 0); o.brake = Math.max(o.brake, this.pads.brake || 0); o.hand = Math.max(o.hand, this.pads.hand || 0);
     o.my = o.throttle - o.brake; o.turn = this.touch;

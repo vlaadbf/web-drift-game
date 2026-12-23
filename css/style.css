@@ -11,7 +11,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid #fff; outline-o
 #hud button, .pad { pointer-events: auto; }
 body:not(.driving) .car, body.driving .foot, body:not(.is-touch) #touch { display: none !important; }
 #top { position: absolute; top: var(--t); left: var(--l); display: flex; gap: 8px; }
-#top button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); display: grid; place-items: center; } #top svg { width: 23px; }
+#top button { width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; } #top svg { width: 26px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .75)); }
 #map { position: absolute; top: var(--t); right: var(--r); width: 132px; height: 110px; opacity: .9; pointer-events: auto; cursor: pointer; }
 #street { position: absolute; top: calc(var(--t) + 114px); right: var(--r); width: 132px; text-align: center; font-size: 13px; line-height: 1.2; font-weight: 650; text-shadow: 0 1px 5px rgba(0, 0, 0, .85); }
 #score { position: absolute; top: var(--t); left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
@@ -49,7 +49,6 @@ body.driving #dash { display: block; }
 #touch { position: absolute; inset: 0; }
 #pedals { position: absolute; right: var(--r); bottom: var(--b); display: flex; gap: 10px; align-items: flex-end; touch-action: none; }
 .pad { width: 74px; height: 104px; border-radius: 12px; display: grid; place-items: center; text-align: center; font-size: 13px; line-height: 1.2; font-weight: 600; background: var(--glass); border: 1px solid var(--line); touch-action: none; }
-.pad[data-pad=gas] { height: 148px; }
 .pad.on, #run.on { background: rgba(255, 255, 255, .82); color: #111; }
 #run { position: absolute; right: calc(var(--r) + 14px); bottom: calc(var(--b) + 14px); width: 92px; height: 92px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); font-weight: 600; touch-action: none; }
 /* pe telefon, viteza stă lângă hartă, ca mijlocul ecranului să rămână liber */
@@ -60,12 +59,14 @@ body.driving #dash { display: block; }
 
 /* săgeți: stânga-dreapta sub degetul stâng, înainte-înapoi sub cel drept; aceleași și la mers pe jos */
 #arrows { position: absolute; left: var(--l); bottom: var(--b); display: flex; gap: 12px; touch-action: none; }
-.pad svg { width: 44px; display: block; }
-#arrows .pad { width: 92px; height: 104px; }
-/* frâna de mână: o manetă culcată peste săgeți, care se ridică la apăsare */
-#arrows .pad[data-pad=hand] { position: absolute; left: 50%; bottom: calc(100% + 10px); width: 116px; height: 50px; margin-left: -58px; } #arrows [data-pad=hand] svg { width: 100%; height: 100%; box-sizing: border-box; padding: 3px 5px; overflow: visible; } .lever { transform-origin: 34px 58px; transition: transform .09s ease-out; }
-#arrows .pad[data-pad=hand].on { background: rgba(150, 26, 16, .72); color: #fff; border-color: #ff6a55; } .pad.on .lever { transform: rotate(-17deg); } .lamp { opacity: .75; } .pad.on .lamp { opacity: 1; color: #ffd0c8; }
-.pad[data-pad=gas], .pad[data-pad=brake] { width: 84px; height: 104px; }
+/* comenzile de pe ecran sunt doar siluete semitransparente, ca să se vadă drumul prin ele */
+#touch .pad { border: 0; border-radius: 0; background: none; } #touch .pad svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .5)); }
+#arrows .pad { width: 92px; height: 92px; } .ring { fill: rgba(16, 18, 21, .14); stroke: rgba(16, 18, 21, .5); stroke-width: 9; } .mark { fill: none; stroke: rgba(255, 255, 255, .82); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; } .pad.on .ring { fill: rgba(16, 18, 21, .5); stroke: rgba(255, 255, 255, .85); }
+.pad[data-pad=brake] { width: 88px; height: 80px; } .pad[data-pad=gas] { width: 82px; height: 138px; } .plate { fill: rgba(24, 26, 30, .56); } .dots { fill: rgba(222, 226, 230, .5); }
+/* pedala apăsată se înclină spre podea, iar punctele se aprind */
+.pad:is([data-pad=gas], [data-pad=brake]) { perspective: 300px; } .pad .plate, .pad .dots { transition: fill .07s; } .pad:is([data-pad=gas], [data-pad=brake]) svg { transform-origin: 50% 100%; transition: transform .07s ease-out; } .pad:is([data-pad=gas], [data-pad=brake]).on svg { transform: rotateX(20deg); } .pad.on .plate { fill: rgba(12, 13, 15, .78); } .pad.on .dots { fill: #fff; }
+/* frâna de mână: o manetă deasupra accelerației, care se ridică la apăsare */
+#pedals .pad[data-pad=hand] { position: absolute; right: 0; bottom: calc(100% + 6px); width: 116px; height: 50px; } .lever { fill: none; stroke: rgba(24, 26, 30, .7); stroke-linecap: round; transform-origin: 34px 58px; transition: transform .09s ease-out; } .boot { fill: rgba(24, 26, 30, .7); } .pad.on .lever { stroke: #e23b2e; transform: rotate(-17deg); } .pad.on .boot { fill: #e23b2e; }
 body:not(.driving) .pad[data-pad=hand] { display: none; }
 #run { right: calc(var(--r) + 196px); bottom: calc(var(--b) + 6px); }
 
@@ -76,7 +77,7 @@ body:not(.drag) #shift, body:not(.drag, .tour) :is(#tree, #result), .tour #engin
 #shift { position: absolute; left: var(--l); bottom: var(--b); width: 128px; height: 128px; border-radius: 50%; border: 2px solid var(--line); background: var(--glass); font-size: 15px; font-weight: 700; line-height: 1.15; }
 #shift svg { display: block; width: 46px; margin: 0 auto 2px; } #shift small { display: block; font-size: 11px; font-weight: 500; } .is-touch #shift small { display: none; }
 #shift.now, #shift.good { background: #1fd655; color: #06210e; border-color: #baffcd; } #shift.late { background: var(--red); border-color: #ffb3a8; }
-.drag .pad[data-pad=gas] { width: 128px; height: 128px; border-radius: 50%; }
+.drag .pad[data-pad=gas] { width: 92px; height: 154px; }
 .drag #msg { top: 44%; margin-top: 0; } .tour #msg { top: calc(var(--t) + 134px); margin-top: 0; }
 #result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px)); padding: 16px 18px; border-radius: 16px; background: rgba(13, 15, 18, .92); text-align: center; pointer-events: auto; }
 #verdict { font-size: 32px; font-weight: 900; font-style: italic; line-height: 1.1; } #result.won #verdict { color: #38e06c; } #note { margin: 4px 0 10px; color: #d8d9db; }
@@ -143,14 +144,14 @@ body:not(.mates) .mate { display: none !important; }
 #rotate { position: fixed; inset: 0; display: none; place-content: center; text-align: center; background: rgba(9, 10, 12, .93); font-size: 18px; } #rotate div { font-size: 54px; }
 @media (orientation: portrait) { .is-touch.playing #rotate { display: grid; } #home { flex-direction: column; align-items: stretch; } #maps button { flex: 1 1 40%; width: auto; } #garage, #races { padding: calc(var(--t) + 64px) var(--r) var(--b) var(--l); } #shop { top: 40%; left: 0; width: auto; padding-left: var(--l); border-radius: 18px 18px 0 0; } #shop header { margin-left: calc(-1 * var(--l)); padding: 14px var(--r) 8px var(--l); } #money { top: calc(var(--t) + 58px); right: var(--r); } h1 { font-size: min(8.1vw, 60px); top: calc(var(--t) + 10px); } #maps img { aspect-ratio: 16 / 7; } #go { width: 100%; } #settings { padding: calc(var(--t) + 64px) var(--r) var(--b) var(--l); } #settings > .half { grid-column: 1 / -1; } #paints { gap: 14px; } }
 @media (max-height: 430px) { #map { width: 96px; height: 80px; } #street { top: calc(var(--t) + 83px); width: 120px; right: calc(var(--r) - 12px); font-size: 12px; } .pad { width: 66px; height: 88px; font-size: 12px; } .is-touch #dash { right: calc(var(--r) + 104px); width: 88px; height: 76px; } .is-touch #gear { margin-top: 12px; font-size: 15px; } .is-touch #kmh { font-size: 26px; } .is-touch #dash small { display: none; } }
-@media (max-height: 430px) { #arrows .pad { width: 84px; height: 92px; } #arrows .pad[data-pad=hand] { width: 108px; height: 46px; margin-left: -54px; } .pad[data-pad=gas], .pad[data-pad=brake] { width: 76px; height: 92px; } #run { right: calc(var(--r) + 176px); width: 80px; height: 80px; } }
+@media (max-height: 430px) { #arrows .pad { width: 86px; height: 86px; } #pedals .pad[data-pad=hand] { width: 104px; height: 45px; } .pad[data-pad=brake] { width: 82px; height: 74px; } .pad[data-pad=gas] { width: 72px; height: 121px; } .drag .pad[data-pad=gas] { width: 84px; height: 141px; } #run { right: calc(var(--r) + 176px); width: 80px; height: 80px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* noaptea, din habitaclu, se citesc ceasurile mașinii, nu cele de pe ecran */
 .night.cockpit #dash { display: none; } .night.cockpit #map, .night.cockpit #top { opacity: .35; }
 .night.cockpit .is-touch.driving #score { top: calc(var(--t) + 46px); }
 .is-touch.driving #msg { margin-top: 34px; }
-.night.cockpit .pad { opacity: .6; }
+.night.cockpit .pad { opacity: .85; } .night .pad:not(.on) .lever { stroke: rgba(150, 156, 164, .55); } .night .pad:not(.on) .boot { fill: rgba(150, 156, 164, .55); } .night .pad:not(.on) .ring { stroke: rgba(150, 156, 164, .4); }
 /* ferestre foarte joase: iPhone pe orizontală, cu barele browserului vizibile */
-@media (max-height: 330px) and (orientation: landscape) { #duonote { position: fixed; top: calc(var(--t) + 48px); left: var(--l); max-width: 60vw; text-align: left; } #settings { gap: 9px 20px; } #settings h2 { margin-bottom: 4px; font-size: 13px; } #paints button { width: 40px; height: 40px; } .seg button { min-height: 40px; } #maps button { width: clamp(150px, 27vw, 200px); } #maps img { aspect-ratio: 16 / 7.4; } #story { gap: 6px; } #go { gap: 7px; } #carbtn img { width: 62px; } #play { height: 64px; } .round { width: 44px; height: 44px; } #ios { font-size: 12px; } .credit { font-size: 10.5px; } #arrows .pad, .pad, .pad[data-pad=gas], .pad[data-pad=brake] { height: 78px; } #run { width: 70px; height: 70px; } }
+@media (max-height: 330px) and (orientation: landscape) { #duonote { position: fixed; top: calc(var(--t) + 48px); left: var(--l); max-width: 60vw; text-align: left; } #settings { gap: 9px 20px; } #settings h2 { margin-bottom: 4px; font-size: 13px; } #paints button { width: 40px; height: 40px; } .seg button { min-height: 40px; } #maps button { width: clamp(150px, 27vw, 200px); } #maps img { aspect-ratio: 16 / 7.4; } #story { gap: 6px; } #go { gap: 7px; } #carbtn img { width: 62px; } #play { height: 64px; } .round { width: 44px; height: 44px; } #ios { font-size: 12px; } .credit { font-size: 10.5px; } #street { display: none; } #arrows .pad { width: 78px; height: 78px; } .pad[data-pad=gas] { width: 62px; height: 104px; } .pad[data-pad=brake] { width: 74px; height: 67px; } #run { width: 70px; height: 70px; } }
 @media (max-height: 295px) and (orientation: landscape) { #money { right: calc(var(--r) + max(200px, 27vw) + 12px); } #carbtn { margin-right: 52px; min-height: 44px; padding-left: 12px; } #carbtn img { display: none; } }

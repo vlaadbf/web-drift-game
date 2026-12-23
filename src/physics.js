@@ -99,6 +99,10 @@ const grip = (s) => s < 1 ? s * (2 - s) : 0.8 + 0.2 / (1 + 0.55 * (s - 1) ** 1.2
 export const tyreGrip = (t) => t < 80 ? 1 - 0.1 * Math.min(1, (80 - t) / 65) ** 2 : t < 100 ? 1 : 1 - 0.17 * Math.min(1, (t - 100) / 80) ** 1.5;
 
 export const SURF = { asphalt: 0, kerb: 1, grass: 2 };
+/** Cât se adaugă la aderență în viraj, cu asistența pornită. */
+const CORNER = 0.48;
+/** Cât de strâns merge mașina după săgeată cu frâna de mână trasă, în m/s². */
+const SWING = 8.5;
 const MU = [1.0, 0.94, 0.52], ROLL = [0.013, 0.02, 0.09];
 
 export class CarPhysics {
@@ -119,7 +123,7 @@ export class CarPhysics {
     this.roll = 0; this.rollV = 0; this.pitch = 0; this.pitchV = 0; this.heave = 0; this.heaveV = 0; this.dist = 0;
     this.wheels = [0, 1, 2, 3].map(() => ({ slip: 0, side: 0, load: this.spec.mass * G / 4, surf: 0, vs: 0, fx: 0, fy: 0, bump: 0, bumpV: 0, comp: 0, temp: this.cold ? this.ambient : 62 }));
     this.throttle = 0; this.brake = 0; this.hand = 0; this.load = 0; this.beta = 0; this.impact = 0; this.pop = 0; this.clutch = 1;
-    this.drift = 0; this.driftT = 0; this.boost = 0; this.bov = 0; this.tc = 1; this.want = 0; this.hold = 0;
+    this.stick = 0; this.swing = 0; this.drift = 0; this.driftT = 0; this.boost = 0; this.bov = 0; this.tc = 1; this.want = 0; this.hold = 0;
   }
 
   get rpm() { return this.we * 60 / (2 * PI); }
@@ -147,6 +151,8 @@ export class CarPhysics {
     let thr = clamp(c.throttle, 0, 1), brk = clamp(c.brake, 0, 1);
     if (this.auto && this.engine === 'run') this.autoGear(dt, c);
     if (this.auto && this.gear === 0) { [thr, brk] = [brk, thr]; }
+    // cu volanul întors, frâna lasă roților destulă aderență cât să și vireze, ca un ABS bun
+    if (this.assist && this.vx > 1) brk *= 1 - 0.5 * Math.min(1, Math.abs(c.steer) * 1.3) * (this.drift ? 0 : 1);
     this.throttle += clamp(thr - this.throttle, -dt * 9, dt * 7); this.brake += clamp(brk - this.brake, -dt * 9, dt * 7);
     this.hand += clamp(c.hand - this.hand, -dt * 10, dt * 14);
 
@@ -158,7 +164,11 @@ export class CarPhysics {
     if (this.assist) target = this.helm(dt, c, target, spd);
     else if (this.vx > 3) target += 0.5 * Math.sign(rearBeta) * Math.max(0, Math.abs(rearBeta) - 0.045) * clamp((spd - 3) / 5, 0, 1);
     target = clamp(target, -S.maxSteer, S.maxSteer);
+    // în viraj, asistența dă cauciucurilor aderență în plus: mașina intră mai strâns și nu mai fuge în afară. La derapaj dispare imediat, ca driftul să rămână la fel
+    const corner = this.assist && !this.drift && c.hand < 0.05 && !c.clutch ? CORNER * Math.min(1, Math.abs(c.steer) * 1.4) * clamp((spd - 3) / 6, 0, 1) : 0; this.stick += (corner - this.stick) * Math.min(1, dt * (corner > this.stick ? 9 : this.drift || c.hand > 0.05 ? 40 : 4));
     this.steer += clamp(target - this.steer, -dt * 5, dt * 5);
+
+    this.swing += (clamp(this.hand * 1.2, 0, 1) - this.swing) * Math.min(1, dt * (this.hand > 0.3 ? 12 : 3));
 
     if (this.engine === 'crank') { this.crank += dt; if (this.crank > 0.95) { this.engine = 'run'; this.we = 130; } }
     this.shiftT = Math.max(0, this.shiftT - dt); this.sinceShift += dt; this.pop = Math.max(0, this.pop - dt);
@@ -182,7 +192,7 @@ export class CarPhysics {
       // Unghiul cerut crește și scade lin, ca la un om. Fără săgeată, driftul se mai ține puțin din accelerație, apoi se stinge;
       // săgeata opusă îl micșorează întâi și abia apoi trece mașina pe partea cealaltă.
       const push = Math.abs(c.steer) > 0.15; this.hold = push || this.hand > 0.3 ? 1 : Math.max(0, this.hold - dt / 1.9);
-      const w = -clamp(c.steer * 0.42 + dir * (0.16 + (push ? 0 : 0.2 * smooth(this.hold))), -0.56, 0.56) * gas * (push ? 1 : 0.25 + 0.75 * smooth(this.hold)), rate = (w * this.want < 0 || Math.abs(w) < Math.abs(this.want) ? 1.5 : 2.4) * dt;
+      const w = -clamp(c.steer * 0.42 + dir * (0.16 + (push ? 0 : 0.2 * smooth(this.hold))), -0.56, 0.56) * (this.hand > 0.3 ? 1.22 : 1) * gas * (push ? 1 : 0.25 + 0.75 * smooth(this.hold)), rate = (w * this.want < 0 || Math.abs(w) < Math.abs(this.want) ? 1.5 : 2.4) * dt;
       this.want += clamp(w - this.want, -rate, rate);
       const front = Math.atan2(this.vy + this.r * S.a, Math.max(this.vx, 1)), turn = (this.ay + this.gy) / Math.max(spd, 4) - this.r;
       target = front + clamp((this.beta - this.want) * 1.5 + turn * 0.28, -0.42, 0.42);
@@ -231,7 +241,7 @@ export class CarPhysics {
       const om = front ? this.wf[i] : this.wr + this.r * pb * -open / S.R, den = Math.max(Math.abs(vl), Math.abs(om * S.R) * 0.5, 2.2);
       const kx = 0.105, ky = front ? 0.135 : 0.15;
       const sx = (om * S.R - vl) / den / kx, sy = -vt / Math.max(Math.abs(vl), 2.2) / ky, s = Math.hypot(sx, sy) || 1e-6;
-      const mu = this.grip * (S.grip || 1) * MU[w.surf] * (front ? 1.02 : this.assist ? 1.07 : 1.03) * (this.cold ? 1 : tyreGrip(w.temp)) * (1 - 0.000018 * (Fz - 3000));
+      const mu = this.grip * (1 + this.stick * (front ? 1 : 1.12)) * (S.grip || 1) * MU[w.surf] * (front ? 1.02 : this.assist ? 1.07 : 1.03) * (this.cold ? 1 : tyreGrip(w.temp)) * (1 - 0.000018 * (Fz - 3000));
       const F = mu * Fz * grip(s);
       // la patinare mare, forța urmează direcția reală de alunecare
       let dx = sx / s, dy = sy / s;
@@ -281,6 +291,11 @@ export class CarPhysics {
     if (this.assist && this.vx > 2) { // corecție mică de direcție, cât ar face un pilot cu greutatea și cu frâna
       const turn = (this.ay + this.gy) / Math.max(v, 4) - this.r, on = clamp((v - 2) / 5, 0, 1);
       MZ += on * kj * (this.drift ? clamp((this.beta - this.want) * 9000 + turn * 3200, -5200, 5200) : clamp(turn * 1500 + this.beta * 3000, -3000, 3000));
+    }
+    // cu frâna de mână trasă mașina se rotește, dar ar aluneca drept înainte; asistența îi curbează și drumul spre săgeată
+    if (this.assist && this.swing > 0.01 && v > 2) {
+      const s = Math.sign(c.steer), now = (this.vx * FY - this.vy * FX) / v / m * s, f = Math.max(0, SWING * this.grip * Math.abs(c.steer) * MU[W[2].surf] - now) * this.swing * clamp((v - 2) / 4, 0, 1) * m * s;
+      FX -= f * this.vy / v; FY += f * this.vx / v;
     }
     // În viraj obișnuit, roțile bracate frânează mașina, iar asistența taie din accelerație. Fără compensare se simte ca o frână de mână trasă.
     if (this.assist && !this.drift && this.vx > 0.2 && this.gear > 1 && this.brake < 0.05 && this.hand < 0.05) FX += this.throttle * clamp(scrub * 0.9 + (1 - this.tc) * 2600 * km * this.grip, 0, 3400 * km * this.grip) * clamp(1.5 - v / 40, 0, 1) * (run ? 1 : 0);
