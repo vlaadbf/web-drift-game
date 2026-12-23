@@ -1,4 +1,4 @@
-// Habitaclurile desenate din cod după fotografii de presă ale mașinilor adevărate: BMW E30 M3, E36, E46, Audi A4 B6, VW Passat B6, Golf 5 GTI și Nissan Skyline R34.
+// Habitaclurile desenate din cod după fotografii de presă ale mașinilor adevărate: BMW E30 M3, E36, E46, Audi A4 B6, VW Passat B6, Golf 5 GTI, Alfa Romeo 159 și Nissan Skyline R34.
 // Fiecare are bordul, consola, ceasurile, volanul și ușile ei; scaunul e o piesă comună (assets/seat/seat.bin), cu alte materiale la fiecare.
 // Axele sunt ale habitaclului: +X stânga (șoferul), +Y sus, +Z înainte; volanul stă la (0,36, 0,86, 0,1).
 import * as THREE from 'three';
@@ -96,7 +96,7 @@ function plate(C, o, night) {
     ticks(D.speed, A0, A1, kn * 2, 2, (i) => i && !(kn > 13 && i % 2) ? String(i * o.step) : false, 999, sr * 0.145); txt('km/h', sx, sy - sr * 0.36, 17);
     ticks(D.rpm, A0, A1, o.rpm * 4, 4, String, 999, rr * 0.19); txt('1/min', rx, ry - rr * 0.38, 15); txt('x1000', rx, ry - rr * 0.26, 15);
     g.strokeStyle = '#e8351c'; g.lineWidth = 13; g.beginPath(); g.arc(rx, ry, rr - 12, lerp(A0, A1, o.red / o.rpm), A1); g.stroke(); // zona roșie
-    ticks(D.fuel, S0, S1, 4, 2, () => false); ticks(D.temp, S0, S1, 4, 2, () => false); { const [x, y, r] = D.fuel; disc(x - r * 0.72, y - r * 0.02, r * 0.07, '#ff3420'); txt('⛽', x, y - r * 0.32, r * 0.36, ink, ''); (C.fuel || ['0', '', '60']).forEach((t, i) => txt(t, x + (i - 1) * r * 0.62, y + (i === 1 ? -r * 0.62 : r * 0.26), r * 0.25)); } { const [x, y, r] = D.temp; g.lineWidth = r * 0.12; for (const [a, b, c] of [[S0, S0 + 0.35, '#3f8fe0'], [S1 - 0.35, S1, '#ff3420']]) { g.strokeStyle = c; g.beginPath(); g.arc(x, y, r * 0.86, a, b); g.stroke(); } txt('°C', x, y - r * 0.32, r * 0.3); }
+    if (D.fuel[2]) { ticks(D.fuel, S0, S1, 4, 2, () => false); ticks(D.temp, S0, S1, 4, 2, () => false); { const [x, y, r] = D.fuel; disc(x - r * 0.72, y - r * 0.02, r * 0.07, '#ff3420'); txt('⛽', x, y - r * 0.32, r * 0.36, ink, ''); (C.fuel || ['0', '', '60']).forEach((t, i) => txt(t, x + (i - 1) * r * 0.62, y + (i === 1 ? -r * 0.62 : r * 0.26), r * 0.25)); } { const [x, y, r] = D.temp; g.lineWidth = r * 0.12; for (const [a, b, c] of [[S0, S0 + 0.35, '#3f8fe0'], [S1 - 0.35, S1, '#ff3420']]) { g.strokeStyle = c; g.beginPath(); g.arc(x, y, r * 0.86, a, b); g.stroke(); } txt('°C', x, y - r * 0.32, r * 0.3); } }
     if (C.oil) { const [x, y, r] = [rx, ry, rr]; if (!night) { g.fillStyle = '#121314'; g.beginPath(); g.arc(x, y, r - 1, PI * 0.31, PI * 0.69); g.fill(); } for (let i = 0; i <= 8; i++) { const a = lerp(PI * 0.68, PI * 0.32, i / 8), l = i % 4 ? 8 : 15; g.strokeStyle = ink; g.lineWidth = i % 4 ? 2 : 4; g.beginPath(); g.moveTo(x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6)); g.lineTo(x + Math.cos(a) * (r - 6 - l), y + Math.sin(a) * (r - 6 - l)); g.stroke(); } ['50', '100', '150'].forEach((t, i) => txt(t, x + (i - 1) * r * 0.44, y + r * (i === 1 ? 0.7 : 0.62), r * 0.105)); if (!night) { g.strokeStyle = '#ff3a1c'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - r * 0.1, y + r * 0.86); g.lineTo(x - r * 0.03, y + r * 0.5); g.stroke(); } }
     C.more(g, { txt, ink, night, disc }); g.restore();
   });
@@ -116,6 +116,8 @@ const PLATES = {
   passat: { h: 388, w: 0.355, y: 0.92, bg: ['#17181a', '#0c0d0e'], ring: '#c3c7cb', face: '#090a0b', glow: '#dfe9ff', at: { rpm: [262, 196, 162], speed: [762, 196, 162], temp: [262, 288, 48], fuel: [762, 288, 48] }, inset: true, shape: round(200, 90),
     more(g, { txt, night }) { if (!night) { g.fillStyle = '#060708'; g.beginPath(); g.roundRect(442, 70, 140, 210, 8); g.fill(); } [['22:46', 30], ['+7.5 °C', 26], ['8.4 l/100', 23], ['148213', 25], ['213.4', 23]].forEach(([t, s], i) => txt(t, 512, 96 + i * 40, s, '#ff5a3c')); strip(g, 440, 300, 144, 34, 3, night, ['⛭', 'ABS', '(P)']); } },
 };
+PLATES.a159 = { h: 392, w: 0.355, y: 0.922, bg: ['#101113', '#08090a'], ring: '#b9bdc2', face: '#0b0c0e', glow: '#ff3a24', at: { speed: [266, 196, 168], rpm: [758, 196, 168], fuel: [512, 196, 0], temp: [512, 196, 0] }, shape: round(200, 90),
+  more(g, { txt, night }) { if (!night) { g.fillStyle = '#060708'; g.beginPath(); g.roundRect(456, 96, 112, 200, 8); g.fill(); } [['22:46', 28], ['+7.5 °C', 23], ['9.2 l/100', 21], ['128406', 23]].forEach(([t, s], i) => txt(t, 512, 124 + i * 47, s, '#ff4a34')); txt('giri/min', 758, 262, 17); strip(g, 452, 312, 120, 34, 3, night, ['⛭', 'ABS', '(P)']); } };
 PLATES.golf5 = { ...PLATES.passat, glow: '#6aa2ff' };
 const clusterOf = (id) => { const C = PLATES[id], w = C.w, k = w / 1024, r = (n) => C.at[n][2] * k * 0.86; return { at: [0.357, C.y, 0.327], w, h: C.h * k, needle: { speed: r('speed'), rpm: r('rpm'), fuel: r('fuel'), temp: r('temp') }, pos: (n) => [(C.at[n][0] - 512) * k, (C.h / 2 - C.at[n][1]) * k] }; };
 
@@ -268,6 +270,31 @@ const CARS = {
       const h = pad(0.15, 0.13, 0.05, { crown: 0.012, r: 0.6, taper: -0.12 }); h.rotateY(PI); k.add('soft', h, { at: [0, -0.01, 0] }); roundel(k, 0.027, -0.0435, -0.004); k.add('red', box(0.024, 0.006, 0.003, 0.001), { at: [0, -0.137, -0.0125] });
     },
     knob: golfKnob,
+  },
+  a159: {
+    board(k) { // Alfa Romeo 159, după manualul ei: gurile de aer, cele trei cadrane (benzină, apă, ulei), radioul, climatizarea pe două zone; totul e întors spre șofer
+      const B = new Board(k, [-0.015, 0.79, 0.28], 0.1, 0.2), w = '#ff4a34'; B.add('decor', slab([[0.112, -0.138], [0.13, 0.05], [0.128, 0.132], [-0.128, 0.132], [-0.13, 0.05], [-0.112, -0.138]], 0.012, 0.005), 0, 0, 0.001); for (const s of [-1, 1]) B.vent(s * 0.062, 0.103, 0.112, 0.05, 5);
+      const marks = ['BENZINA', 'ACQUA', 'OLIO'], set = [0.72, 0.48, 0.42]; for (let i = 0; i < 3; i++) { const x = (1 - i) * 0.079; k?.add('piano', new THREE.CylinderGeometry(0.0345, 0.029, 0.022, 40, 1, true).rotateX(PI / 2), B.P.put(x, 0.041, -0.013)); k?.add('chrome', new THREE.TorusGeometry(0.0345, 0.002, 8, 40), B.P.put(x, 0.041, -0.024)); k?.add('gloss', cyl(0.0325, 0.004, 36), B.P.knob(x, 0.041, -0.005)); B.text((g, X, Y, R) => { const r = 0.0285 * R; g.strokeStyle = g.fillStyle = '#f0ece4'; for (let j = 0; j <= 8; j++) { const a = lerp(PI * 1.05, PI * 1.95, j / 8), l = j % 4 ? 0.84 : 0.72; g.strokeStyle = (i ? j > 6 : j < 1) ? '#ff3420' : '#f0ece4'; g.lineWidth = j % 4 ? 2 : 4; g.beginPath(); g.moveTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); g.lineTo(X + Math.cos(a) * r * l, Y + Math.sin(a) * r * l); g.stroke(); } g.font = `bold ${0.0062 * R}px Arial`; g.fillText(marks[i], X, Y + r * 0.5); const a = lerp(PI * 1.05, PI * 1.95, set[i]); g.strokeStyle = '#ff3420'; g.lineWidth = 5; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + Math.cos(a) * r * 0.8, Y + Math.sin(a) * r * 0.8); g.stroke(); }, x, 0.041, 0.01); }
+      B.win(0, -0.025, 0.206, 0.05).win(0, -0.0145, 0.12, 0.018, 'piano').text('FM  98.4   RDS', 0, -0.0145, 0.0095, w).row(0, -0.034, 6, 0.0215, 0.0185, 0.0125, ['1', '2', '3', '4', '5', '6'], 0.0065, w); for (const s of [-1, 1]) B.knob(s * 0.0845, -0.024, 0.0135, { ring: 'chrome', h: 0.015 });
+      B.win(0, -0.088, 0.206, 0.06).win(0, -0.074, 0.088, 0.02, 'piano').text('21.0  AUTO  21.0', 0, -0.074, 0.0085, w).row(0, -0.0925, 5, 0.0185, 0.016, 0.0105, ['✣−', '✣+', 'AUTO', 'OFF', '⟲'], 0.0045, w).row(0, -0.106, 5, 0.0185, 0.016, 0.0105, ['▥', '▤', '⇡', 'MAX', 'A/C'], 0.0045, w); for (const s of [-1, 1]) B.knob(s * 0.077, -0.087, 0.0215, { ring: 'chrome', h: 0.02 }); return B;
+    },
+    interior(k, spec) {
+      const F = far(spec), b = (x) => [smooth(0.085, 0.16, x) * (1 - smooth(0.565, 0.64, x)), 1.3 * Math.max(0, Math.min(Math.abs(x - 0.442), Math.abs(x - 0.272)) - 0.045) ** 1.35];
+      sweep(k, 'soft', 0.74, -0.74, b, [[F, 0.68], [F - 0.03, 0.885], [0.62, 0.925], [0.5, 0.945], [0.4, 0.942], [0.335, 0.924], [0.31, 0.9], [0.306, 0.875], [0.316, 0.855], [0.33, 0.848], [0.33, 0.82], [0.325, 0.78], [0.345, 0.72], [0.42, 0.62]], [[F, 0.68], [F - 0.03, 0.885], [0.62, 0.95], [0.46, 0.985], [0.27, 1.012], [0.222, 1.006], [0.212, 0.99], [0.224, 0.972], [0.34, 0.968], [0.345, 0.855], [0.285, 0.846], [0.268, 0.836], [0.276, 0.8], [0.4, 0.66]]);
+      const c = 0.355 / 1024; for (const px of [266, 758]) { const at = (z) => [0.357 - (px - 512) * c, 0.922, z]; k.add('piano', new THREE.CylinderGeometry(0.0675, 0.062, 0.075, 56, 1, true).rotateX(PI / 2), { at: at(0.29) }); k.add('chrome', new THREE.TorusGeometry(0.0672, 0.0019, 8, 56), { at: at(0.2525) }); } // cele două tuburi adânci ale ceasurilor
+      for (const s of [1, -1]) { const v = new Board(k, [s * 0.66, 0.88, 0.303], 0.02); if (!k) continue; k.add('piano', cyl(0.044, 0.016, 40), v.P.knob(0, 0, 0)); k.add('chrome', new THREE.TorusGeometry(0.044, 0.0032, 10, 44), v.P.put(0, 0, -0.008)); for (let i = -2; i <= 2; i++) v.add('rubber', box(2 * Math.sqrt(0.042 ** 2 - (i * 0.0145) ** 2) - 0.006, 0.0036, 0.013, 0.001, 1), 0, i * 0.0145, -0.01); v.add('gloss', cyl(0.009, 0.01, 20).rotateX(PI / 2), 0, 0, -0.016); }
+      k.add('decor', box(0.53, 0.03, 0.014, 0.005, 3), { at: [-0.435, 0.835, 0.32] }); k.add('soft2', box(0.5, 0.15, 0.035, 0.018, 4), { at: [-0.42, 0.737, 0.328], rot: [0.14, 0, 0] }); k.add('chrome', box(0.075, 0.016, 0.012, 0.006), { at: [-0.42, 0.79, 0.309], rot: [0.14, 0, 0] }); k.add('soft2', box(0.48, 0.15, 0.04, 0.016, 3), { at: [0.41, 0.72, 0.345], rot: [0.2, 0, 0] });
+      // cheia și butonul START/STOP, lângă volan
+      k.add('decor', cyl(0.0205, 0.012, 32), { at: [0.165, 0.79, 0.268], rot: [PI / 2, 0, 0] }); k.add('red', cyl(0.0165, 0.016, 32), { at: [0.165, 0.79, 0.265], rot: [PI / 2, 0, 0] });
+      const B = this.board(k); B.add('soft2', box(0.29, 0.3, 0.12, 0.024, 4), 0, -0.006, 0.08);
+      k.add('soft2', box(0.235, 0.1, 0.62, 0.03, 4), { at: [0, 0.4, 0.02] }); k.add('soft2', box(0.215, 0.18, 0.13, 0.03, 4), { at: [0, 0.52, 0.29], rot: [-0.5, 0, 0] }); k.add('decor', box(0.19, 0.012, 0.32, 0.012, 3), { at: [0, 0.449, 0.09], rot: [-0.03, 0, 0] }); boot(k, 0.12, 'piano', [0, 0.457, 0.1]); k.add('soft2', box(0.15, 0.13, 0.3, 0.04, 5), { at: [0, 0.48, -0.32] });
+    },
+    door: { insert: 'dark2', pull: 'decor', strip: 0.024, keys: 4 },
+    wheel(k) { // trei spițe subțiri, butuc rotund cu scudetto, taste pe spițe
+      rim(k, 0.018, true); web(k, 'soft2', [[0, 0.05], [0.045, 0.045], [0.1, 0.028], [0.172, 0.022], [0.176, 0.004], [0.172, -0.016], [0.11, -0.022], [0.062, -0.046], [0.036, -0.09], [0.026, -0.135], [0.03, -0.172], [0, -0.176]], 0.01, 0.006, -0.004); k.add('decor', slab([[-0.01, -0.166], [-0.013, -0.09], [0.013, -0.09], [0.01, -0.166]], 0.003, 0.002), { at: [0, 0, -0.012] });
+      k.add('soft', new THREE.LatheGeometry([[0.066, 0], [0.065, 0.012], [0.06, 0.02], [0.046, 0.026], [0, 0.029]].map(V2), 48), { at: [0, -0.004, -0.008], rot: [-PI / 2, 0, 0] }); roundel(k, 0.026, -0.0385, -0.004); for (const s of [-1, 1]) for (const [x, y] of [[-0.009, 0.006], [0.009, 0.006], [-0.009, -0.007], [0.009, -0.007]]) k.add('gloss', box(0.0155, 0.0105, 0.006, 0.003), { at: [s * 0.112 + x, 0.003 + y, -0.0125] });
+    },
+    knob(k, spec) { CARS.a4.knob(k, spec); },
   },
   r34: {
     own: true, // ceasurile și ecranul rămân cele din r34.js
