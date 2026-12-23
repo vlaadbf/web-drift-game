@@ -53,7 +53,7 @@ export const FLEET = {
     wheelbase: 2.762, zF: 1.381, zR: -1.381, trackF: 1.49, trackR: 1.49, wheelR: 0.318, drop: 0, ...modeled(V(0, 0.02, 0.18), [0.366, 0.877, 0.299, 0.35], [0.38, 1.16, -0.19], [0.385, 0.5, -0.14]),
     hood: V(0, 1.12, 0.8), hinge: V(0.82, 0, 0.74), handle: V(0.9, 0.82, -0.25), out: 0.08, hull: [0.88, 2.14, -2.38], exhaust: V(0.5, 0.29, -2.35),
     ws: { z: screen(1.818, -0.523, -0.527, -0.327, 0.002), x: [0.68, 0.53], y: [0.95, 1.31], bow: [0.04, 0.05] }, slim: [[0.2, 1], [0.6, 1], [0.85, 0.98], [1.1, 0.89], [1.3, 0.8]],
-    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.72, -0.36], arch: 1.381, plate: 'CT 90 BMW', plates: [[0.42, 2.16, 0, 0], [0.72, -2.3, 0, 1]], lamp: V(0.6, 0.64, 1.95), beam: 2.2, dial: { kmh: 260, step: 20, rpm: 7, red: 7 },
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.72, -0.36], arch: 1.381, plate: 'CV 29 GOE', plates: [[0.42, 2.16, 0, 0], [0.72, -2.3, 0, 1]], lamp: V(0.6, 0.64, 1.95), beam: 2.2, dial: { kmh: 260, step: 20, rpm: 7, red: 7 },
     look: {
       make: 'bmw', sill: 0.87, doors: 4, hump: [0.09, 0.63, 0.08], yaw: 0, screen: 'cowl', vents: 'rect', stack: ['vents', 'radio', 'clima'], seat: 0x141517, side: 0x111214, leather: true, stitch: 0x2c2d30, post: -0.52, rear: -0.08, decor: 0x6e7277,
       dials: { layout: 'e90', ring: '#9a9ea3', glow: '#ff7f2e', needle: 0xff4a18 }, wheel: { spokes: [[0.08, 0.036, 0.022], [PI - 0.08, 0.036, 0.022], [PI * 1.5, 0.04, 0.026, 'decor']], hub: [0.125, 0.115, 0.7], thick: 0.0175, keys: true },
@@ -113,7 +113,7 @@ export const FLEET = {
     wheelbase: 2.737, zF: 1.3685, zR: -1.3685, trackF: 1.54, trackR: 1.54, wheelR: 0.334, drop: 0, ...modeled(V(0, -0.01, 0.24), [0.366, 0.847, 0.359, 0.35], [0.38, 1.12, -0.13], [0.385, 0.47, -0.08]),
     hood: V(0, 1.05, 0.8), hinge: V(0.82, 0, 0.74), handle: V(0.9, 0.78, -0.45), out: 0.08, hull: [0.9, 2.2, -2.36], exhaust: V(0.5, 0.29, -2.35),
     ws: { z: screen(1.561, -0.02, -0.825, -0.203, -0.172), x: [0.69, 0.57], y: [0.88, 1.28], bow: [0.04, 0.05] }, slim: [[0.2, 1], [0.6, 1], [0.85, 0.98], [1.1, 0.87], [1.3, 0.78]],
-    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.72, -0.62], arch: 1.3685, plate: 'CT 92 AND', plates: [[0.43, 2.222, 0, 0], [0.69, -2.36, 0, 1]], badges: [[0.735, 1.99, -1.0], [0.795, -2.328, 0, 0.034]], lamp: V(0.6, 0.6, 1.95), beam: 2.2, dial: { kmh: 330, step: 30, rpm: 9, red: 8.3 },
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.72, -0.62], arch: 1.3685, plate: 'CT 23 NDY', plates: [[0.43, 2.222, 0, 0], [0.69, -2.36, 0, 1]], badges: [[0.735, 1.99, -1.0], [0.795, -2.328, 0, 0.034]], lamp: V(0.6, 0.6, 1.95), beam: 2.2, dial: { kmh: 330, step: 30, rpm: 9, red: 8.3 },
     look: {
       make: 'bmw', sill: 0.82, doors: 2, hump: [0.09, 0.61, 0.08], yaw: 0, screen: 'cowl', vents: 'rect', stack: ['vents', 'radio', 'clima'], seat: 0x141517, side: 0x111214, leather: true, stitch: 0x2c2d30, post: -0.62, rear: -0.08, decor: 0x26282b,
       dials: { layout: 'e90', ring: '#9a9ea3', glow: '#f2f4f6', needle: 0xff4a18 }, wheel: { spokes: [[0.08, 0.036, 0.022], [PI - 0.08, 0.036, 0.022], [PI * 1.5, 0.04, 0.026, 'decor']], hub: [0.12, 0.11, 0.75], thick: 0.0185, keys: true },
@@ -125,7 +125,7 @@ export const FLEET = {
     wheelbase: 2.81, zF: 1.4046, zR: -1.4046, trackF: 1.544, trackR: 1.58, wheelR: 0.34, drop: 0, ...modeled(V(0, 0.03, 0.16), [0.34, 0.908, 0.279, 0.35], [0.343, 1.18, -0.2], [0.343, 0.51, -0.14]),
     hood: V(0, 1.12, 0.85), hinge: V(0.83, 0, 0.72), handle: V(0.92, 0.84, -0.22), out: 0.09, hull: [0.89, 2.2, -2.42], exhaust: V(0.5, 0.3, -2.42),
     ws: { z: screen(2.001, -0.821, -0.367, -0.118, -0.192), x: [0.7, 0.58], y: [0.94, 1.38], bow: [0.04, 0.05] }, slim: [[0.2, 1.02], [0.6, 1.02], [0.85, 0.99], [1.1, 0.91], [1.3, 0.82]],
-    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.76, -0.36], arch: 1.4046, plate: 'CT 30 BMW', plates: [[0.45, 2.2, 0, 0], [0.75, -2.365, 0, 1]], badges: [[0.737, 2.113, -0.95], [0.925, -2.353, 0.12, 0.038]], lamp: V(0.62, 0.66, 2.0), beam: 2.2, dial: { kmh: 260, step: 20, rpm: 7, red: 7 },
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.76, -0.36], arch: 1.4046, plate: 'CT 11 VBF', plates: [[0.45, 2.2, 0, 0], [0.75, -2.365, 0, 1]], badges: [[0.737, 2.113, -0.95], [0.925, -2.353, 0.12, 0.038]], lamp: V(0.62, 0.66, 2.0), beam: 2.2, dial: { kmh: 260, step: 20, rpm: 7, red: 7 },
     look: {
       make: 'bmw', sill: 0.87, doors: 4, hump: [0.08, 0.63, 0.08], yaw: 0.12, screen: 'float', vents: 'rect', stack: ['vents', 'radio', 'clima'], seat: 0x161719, side: 0x111214, leather: true, stitch: 0xb01818, post: -0.52, rear: -0.08, decor: 0x0c0d0e,
       dials: { layout: 'bmw', ring: '#c23028', glow: '#f2f4f6', needle: 0xff3a20 }, wheel: { spokes: [[0.06, 0.034, 0.022], [PI - 0.06, 0.034, 0.022], [PI * 1.5, 0.042, 0.03, 'decor']], hub: [0.122, 0.11, 0.7], thick: 0.0185, keys: true, stitch: true },
