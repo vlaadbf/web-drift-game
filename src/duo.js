@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { CARS, createCar } from './car.js';
 import { Hands, Human, placePose } from './human.js';
 import { Sound } from './audio.js';
-import { simplify } from './life.js';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, ang = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), mix = (a, b, k) => a + (b - a) * k;
@@ -11,6 +10,19 @@ const round = (x) => Math.round(x * 1000) / 1000, ENGINE = ['off', 'crank', 'run
 // pozițiile din pachet; cele din LERP se amestecă între două pachete, restul se iau ca atare
 const KEYS = ['t', 'mode', 'x', 'z', 'h', 'wx', 'wz', 'steer', 'wf', 'wr', 'heave', 'pitch', 'roll', 'engine', 'rpm', 'gear', 'throttle', 'brake', 'hand', 'lights', 'ign', 'load', 's0', 's1', 's2', 's3', 'px', 'pz', 'yaw', 'pv', 'seq', 'beta', 'boost'];
 const LERP = ['steer', 'wf', 'wr', 'heave', 'pitch', 'roll', 'rpm', 'throttle', 'brake', 'hand', 'load', 'px', 'pz', 'pv', 'seq', 'beta', 'boost'];
+
+/** Unește vârfurile apropiate care privesc în aceeași direcție: mașina văzută de departe are de câteva ori mai puține triunghiuri. */
+function simplify(g, cell) {
+  const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, map = new Map(), P = [], N = [], U = [], C = [], id = new Uint32Array(p.count), I = [];
+  for (let i = 0; i < p.count; i++) {
+    const k = [Math.round(p.getX(i) / cell), Math.round(p.getY(i) / cell), Math.round(p.getZ(i) / cell), Math.round(n.getX(i) * 1.3), Math.round(n.getY(i) * 1.3), Math.round(n.getZ(i) * 1.3)].join(); let j = map.get(k);
+    if (j === undefined) { j = C.length; map.set(k, j); C.push(0); P.push(0, 0, 0); N.push(0, 0, 0); U.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0); }
+    C[j]++; P[j * 3] += p.getX(i); P[j * 3 + 1] += p.getY(i); P[j * 3 + 2] += p.getZ(i); N[j * 3] += n.getX(i); N[j * 3 + 1] += n.getY(i); N[j * 3 + 2] += n.getZ(i); id[i] = j;
+  }
+  C.forEach((c, j) => { for (let k = 0; k < 3; k++) P[j * 3 + k] /= c; const l = Math.hypot(N[j * 3], N[j * 3 + 1], N[j * 3 + 2]) || 1; for (let k = 0; k < 3; k++) N[j * 3 + k] /= l; });
+  const x = g.index, c = x ? x.count : p.count, seen = new Set(); for (let i = 0; i < c; i += 3) { const a = id[x ? x.getX(i) : i], b = id[x ? x.getX(i + 1) : i + 1], d = id[x ? x.getX(i + 2) : i + 2]; if (a === b || b === d || a === d) continue; const k = [a, b, d].sort((q, w) => q - w).join(); if (seen.has(k)) continue; seen.add(k); I.push(a, b, d); }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); o.setIndex(I); return o;
+}
 
 /** Starea mea, împachetată pentru trimis. */
 export function pack(p, me, { mode, seq, lights, still }) {

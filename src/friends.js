@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Mate, pack } from './duo.js';
 import { MAX, newSecret, Room } from './net.js';
+import { TITLE } from './story.js';
 
 const $ = (s) => document.querySelector(s), clamp = THREE.MathUtils.clamp, SCENES = /^(zi|noapte)$/, COLORS = ['#ffc24a', '#4ac3ff', '#7be06c', '#ff8ad1', '#c79bff'];
 const keep = (v) => { try { v ? sessionStorage.setItem('drift-duo', JSON.stringify(v)) : sessionStorage.removeItem('drift-duo'); } catch { /* mod privat */ } };
@@ -26,7 +27,7 @@ export function* spotsNear(SPAWN, wallD) {
   const [x, z, h] = SPAWN.car, s = Math.sin(h), k = Math.cos(h);
   for (const [l, f] of [[-4.2, 0], [4.8, 0], [0, 6.5], [0, -6.5], [-4.2, 6.5], [4.8, 6.5], [-4.2, -6.5], [4.8, -6.5], [-8.4, 0], [9.4, 0], [0, 13], [0, -13]]) {
     const dx = l * k + f * s, dz = f * k - l * s, free = [[1, 2.3], [-1, 2.3], [1, -2.3], [-1, -2.3], [0, 0], [2, -0.5]].every(([a, b]) => wallD(x + dx + a * k + b * s, z + dz - a * s + b * k) < -0.2);
-    if (free) yield { car: [x + dx, z + dz, h], player: [x + dx + 1.9 * k - 1.6 * s, z + dz - 1.9 * s - 1.6 * k, h - 0.9] };
+    if (free && Math.hypot(x + dx - SPAWN.player[0], z + dz - SPAWN.player[1]) > 3.2) yield { car: [x + dx, z + dz, h], player: [x + dx + 1.9 * k - 1.6 * s, z + dz - 1.9 * s - 1.6 * k, h - 0.9] };
   }
 }
 
@@ -81,21 +82,27 @@ export function createFriends(E) {
   function mute(m) { for (const e of ears) if (e.of === m) { e.of = null; e.s.setMuted(true); } }
   /** Cine vine prin link pornește pe un loc liber. Dacă doi au nimerit același loc, se mută cel cu identificatorul mai mare. */
   function settle(dt) {
-    if (G.started || MAP.strip) { placed = true; return; } const hit = (x, z, m) => Math.hypot(x - m.s.x, z - m.s.z) < 3.6, on = seen().filter((m) => hit(phys.x, phys.z, m)); if (!on.length) { overlapT = 0; return; }
+    if (G.started || MAP.strip) { placed = true; return; } const hit = (x, z, m) => Math.hypot(x - m.s.x, z - m.s.z) < 3.6 || m.mode === 0 && Math.hypot(x - m.s.px, z - m.s.pz) < 2.6, on = seen().filter((m) => hit(phys.x, phys.z, m)); if (!on.length) { overlapT = 0; return; }
     if ((overlapT += dt) < (on.some((m) => m.id < duo.id) ? 0.2 : 2.5)) return; overlapT = 0; for (const p of spotsNear(E.SPAWN, E.wallD)) if (!seen().some((m) => hit(p.car[0], p.car[1], m))) { E.warp(p); return; }
   }
 
   /* ---------- numele ---------- */
   function tag(color) { const el = document.createElement('div'); el.className = 'tag'; el.style.color = color; el.hidden = true; $('#tags').append(el); return el; }
-  const mine = tag('#fff');
+  const mine = tag('#fff'), shown = [];
   function put(el, x, y, z, text, far) {
     at.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); const back = at.z > -0.1, side = at.x; if (back) { if (!far) { el.hidden = true; return; } at.z = -0.1; } at.applyMatrix4(camera.projectionMatrix);
-    const u = back ? Math.sign(side || 1) : clamp(at.x, -1, 1), v = back ? 0 : clamp(at.y, -0.3, 0.6); el.hidden = false; el.style.transform = `translate(${((u * 0.42 + 0.5) * (Math.abs(u) === 1 ? 1 : 0) + (u * 0.5 + 0.5) * (Math.abs(u) === 1 ? 0 : 1)) * innerWidth}px, ${(0.5 - v / 2) * innerHeight}px) translate(-50%, -100%)`; if (el.textContent !== text) el.textContent = text;
+    // cine e în afara ecranului are numele lipit de margine, sub harta mică
+    const off = back || Math.abs(at.x) > 0.86, x = (off ? Math.sign(side || 1) * 0.43 : at.x / 2) * innerWidth + innerWidth / 2, h = (0.5 - (back ? 0 : clamp(at.y, -0.3, 0.6)) / 2) * innerHeight;
+    if (el.textContent !== text) { el.textContent = text; el.wide = 0; } el.hidden = false; el.wide ||= el.offsetWidth; shown.push({ el, x, y: off ? Math.max(h, innerHeight * 0.46) : h });
+  }
+  /** Numele care s-ar suprapune se așază unul deasupra altuia. */
+  function stack() {
+    shown.sort((a, b) => b.y - a.y); shown.forEach((q, i) => { for (let j = 0; j < i; j++) { const o = shown[j]; if (Math.abs(q.x - o.x) < (q.el.wide + o.el.wide) / 2 && Math.abs(q.y - o.y) < 19) { q.y = o.y - 19; j = -1; } } q.el.style.transform = `translate(${q.x}px, ${q.y}px) translate(-50%, -100%)`; }); shown.length = 0;
   }
   function labels() {
     const show = G.mode !== 'menu'; camera.updateMatrixWorld();
     for (const m of all()) { if (!show || !m.visible) { m.tag.hidden = true; continue; } const foot = m.mode === 0, x = foot ? m.s.px : m.s.x, z = foot ? m.s.pz : m.s.z, d = Math.hypot(camera.position.x - x, camera.position.z - z); put(m.tag, x, land(x, z) + (foot ? 1.98 : 1.6), z, d < 20 ? m.name : `${m.name} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'}`, true); }
-    if (show && opt.name && G.mode === 'foot') put(mine, me.x, land(me.x, me.z) + 1.98, me.z, opt.name, false); else mine.hidden = true;
+    if (show && opt.name && G.mode === 'foot') put(mine, me.x, land(me.x, me.z) + 1.98, me.z, opt.name, false); else mine.hidden = true; stack();
   }
 
   /* ---------- meniul: numele și invitația, care deschide direct lista de aplicații a telefonului ---------- */
@@ -116,7 +123,7 @@ export function createFriends(E) {
     if (!opt.name) { asking = true; ui(); ask.focus(); note('Scrie întâi numele tău, apoi trimite linkul'); return; }
     if (!duo) { opt.room ||= newSecret(); save(); duo = { secret: opt.room, id: newSecret(), host: true, rev: 0 }; keep(duo); placed = true; }
     asking = false; const url = `${location.origin}${location.pathname}#${new URLSearchParams({ doi: duo.secret, harta: opt.map, vreme: opt.scene })}`; join(); ui();
-    try { if (input.touch && navigator.share) await navigator.share({ title: document.title, text: 'Hai la drift cu mine', url }); else { await navigator.clipboard.writeText(url); copied = true; } } catch (e) { if (e.name !== 'AbortError') prompt('Trimite linkul acesta prietenilor:', url); } ui();
+    try { if (input.touch && navigator.share) await navigator.share({ title: TITLE, text: `Hai la o cursă în ${TITLE}`, url }); else { await navigator.clipboard.writeText(url); copied = true; } } catch (e) { if (e.name !== 'AbortError') prompt('Trimite linkul acesta prietenilor:', url); } ui();
   };
   $('#duoend').onclick = () => { room?.close(); room = null; for (const m of all()) drop(m); mates.clear(); duo = null; copied = false; keep(null); pair(); if (E.drag()) E.drag().versus(null, G.started); ui(); };
   addEventListener('pagehide', () => room?.send('bye'));
