@@ -18,6 +18,7 @@ import { Mate, pack } from './duo.js';
 import { newSecret, Room } from './net.js';
 import { lerp, smooth } from './geo.js';
 import { createDrag } from './drag.js';
+import { raceDecor } from './strip.js';
 
 const $ = (s) => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -36,7 +37,7 @@ let duo = kept('drift-duo'); // { secret, id, host, rev }: rev crește când unu
 { const q = new URLSearchParams(location.hash.slice(1)), secret = q.get('doi');
   if (/^[0-9a-f]{20}$/.test(secret || '')) { if (duo?.secret !== secret) { duo = { secret, id: newSecret(), host: secret === opt.room, rev: -1 }; if (MAPS[q.get('harta')]) opt.map = q.get('harta'); if (/^(zi|noapte)$/.test(q.get('vreme'))) opt.scene = q.get('vreme'); keep('drift-duo', duo); } history.replaceState(null, '', location.pathname + location.search); } }
 document.body.classList.toggle('night', opt.scene === 'noapte');
-const builtScene = opt.scene, NIGHT = opt.scene === 'noapte'; if (!MAPS[opt.map]) opt.map = 'arena'; if (!CARS[opt.car]) opt.car = 'm3';
+const builtScene = opt.scene, NIGHT = opt.scene === 'noapte'; if (opt.map === 'drag') opt.map = 'industriala'; /* numele vechi, din salvări */ if (!MAPS[opt.map]) opt.map = 'arena'; if (!CARS[opt.car]) opt.car = 'm3';
 const paintKey = () => opt.car === 'r34' ? 'paintR34' : 'paint'; let CAR = CARS[opt.car]; // dimensiunile mașinii conduse
 const builtMap = opt.map, MAP = MAPS[builtMap], SPAWN = MAP.spawn;
 
@@ -53,10 +54,10 @@ if (MAP.city && !NIGHT) scene.fog.density = 0.0034;
 await progress('Se construiește mașina…', 12);
 await progress('Se așterne asfaltul…', 38);
 const carFiles = {}, files = (id) => carFiles[id] ||= loadCar(Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()), id).catch((e) => { delete carFiles[id]; throw e; }); // fiecare model se descarcă o singură dată
-let photos, body3d, car, kit, plan; try { const an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); const got = await Promise.all([loadAssets(an, NIGHT), loadHuman(an), files(opt.car), MAP.city ? loadCity() : null]); [photos, body3d] = got; plan = got[3]; car = createCar(kit = got[2]); scene.add(car.root); } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
+let photos, body3d, car, kit, plan; try { const an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); const got = await Promise.all([loadAssets(an, NIGHT), loadHuman(an), files(opt.car), MAP.city ? loadCity(MAP.data) : null]); [photos, body3d] = got; plan = got[3]; car = createCar(kit = got[2]); scene.add(car.root); } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
 scene.environment = environment(renderer, photos, NIGHT, 512); scene.environmentIntensity = 1;
 if (MAP.city) await progress('Se ridică orașul…', 55);
-const world = MAP.city ? createCity(renderer, Q, photos, NIGHT, MAP, plan) : createWorld(renderer, Q, photos, NIGHT, MAP); scene.add(world.group); if (MAP.city) world.stream(SPAWN.car[0], SPAWN.car[1], 1e5); const WALL = world.wall, land = world.height;
+const world = MAP.city ? createCity(renderer, Q, photos, NIGHT, MAP, plan) : createWorld(renderer, Q, photos, NIGHT, MAP); scene.add(world.group); if (MAP.city) world.stream(SPAWN.car[0], SPAWN.car[1], 1e5); if (MAP.strip) raceDecor({ world, scene, map: MAP, night: NIGHT }); const WALL = world.wall, land = world.height;
 await progress('Se echipează pilotul…', 74);
 const human = new Human(body3d), smoke = new Smoke(Q.smoke, SUN), skids = new Skids(Q.skids, land), sound = new Sound(); scene.add(smoke.mesh, skids.mesh);
 await progress('Vin spectatorii…', 82); const life = MAP.city ? createTraffic({ renderer, scene, world, human, night: NIGHT, Q }) : createLife({ renderer, scene, world, human, car, night: NIGHT, map: MAP, Q });
@@ -300,7 +301,7 @@ const lookAt = (p, t) => { if (MAP.city && G.mode !== 'menu') p.lerpVectors(t, p
 function cameras(dt) {
   const l = input.takeLook(); let fov = 55, near = 0.12; if (l.x || l.y) G.lookIdle = 0; else G.lookIdle += dt;
   const sp = phys.speed, port = camera.aspect < 1;
-  if (G.mode === 'menu') { const a = drag && !NIGHT ? phys.h - 0.75 + Math.sin(G.t * 0.17) * 0.4 : NIGHT ? phys.h + PI + 0.62 + Math.sin(G.t * 0.17) * 0.5 : phys.h + 0.75 + G.t * 0.09, /* noaptea, din spate: farurile bat înainte și stopurile luminează zăpada */ r = port ? 8.5 : 6.1; const c = V(phys.x, tilt.y, phys.z); lookAt(c.clone().add(V(Math.sin(a) * r, 1.25 + Math.sin(G.t * 0.13) * 0.35, Math.cos(a) * r)), c.add(V(0, port ? -0.6 : 0.12, 0))); fov = 42; }
+  if (G.mode === 'menu') { const a = drag ? phys.h + (NIGHT ? PI - 0.38 : 0.38) + Math.sin(G.t * 0.17) * 0.16 : /* la curse, camera rămâne deasupra drumului */ NIGHT ? phys.h + PI + 0.62 + Math.sin(G.t * 0.17) * 0.5 : phys.h + 0.75 + G.t * 0.09, /* noaptea, din spate: farurile bat înainte și stopurile luminează zăpada */ r = port ? 8.5 : 6.1; const c = V(phys.x, tilt.y, phys.z); lookAt(c.clone().add(V(Math.sin(a) * r, 1.25 + Math.sin(G.t * 0.13) * 0.35, Math.cos(a) * r)), c.add(V(0, port ? -0.6 : 0.12, 0))); fov = 42; }
   else if (G.mode === 'foot') { G.camYaw -= l.x; G.camPitch = clamp(G.camPitch + l.y, -0.12, 1.1); const d = 3.3, h = V(me.x, 1.5 + land(me.x, me.z), me.z), o = V(-Math.sin(G.camYaw) * Math.cos(G.camPitch), Math.sin(G.camPitch), -Math.cos(G.camYaw) * Math.cos(G.camPitch)); const side = V(-Math.cos(G.camYaw), 0, Math.sin(G.camYaw)).multiplyScalar(0.38); const p = h.clone().add(side).addScaledVector(o, d); p.y = Math.max(0.25 + land(p.x, p.z), p.y); lookAt(p, h.add(side)); fov = 55; }
   else if (G.mode === 'enter') { const [x, z] = toWorld(4.1, -2.5), [tx, tz] = toWorld(0.7, -0.15); lookAt(V(x, 1.75 + Math.max(tilt.y, land(x, z)), z), V(tx, 0.85 + tilt.y, tz)); fov = 42; }
   else {
@@ -403,7 +404,7 @@ function advance(dt) {
   if (G.mode !== 'menu') { drive(dt, cc); if (drag) drag.after(dt); const fx = effects(dt); roadFeel(dt, fx); if (G.mode === 'drive' && !drag) scoring(dt); syncCar(dt, cc); cameras(dt); sound.update(phys, fx); } else { syncCar(0, idle); cameras(dt); }
   if (MAP.city) { const c = G.mode === 'foot' ? me : phys; world.stream(c.x, c.z); }
   if (room) together(dt);
-  world.updateCones(G.mode === 'menu' ? 0 : dt); life.update(dt, { foot: G.mode === 'foot' ? me : null, score: score.cur * score.mult, x: phys.x, z: phys.z, h: phys.h, on: car.lights }); world.sky.position.copy(camera.position); smoke.update(dt, camera.position); if (msgT > 0 && (msgT -= dt) <= 0) $('#msg').classList.remove('on'); if (G.mode !== 'menu') hud();
+  world.updateCones(G.mode === 'menu' ? 0 : dt); life.update(dt, { frozen: !!MAP.strip, foot: G.mode === 'foot' ? me : null, score: score.cur * score.mult, x: phys.x, z: phys.z, h: phys.h, on: car.lights }); world.sky.position.copy(camera.position); smoke.update(dt, camera.position); if (msgT > 0 && (msgT -= dt) <= 0) $('#msg').classList.remove('on'); if (G.mode !== 'menu') hud();
   if (NIGHT) { nightLights(dt); if (G.mode === 'foot' && (G.breath = (G.breath || 2) - dt) < 0) { G.breath = me.v > 3 ? 1.3 : 3; const s = Math.sin(me.yaw), k = Math.cos(me.yaw); for (let i = 0; i < 6; i++) smoke.emit(me.x + s * 0.2, 1.6 + land(me.x, me.z), me.z + k * 0.2, s * (0.5 + Math.random() * 0.4), 0.05, k * (0.5 + Math.random() * 0.4), { size: 0.03, grow: 0.28, life: 1.1, alpha: 0.12 }); } }
   // umbra urmărește personajul / mașina, aliniată la pixelii hărții de umbre ca să nu tremure
   const fx = G.mode === 'foot' ? me : phys, tx = Q.area * 2 / Q.shadow, sx = V().crossVectors(UP, SUN).normalize(), sy = V().crossVectors(SUN, sx), ahead = G.mode === 'foot' ? G.camYaw : chase.yaw, p = V(fx.x + Math.sin(ahead) * Q.area * 0.45, land(fx.x, fx.z), fx.z + Math.cos(ahead) * Q.area * 0.45), a = p.dot(sx), b = p.dot(sy);

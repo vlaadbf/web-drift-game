@@ -4,7 +4,6 @@ import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { lerp, smooth, sweepPlan, Kit } from './geo.js';
 import { MAPS } from './maps.js';
 import { japanDecor } from './japan.js';
-import { inStands, stripDecor } from './strip.js';
 import { bannerTexture, canvasTexture, rng, NOISE, NOISE_GLSL } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
@@ -180,6 +179,9 @@ export const NIGHT_SNOW = `
       vec3 grs = vec3(.80,.83,.88)*(.82+lump*.16)*(.5+s*.5), asp = mix(packed, vec3(.10,.105,.115)*(.6+a1.r*.7), bare*.8);
       grs += step(.9965,hh(floor(wp*90.)))*.8/(1.+vViewPosition.z*.15); gWet = max(rut*.55, bare);`;
 
+/** Drum de cursă: aceeași noapte cu zăpadă, dar carosabilul e curățat. */
+export const CLEARED = NIGHT_SNOW.replace('*gAsp;\n      vec3 packed', '*gAsp; bare = max(bare, smoothstep(-1.1,-2.6,fd.g+(nn(wp*.6)-.5)*1.6)*(.86+.14*s1)*gAsp);\n      vec3 packed');
+
 const dayGround = (map) => `
       float big = nn(wp*.07)*.6+nn(wp*.31)*.4, mid = nn(wp*1.7), aa = fwidth(fd.r)+.015;
       float edgeN = (mid-.5)*.22+(nn(wp*7.)-.5)*.12;
@@ -334,7 +336,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
       #define nn vn`)
       .replace('#include <map_fragment>', `
       vec4 fd = texture2D(tField, (wp - vec2(${(X0 - 0.5).toFixed(1)}, ${(Z0 - 0.5).toFixed(1)})) / vec2(${NX}., ${NZ}.));
-      ${night ? map.strip ? NIGHT_SNOW.replace('*gAsp;\n      vec3 packed', '*gAsp; bare = max(bare, smoothstep(-1.1,-2.6,fd.g+(nn(wp*.6)-.5)*1.6)*(.86+.14*s1)*gAsp);\n      vec3 packed') : NIGHT_SNOW : dayGround(map)}
+      ${night ? NIGHT_SNOW : dayGround(map)}
       ${map.data ? `{ float o = smoothstep(.4,-.4,fd.a+(mid-.5)*.6)*(1.-gAsp); grs = mix(grs, ${night ? 'grs*.86' : 'vec3(.1,.099,.096)*(.5+a1.r*.9)'}, o); }` : ''}
       diffuseColor.rgb = mix(grs, asp, gAsp);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(1., mix(${night ? '.8,.3' : '.88,.64'},gWet)-a1.r*.06, gAsp);`)
@@ -379,7 +381,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   const kerbM = S({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }); if (night) snowOn(kerbM, 0.72); const kerb = new THREE.Mesh(drape(kg), kerbM); kerb.receiveShadow = true; scene.add(kerb);
 
   /* parapet, stâlpi, anvelope, bannere */
-  const loops = contours(F.wall, WALL + 0.12), PADDOCK = map.pad, inBuilding = (x, z) => !land && !map.strip && z < PADDOCK.z - 20 && Math.abs(x - PADDOCK.x) < 34;
+  const loops = contours(F.wall, WALL + 0.12), PADDOCK = map.pad, inBuilding = (x, z) => !land && z < PADDOCK.z - 20 && Math.abs(x - PADDOCK.x) < 34;
   const rails = [], posts = [], tyres = [], banners = [];
   for (let L of loops) {
     const mid = L[0], nx = L[1][0] - mid[0], nz = L[1][1] - mid[1]; // „în afară” pentru sweepPlan = (tz, -tx)
@@ -422,7 +424,6 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   /* boxe, containere, portal, tribună */
   const k = new Kit(M), B = (w, h, d) => new THREE.BoxGeometry(w, h, d), bz = PADDOCK.z - PADDOCK.hz - WALL - 5, bx = PADDOCK.x;
   if (land) japanDecor({ k, S, M, scene, map, F, height, wallS, inst, night, land });
-  else if (map.strip) stripDecor({ k, M, scene, map, night });
   else {
   k.add('wall', B(66, 0.9, 10), { at: [bx, 4.55, bz] }).add('wall', B(66, 5, 0.3), { at: [bx, 2.5, bz - 4.9] }).add('roof', B(67.5, 0.22, 12.4), { at: [bx, 5.1, bz + 0.8] }).add('concrete', B(66, 0.06, 10), { at: [bx, 0.03, bz] });
   k.add('red', B(66.1, 0.3, 0.06), { at: [bx, 4.25, bz + 5.02] });
@@ -445,7 +446,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   // lămpile aprinse: halou în ceață; luminile reale (puține) le mută bucla jocului la cele mai apropiate
   const lamps = [];
   if (night) {
-    poles.forEach(([x, z, r]) => lamps.push(V(x + Math.sin(r) * 1.7, height(x, z) + 10.75, z + Math.cos(r) * 1.7))); if (!land && !map.strip) for (const x of [-60, -12]) { const l = V(x, 5.6, bz + 7); l.low = true; lamps.push(l); }
+    poles.forEach(([x, z, r]) => lamps.push(V(x + Math.sin(r) * 1.7, height(x, z) + 10.75, z + Math.cos(r) * 1.7))); if (!land) for (const x of [-60, -12]) { const l = V(x, 5.6, bz + 7); l.low = true; lamps.push(l); }
     const P = new THREE.Points(new THREE.BufferGeometry().setFromPoints(lamps), lampGlow()); P.frustumCulled = false; P.renderOrder = 6; scene.add(P); lamps.points = P;
   }
 
@@ -454,7 +455,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   const near = { oak: [], pine: [] }, far = { oak: [], pine: [] };
   for (let i = 0; i < 26000; i++) {
     const x = (rand() - 0.5) * 760, z = (rand() - 0.5) * 700, out = Math.abs(x) > OX || Math.abs(z) > OZ, d = out ? 99 : sdf(x, z);
-    if (land ? (!out && wallS(x, z) < WALL + 2.5) || land.built(x, z, 2.2) || land.paved(x, z) < 2.5 : d < WALL + 3.5 || (map.strip && inStands(map, x, z, 5)) || (Math.abs(x - bx) < 40 && z < bz + 8 && z > bz - 12) || (Math.abs(x - 22) < 21 && Math.abs(z + 46) < 9)) continue;
+    if (land ? (!out && wallS(x, z) < WALL + 2.5) || land.built(x, z, 2.2) || land.paved(x, z) < 2.5 : d < WALL + 3.5 || (Math.abs(x - bx) < 40 && z < bz + 8 && z > bz - 12) || (Math.abs(x - 22) < 21 && Math.abs(z + 46) < 9)) continue;
     const kind = vnoise(x * 0.018, z * 0.018 + 7) + (rand() - 0.5) * 0.35 > (land ? 0.3 : 0.47) ? 'pine' : 'oak', it = [x, height(x, z) - 0.15, z, rand() * 6.28, 0.75 + rand() * 0.75];
     const dens = vnoise(x * 0.03 + 9, z * 0.03) + (land ? 0.22 : 0);
     if (d < 34) { if (near.oak.length + near.pine.length < quality.trees * (land ? 0.8 : 1) && dens > 0.42 && rand() < 0.55) near[kind].push(it); } else if (far.oak.length + far.pine.length < quality.farTrees && dens > 0.4 + (d < 60 ? 0.12 : 0)) far[kind].push(it);
@@ -477,7 +478,7 @@ export function createWorld(renderer, quality, T, night = false, map = MAPS.aren
   /* conuri care se pot lovi */
   const coneG = mergeGeometries([new THREE.CylinderGeometry(0.03, 0.14, 0.52, 16, 4).translate(0, 0.28, 0).toNonIndexed(), B(0.38, 0.04, 0.38).translate(0, 0.02, 0).toNonIndexed()]);
   { const p = coneG.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, w = y > 0.27 && y < 0.42; for (let j = 0; j < 3; j++) c.set(w ? [0.85, 0.85, 0.82] : [0.86, 0.16, 0.02], (i + j) * 3); } coneG.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-  const cones = []; if (land) for (let i = 0; i < 5; i++) cones.push([-46 + i * 2.2, 6.6 + i * 1.1]); else if (map.strip) for (let i = 0; i < 8; i++) cones.push([-344 + (i >> 1) * 6, i % 2 ? 9 : -9]); else for (const [cx, cz, n, r] of [[14, -96, 8, 5.5]]) for (let i = 0; i < n; i++) cones.push([cx + Math.cos(i / n * 2 * PI) * r, cz + Math.sin(i / n * 2 * PI) * r]); if (!land && !map.strip) for (let i = 0; i < 6; i++) cones.push([-72 + i * 5, -88 + (i % 2) * 3]);
+  const cones = []; if (land) for (let i = 0; i < 5; i++) cones.push([-46 + i * 2.2, 6.6 + i * 1.1]); else for (const [cx, cz, n, r] of [[14, -96, 8, 5.5]]) for (let i = 0; i < n; i++) cones.push([cx + Math.cos(i / n * 2 * PI) * r, cz + Math.sin(i / n * 2 * PI) * r]); if (!land) for (let i = 0; i < 6; i++) cones.push([-72 + i * 5, -88 + (i % 2) * 3]);
   const coneMesh = new THREE.InstancedMesh(coneG, S({ vertexColors: true, roughness: 0.6 }), cones.length); coneMesh.castShadow = coneMesh.receiveShadow = true; coneMesh.frustumCulled = false; scene.add(coneMesh);
   const C = cones.map(([x, z]) => ({ x0: x, z0: z })), co = new THREE.Object3D();
   const resetCones = () => C.forEach((c) => Object.assign(c, { x: c.x0, z: c.z0, y: 0, vx: 0, vy: 0, vz: 0, tilt: 0, vt: 0, dir: 0, moved: true })); resetCones();

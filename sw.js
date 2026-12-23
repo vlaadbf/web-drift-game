@@ -1,8 +1,8 @@
 // Ține jocul în memorie ca să pornească și fără internet; versiunile noi se iau din rețea când există conexiune.
-const CACHE = 'drift-e30-v15';
+const CACHE = 'drift-e30-v16';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'vendor/three.module.min.js',
   ...['sky.jpg', 'asphalt.jpg', 'asphalt_n.jpg', 'grass.jpg', 'dirt.jpg', 'bark_oak.jpg', 'bark_pine.jpg', 'leaves.webp', 'fir.webp', 'blades.webp', 'snow.jpg', 'snow_n.webp', 'pack_n.jpg'].map((f) => `assets/${f}`),
-  'assets/ui/arena.webp', 'assets/ui/ebisu.webp', 'assets/ui/constanta.webp', 'assets/city/constanta.json', 'assets/sound/motor.mp3',
+  'assets/ui/arena.webp', 'assets/ui/ebisu.webp', 'assets/ui/constanta.webp', 'assets/city/constanta.json', ...['industriala', 'topraisar', 'agigea', 'mamaia'].map((f) => `assets/city/${f}.json`), 'assets/sound/motor.mp3',
   ...['human.bin', 'skin.webp', 'jacket.webp', 'jacket_n.webp', 'shoes.webp', 'hair.webp', 'eyes.webp', 'brows.webp', 'lashes.webp'].map((f) => `assets/human/${f}`),
   ...['car.bin', ...['paint_ao', 'lens', 'lens_n', 'tail_e', 'lamp', 'emblems', 'rim', 'rim_n', 'rim_orm', 'tire', 'tire_n', 'brake', 'brake_n', 'caliper'].map((f) => f + '.webp')].map((f) => `assets/car/${f}`),
   ...['car.bin', ...['mesh', 'tail', 'lens', 'lens_n', 'emblems', 'tire'].map((f) => f + '.webp')].map((f) => `assets/r34/${f}`),

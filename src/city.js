@@ -5,13 +5,13 @@ import { Kit, lerp } from './geo.js';
 import { facadeMaterial, LAYER as L } from './facades.js';
 import { landmark } from './landmarks.js';
 import { canvasTexture, NOISE, NOISE_GLSL, rng } from './textures.js';
-import { lampGlow, NIGHT_SNOW, nightSky, skyMaterial, snowOn, SUN, treeKit, WIND } from './world.js';
+import { CLEARED, lampGlow, NIGHT_SNOW, nightSky, skyMaterial, snowOn, SUN, treeKit, WIND } from './world.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const CH = 128, FN = 131, IN = 262, PAD = 1; // pătratul de oraș; câmpul de distanțe la 1 m; imaginea suprafețelor la 0,5 m
 const CELL = 16;
 
-export async function loadCity() { const r = await fetch(new URL('../assets/city/constanta.json', import.meta.url)); if (!r.ok) throw new Error('Harta lipsește'); return r.json(); }
+export async function loadCity(name = 'constanta') { const r = await fetch(new URL(`../assets/city/${name}.json`, import.meta.url)); if (!r.ok) throw new Error('Harta lipsește'); return r.json(); }
 
 const pairs = (a) => { const o = new Array(a.length / 2); for (let i = 0; i < o.length; i++) o[i] = [a[i * 2] / 10, a[i * 2 + 1] / 10]; return o; };
 const bounds = (P) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, z] of P) { if (x < a) a = x; if (x > b) b = x; if (z < c) c = z; if (z > d) d = z; } return [a, b, c, d]; };
@@ -34,7 +34,7 @@ const PASTEL = [[238, 226, 196], [236, 214, 170], [226, 205, 180], [240, 238, 23
 const SIGNS = ['FARMACIE', 'COVRIGI', 'CAFEA', 'PÂINE CALDĂ', 'FLORI', 'SHAORMA', 'COAFOR', 'MAGAZIN MIXT', 'PIZZA', 'OPTICĂ', 'PENSIUNE', 'PESCĂRIE', 'LIBRĂRIE', 'GELATO', 'BIJUTERIE', 'PATISERIE'];
 
 export function createCity(renderer, Q, T, night, map, D) {
-  const group = new THREE.Group(), [HX, HZ] = D.half, NCX = HX * 2 / CH, NCZ = HZ * 2 / CH, S = (o) => new THREE.MeshStandardMaterial(o), RANGE = night ? 250 : Q.lod ? 420 : 500, NEAR = night ? 170 : Q.lod ? 175 : 210;
+  const group = new THREE.Group(), [HX, HZ] = D.half, SEA = D.level ?? 0, /* înălțimea mării; la curse, zero e asfaltul */ NCX = HX * 2 / CH, NCZ = HZ * 2 / CH, S = (o) => new THREE.MeshStandardMaterial(o), RANGE = night ? 250 : Q.lod ? 420 : 500, NEAR = night ? 170 : Q.lod ? 175 : 210;
 
   /* ---------- relief: mașina calcă exact pe triunghiurile desenate ---------- */
   const { step: ST, nx, nz, h: DH } = D.dem;
@@ -102,8 +102,8 @@ export function createCity(renderer, Q, T, night, map, D) {
         #define nn vn
         #define wp wq.xz`)
         .replace('#include <map_fragment>', `
-        vec4 fq = texture2D(tField, (wp-org+${(PAD + 0.5).toFixed(1)})/${FN}.), inf = texture2D(tInfo, (wp-org+${PAD.toFixed(1)})/${FN}.); if(fq.g>0. && wq.y>.32) discard;
-        ${night ? `vec4 fd = vec4(fq.r, fq.r, 0., 0.); ${NIGHT_SNOW} gSun = 1.; grs *= mix(1., .82, smoothstep(2.4,2.2,fq.a));`
+        vec4 fq = texture2D(tField, (wp-org+${(PAD + 0.5).toFixed(1)})/${FN}.), inf = texture2D(tInfo, (wp-org+${PAD.toFixed(1)})/${FN}.); if(fq.g>0. && wq.y>${(SEA + 0.32).toFixed(2)}) discard;
+        ${night ? `vec4 fd = vec4(fq.r, fq.r, 0., 0.); ${map.strip ? CLEARED : NIGHT_SNOW} gSun = 1.; grs *= mix(1., .82, smoothstep(2.4,2.2,fq.a));`
     : `gSun = inf.r; float big = nn(wp*.07)*.6+nn(wp*.31)*.4, mid = nn(wp*1.7), aa = fwidth(fq.r)+.015; gAsp = 1.-smoothstep(-aa,aa,fq.r);
         vec4 a1 = texture2D(tAsp, wp*.36), a2 = texture2D(tAsp, wp.yx*.083+.3);
         vec3 asp = vec3(.104,.103,.101)*(.4+a1.r*1.0)*(.74+a2.r*.42)*(.8+big*.34);
@@ -115,7 +115,7 @@ export function createCity(renderer, Q, T, night, map, D) {
         yard = mix(yard, grass, smoothstep(.3,.6,inf.g+(mid-.5)*.3)); vec2 tl = fract(wp*2.5), tf = fwidth(wp)*2.5; float gr = max(smoothstep(.06+tf.x,.0,min(tl.x,1.-tl.x)), smoothstep(.06+tf.y,.0,min(tl.y,1.-tl.y)))/(1.+max(tf.x,tf.y)*7.);
         vec3 tile = mix(vec3(.33,.315,.29), vec3(.36,.29,.25), step(.62,nn(floor(wp/90.)*7.3)))*(.6+a1.r*.55)*(.9+.2*hh(floor(wp*2.5)))*(1.-gr*.35)*(.82+big*.3);
         float walk = max(smoothstep(2.5,2.44,fq.a), smoothstep(.06,-.06,fq.b)); vec3 grs = mix(yard, tile, walk);
-        vec3 snd = vec3(.62,.52,.37)*(.72+.3*a2.r+.16*mid)*mix(.62,1.,smoothstep(.1,.5,wq.y)); grs = mix(grs, snd, smoothstep(.35,.65,inf.b+(mid-.5)*.2)*(1.-walk*.6));`}
+        vec3 snd = vec3(.62,.52,.37)*(.72+.3*a2.r+.16*mid)*mix(.62,1.,smoothstep(${(SEA + 0.1).toFixed(2)},${(SEA + 0.5).toFixed(2)},wq.y)); grs = mix(grs, snd, smoothstep(.35,.65,inf.b+(mid-.5)*.2)*(1.-walk*.6));`}
         diffuseColor.rgb = mix(grs, asp, gAsp);`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(1., mix(${night ? '.8,.3' : '.88,.64'},gWet)-a1.r*.06, gAsp);`)
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= gSun;'))
@@ -171,7 +171,7 @@ export function createCity(renderer, Q, T, night, map, D) {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i) + c.x0 + CH / 2, z = p.getZ(i) + c.z0 + CH / 2, e = ST; p.setXYZ(i, x, height(x, z), z); u.setXY(i, x * 0.36, z * 0.36); const n = V(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(); N.setXYZ(i, n.x, n.y, n.z); }
     const m = new THREE.Mesh(g, groundMat(tF, tI, c)); m.receiveShadow = true; m.renderOrder = 5; c.base.add(m); c.trash.push(tI, tF, m.material);
     // cheul: perete până sub apă
-    if (edge.length) { const b = new Buf(), f = [255, 255, 255, 0]; for (const [p0, q0] of edge) { const l = Math.hypot(q0[0] - p0[0], q0[1] - p0[1]), n = Math.max(1, Math.ceil(l / 6)); for (let i = 0; i < n; i++) { const p = [lerp(p0[0], q0[0], i / n), lerp(p0[1], q0[1], i / n)], q = [lerp(p0[0], q0[0], (i + 1) / n), lerp(p0[1], q0[1], (i + 1) / n)]; if (chunkAt((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) !== c) continue; const y0 = height(...p), y1 = height(...q); if (Math.min(y0, y1) < 0.5) continue; const nx0 = (q[1] - p[1]) / l * n, nz0 = -(q[0] - p[0]) / l * n, o = 0.45; b.quad([p[0], -1.5, p[1]], [q[0], -1.5, q[1]], [q[0], y1 + o, q[1]], [p[0], y0 + o, p[1]], [nx0, 0, nz0], [0, 0, 1, 1], f); for (const s of [1, -1]) { const a = [p[0] + nx0 * 0.4 * s, p[1] + nz0 * 0.4 * s], e = [q[0] + nx0 * 0.4 * s, q[1] + nz0 * 0.4 * s]; b.quad([p[0], y0 + o, p[1]], [q[0], y1 + o, q[1]], [e[0], y1 + o, e[1]], [a[0], y0 + o, a[1]], [0, 1, 0], [0, 0, 1, 1], f); b.quad([a[0], y0 - 0.3, a[1]], [e[0], y1 - 0.3, e[1]], [e[0], y1 + o, e[1]], [a[0], y0 + o, a[1]], [nx0 * s, 0, nz0 * s], [0, 0, 1, 1], f); } } } if (b.i.length) { const w = new THREE.Mesh(b.build(), quayTwo); w.receiveShadow = true; c.base.add(w); } }
+    if (edge.length) { const b = new Buf(), f = [255, 255, 255, 0]; for (const [p0, q0] of edge) { const l = Math.hypot(q0[0] - p0[0], q0[1] - p0[1]), n = Math.max(1, Math.ceil(l / 6)); for (let i = 0; i < n; i++) { const p = [lerp(p0[0], q0[0], i / n), lerp(p0[1], q0[1], i / n)], q = [lerp(p0[0], q0[0], (i + 1) / n), lerp(p0[1], q0[1], (i + 1) / n)]; if (chunkAt((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) !== c) continue; const y0 = height(...p), y1 = height(...q); if (Math.min(y0, y1) < SEA + 0.5) continue; const nx0 = (q[1] - p[1]) / l * n, nz0 = -(q[0] - p[0]) / l * n, o = 0.45; b.quad([p[0], SEA - 1.5, p[1]], [q[0], SEA - 1.5, q[1]], [q[0], y1 + o, q[1]], [p[0], y0 + o, p[1]], [nx0, 0, nz0], [0, 0, 1, 1], f); for (const s of [1, -1]) { const a = [p[0] + nx0 * 0.4 * s, p[1] + nz0 * 0.4 * s], e = [q[0] + nx0 * 0.4 * s, q[1] + nz0 * 0.4 * s]; b.quad([p[0], y0 + o, p[1]], [q[0], y1 + o, q[1]], [e[0], y1 + o, e[1]], [a[0], y0 + o, a[1]], [0, 1, 0], [0, 0, 1, 1], f); b.quad([a[0], y0 - 0.3, a[1]], [e[0], y1 - 0.3, e[1]], [e[0], y1 + o, e[1]], [a[0], y0 + o, a[1]], [nx0 * s, 0, nz0 * s], [0, 0, 1, 1], f); } } } if (b.i.length) { const w = new THREE.Mesh(b.build(), quayTwo); w.receiveShadow = true; c.base.add(w); } }
   }
   const quayTwo = quayM.clone(); quayTwo.onBeforeCompile = quayM.onBeforeCompile; quayTwo.customProgramCacheKey = quayM.customProgramCacheKey; quayTwo.side = THREE.DoubleSide;
   const around = (c) => { const o = []; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const a = c.i + i, b = c.j + j; if (a >= 0 && b >= 0 && a < NCX && b < NCZ) o.push(chunks[b * NCX + a]); } return o; };
@@ -325,7 +325,7 @@ export function createCity(renderer, Q, T, night, map, D) {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{ float e=.35, a=wv(wp), k=1./(1.+vViewPosition.z*.012); vec3 n=normalize(vec3((a-wv(wp+vec2(e,0.)))/e*k, 1., (a-wv(wp+vec2(0.,e)))/e*k)); normal=normalize((viewMatrix*vec4(n,0.)).xyz); }')
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb += vec3(${night ? '.03' : '.5'})*smoothstep(.62,.8,vn(wp*vec2(.5,.9)+wT*.12))*smoothstep(.55,.8,vn(wp*2.3+wT*.3))*smoothstep(.45,.7,vn(wp*.05+wT*.02));`);
   };
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-PI / 2), seaM); water.position.y = 0; water.renderOrder = 5.5; water.layers.enable(1); group.add(water);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000).rotateX(-PI / 2), seaM); water.position.y = SEA; water.visible = D.sea.length > 0; water.renderOrder = 5.5; water.layers.enable(1); group.add(water);
 
   const surfaceAt = (x, z) => { const r = fieldAt(x, z, 0); if (r < 0) return 0; const a = fieldAt(x, z, 3); if (a < 0.28 && a - r < 0.4) return 1; if (a < 2.4 || fieldAt(x, z, 2) < 0) return 0; const c = chunkAt(x, z); if (!c || !c.I) return 0; const k = (Math.min(IN - 1, Math.max(0, Math.floor((z - c.z0 + PAD) * 2))) * IN + Math.min(IN - 1, Math.max(0, Math.floor((x - c.x0 + PAD) * 2)))) * 4; return c.I[k + 1] > 120 || c.I[k + 2] > 120 ? 2 : 0; };
 
@@ -333,7 +333,7 @@ export function createCity(renderer, Q, T, night, map, D) {
   const sight = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dz), n = Math.ceil(l / 0.5); for (let i = 1; i <= n; i++) { const t = i / n, q = cellAt(a.x + dx * t, a.z + dz * t); if (!q || !q.b.length) continue; if (houseD(a.x + dx * t, a.z + dz * t) > -0.35 && a.y + dy * t < 26) return Math.max(0.12, (i - 1) / n); } return 1; };
   const movers = [], NONE = { b: [], s: [], c: [] };
   return {
-    group, map, city: true, wall: 0, wallD, grad, houseD, height, fieldAt, surfaceAt, nearest, along, sky, lamps, headAt, sight, stream, chunkAt, active, chunks, roads, nodes, hooks, movers, solids: movers,
+    group, map, city: true, wall: 0, wallD, grad, houseD, height, fieldAt, surfaceAt, nearest, along, sky, lamps, headAt, sight, stream, chunkAt, active, chunks, roads, nodes, hooks, movers, solids: movers, fans: [],
     /** Obstacolele din jurul unui punct: dreptunghiuri (și mașinile din trafic) și cercuri. */
     around: (x, z) => { const l = cellAt(x, z) || NONE; return { boxes: movers.length ? l.s.concat(movers.filter((m) => (m.x - x) ** 2 + (m.z - z) ** 2 < 64)) : l.s, rounds: l.c }; },
     boxD, free: (x, z, m) => houseD(x, z) < -m, cones: [], resetCones() {}, updateCones() { water.position.x = sky.position.x; water.position.z = sky.position.z; },
