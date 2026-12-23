@@ -21,6 +21,9 @@
 <link rel="modulepreload" href="src/world.js">
 <link rel="modulepreload" href="src/maps.js">
 <link rel="modulepreload" href="src/story.js">
+<link rel="modulepreload" href="src/tuning.js">
+<link rel="modulepreload" href="src/looks.js">
+<link rel="modulepreload" href="src/shop.js">
 <link rel="modulepreload" href="src/strip.js">
 <link rel="modulepreload" href="src/drag.js">
 <link rel="modulepreload" href="src/life.js">
@@ -29,6 +32,7 @@
 <link rel="modulepreload" href="src/landmarks.js">
 <link rel="modulepreload" href="src/traffic.js">
 <link rel="modulepreload" href="src/car.js">
+<link rel="modulepreload" href="src/r34.js">
 <link rel="modulepreload" href="src/geo.js">
 <link rel="modulepreload" href="src/physics.js">
 <link rel="modulepreload" href="src/textures.js">
@@ -87,10 +91,13 @@
       <p id="duonote" role="status" hidden></p>
       <button id="carbtn"><img alt="" width="320" height="180"><span><b></b><small></small></span></button>
       <input id="name" type="text" class="name" placeholder="Scrie-ți numele" aria-label="Numele tău" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+      <button id="tunebtn">Modifică mașina</button>
       <div id="duorow"><button id="duo">Joacă cu prietenii</button><button id="duoend" hidden aria-label="Ieși din jocul cu prietenii">✕</button></div>
       <button id="play">JOACĂ</button>
     </div>
   </div>
+  <p id="money" hidden></p>
+  <div id="shop" role="group" aria-label="Modifică mașina" hidden></div>
   <div id="garage" role="group" aria-label="Garaj" hidden></div>
   <div id="settings" hidden>
     <div><h2>Culoarea mașinii</h2><div id="paints"></div></div>

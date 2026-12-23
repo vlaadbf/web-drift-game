@@ -40,14 +40,14 @@ export function createFriends(E) {
   /* ---------- camera ---------- */
   function join() {
     if (!duo || room || !window.crypto?.subtle) return;
-    room = new Room(duo.secret, duo.id, () => ({ rev: duo.rev, host: duo.host, ...(moving ? { map: opt.map, scene: opt.scene } : here), car: opt.car, paint: E.paint(), name: opt.name || '' }), on, window.DRIFT_BROKERS);
+    room = new Room(duo.secret, duo.id, () => ({ rev: duo.rev, host: duo.host, ...(moving ? { map: opt.map, scene: opt.scene } : here), car: opt.car, paint: E.paint(), tune: E.tune(), name: opt.name || '' }), on, window.DRIFT_BROKERS);
   }
   function on(what, id, m) {
     if (what === 'full') { say(`În joc sunt deja ${MAX}`, 5); ui(); return; }
     if (what === 'up') { const x = spare.pop() || make(); x.id = id; x.name = cleanName(m.name); x.race = null; mates.set(id, x); say(`${x.name} a intrat`, 3); pair(); ui(); return; }
     const x = mates.get(id); if (!x) return;
     if (what === 'state') { x.push(m.s); x.race = Array.isArray(m.d) && m.d.length === 6 && m.d.every(Number.isFinite) ? m.d : null; }
-    else if (what === 'hello') { const n = cleanName(m.name); if (n !== x.name) { x.name = n; ui(); } x.dress(m.car, m.paint); follow(m, id); }
+    else if (what === 'hello') { const n = cleanName(m.name); if (n !== x.name) { x.name = n; ui(); } x.dress(m.car, m.paint, m.tune); follow(m, id); }
     else if (what === 'down') { mates.delete(id); say(`${x.name} a ieșit`, 3); drop(x); pair(); ui(); }
   }
   function make() { const slot = [0, 1, 2, 3, 4].find((i) => !all().some((m) => m.slot === i) && !spare.some((m) => m.slot === i)) ?? 0, x = new Mate(E.body3d, E.env, slot); x.color = COLORS[slot]; x.tag = tag(x.color); return x; }
@@ -66,7 +66,7 @@ export function createFriends(E) {
 
   /* ---------- fiecare cadru ---------- */
   function update(dt) {
-    if (!room) return; const now = performance.now(), menu = G.mode === 'menu';
+    if (!room) { labels(); return; } const now = performance.now(), menu = G.mode === 'menu';
     if (room.size && now - sentAt > (room.direct ? 30 : 95)) { sentAt = now; room.send('state', { s: pack(phys, me, { mode: menu ? E.before() : G.mode, seq: G.seq, lights: G.lights, still: menu }), d: E.drag()?.report(G.mode === 'drive') }); }
     for (const m of all()) if (!E.drag() || m.alone) m.update(dt, camera);
     // în detaliu, cu sunet cu tot, doar cei mai apropiați doi
@@ -103,7 +103,7 @@ export function createFriends(E) {
   function labels() {
     const show = G.mode !== 'menu'; camera.updateMatrixWorld();
     for (const m of all()) { if (!show || !m.visible) { m.tag.hidden = true; continue; } const foot = m.mode === 0, x = foot ? m.s.px : m.s.x, z = foot ? m.s.pz : m.s.z, d = Math.hypot(camera.position.x - x, camera.position.z - z); put(m.tag, x, land(x, z) + (foot ? 1.98 : 1.6), z, d < 20 ? m.name : `${m.name} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'}`, true); }
-    if (show && opt.name && G.mode === 'foot') put(mine, me.x, land(me.x, me.z) + 1.98, me.z, opt.name, false); else mine.hidden = true; stack();
+    if (show && opt.name && G.mode === 'foot' && !$('#msg').classList.contains('on')) put(mine, me.x, land(me.x, me.z) + 1.98, me.z, opt.name, false); else mine.hidden = true; stack();
   }
 
   /* ---------- meniul: numele și invitația, care deschide direct lista de aplicații a telefonului ---------- */
