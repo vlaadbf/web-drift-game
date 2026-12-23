@@ -5,19 +5,26 @@
 const REC = { url: 'assets/sound/motor.mp3', mark: 0.1, start: [13.14556, 3.2], loops: [[940, 0.42, 2.8085], [1756, 3.51385, 1.36701], [2644, 5.16621, 1.28583], [3568, 6.73739, 1.28909], [4600, 8.31184, 1.34796], [5768, 9.94515, 1.3176], [6703, 11.5481, 1.43211]] };
 
 export class Sound {
-  constructor() { this.ctx = null; this.muted = false; this.rec = null; this.lit = -9; this.file = fetch(REC.url).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null); }
+  constructor(own = true) { this.ctx = null; this.muted = false; this.rec = null; this.lit = -9; this.file = own ? fetch(REC.url).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null) : null; }
 
   /** Trebuie chemat dintr-o atingere sau tastă (regula browserelor). */
   unlock() {
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* opțional */ }
-    const c = this.ctx = new AC({ latencyHint: 'interactive' }); c.resume();
+    this.build(new AC({ latencyHint: 'interactive' })); this.ctx.resume();
+  }
+
+  /** A doua mașină cântă în același context și cu aceleași bucle, deja calculate. */
+  share(from) { const synth = from.synth; this.ready = from.ready; this.engineLoop = (r) => synth[r]; this.crunchLoop = () => from.crunch.s.buffer; this.noise = () => from.white; this.build(from.ctx); }
+
+  build(c) {
+    this.ctx = c;
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.85; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; this.master.connect(comp).connect(c.destination);
     this.cabin = c.createBiquadFilter(); this.cabin.type = 'lowpass'; this.cabin.frequency.value = 18000; this.cabin.connect(this.master);
     this.engLP = c.createBiquadFilter(); this.engLP.type = 'lowpass'; this.engLP.frequency.value = 1200; this.engLP.Q.value = 0.6;
     this.engG = c.createGain(); this.engG.gain.value = 0; this.engLP.connect(this.engG).connect(this.cabin);
-    this.layers = [850, 1700, 2700, 3900, 5200, 6700].map((r) => { const s = c.createBufferSource(); s.buffer = this.engineLoop(r); s.loop = true; const g = c.createGain(); g.gain.value = 0; s.connect(g).connect(this.engLP); s.start(); return { r, s, g }; });
+    this.layers = [850, 1700, 2700, 3900, 5200, 6700].map((r) => { const s = c.createBufferSource(); s.buffer = (this.synth ||= {})[r] = this.engineLoop(r); s.loop = true; const g = c.createGain(); g.gain.value = 0; s.connect(g).connect(this.engLP); s.start(); return { r, s, g }; });
     this.white = this.noise(2); this.loadEngine();
     // spațiul: habitaclul mic și înfundat sau ecoul pădurii
     const room = (sec, k, lp) => { const n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let y = 0; for (let i = 0; i < n; i++) { y += (Math.random() * 2 - 1 - y) * lp; d[i] = y * Math.exp(-i / n * k); } } const v = c.createConvolver(), g = c.createGain(); v.buffer = b; g.gain.value = 0; this.cabin.connect(v).connect(g).connect(this.master); return g; };
@@ -31,12 +38,15 @@ export class Sound {
 
   /** Înlocuiește motorul sintetizat cu cel înregistrat. */
   async loadEngine() {
-    const c = this.ctx, data = await this.file; if (!data) return; let b; try { b = await c.decodeAudioData(data); } catch { return; }
+    const c = this.ctx, rec = await (this.ready ||= this.decode()); if (!rec) return; const { b, off } = rec, old = this.layers, t = c.currentTime + 0.05;
+    this.layers = REC.loops.map(([r, a, n]) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.loopStart = a + off; s.loopEnd = a + off + n; g.gain.value = 0; s.connect(g).connect(this.engLP); s.start(t, a + off); return { r, s, g }; });
+    this.rec = rec; for (const l of old) { l.g.gain.setTargetAtTime(0, t, 0.05); l.s.stop(t + 0.4); }
+  }
+  async decode() {
+    const data = await this.file; if (!data) return null; let b; try { b = await this.ctx.decodeAudioData(data); } catch { return null; }
     // unele browsere adaugă câteva milisecunde la decodare: reperul arată exact cât
     const d = b.getChannelData(0), end = Math.min(d.length, Math.floor(b.sampleRate * 0.25)); let m = 0; for (let i = 1; i < end; i++) if (Math.abs(d[i]) > Math.abs(d[m])) m = i;
-    const off = m / b.sampleRate - REC.mark, old = this.layers, t = c.currentTime + 0.05;
-    this.layers = REC.loops.map(([r, a, n]) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.loopStart = a + off; s.loopEnd = a + off + n; g.gain.value = 0; s.connect(g).connect(this.engLP); s.start(t, a + off); return { r, s, g }; });
-    this.rec = { b, off }; for (const l of old) { l.g.gain.setTargetAtTime(0, t, 0.05); l.s.stop(t + 0.4); }
+    return { b, off: m / b.sampleRate - REC.mark };
   }
 
   noise(sec) { const c = this.ctx, b = c.createBuffer(1, c.sampleRate * sec, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
@@ -66,7 +76,7 @@ export class Sound {
     const b = this.ctx.createBuffer(1, n, sr), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = out[i] * m; return b;
   }
 
-  update(p, { inside, dist, slip, dirt, kerb, snow }) {
+  update(p, { inside, dist, slip, dirt, kerb, snow, other = false }) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (a, v, k = 0.04) => a.setTargetAtTime(v, t, k), rpm = Math.max(300, p.rpm), run = p.engine === 'run';
     const L = this.layers; let i = 0; while (i < L.length - 2 && rpm > L[i + 1].r) i++; const f = Math.min(1, Math.max(0, (rpm - L[i].r) / (L[i + 1].r - L[i].r)));
     L.forEach((l, j) => { const w = j === i ? Math.cos(f * 1.5708) : j === i + 1 ? Math.sin(f * 1.5708) : 0; set(l.g.gain, w, 0.03); set(l.s.playbackRate, Math.min(this.rec ? 8 : 2.4, rpm / l.r), 0.02); });
@@ -78,12 +88,12 @@ export class Sound {
     set(this.cabin.frequency, inside ? 3600 : 18000, 0.08);
     const v = p.speed, sl = Math.min(1, slip), sq = snow ? 0 : sl;
     // pe zăpadă cauciucul nu scârțâie: scrâșnește și foșnește
-    set(this.crunch.g.gain, snow ? (Math.min(0.55, v * 0.05) + sl * 0.5) * (0.35 + 0.65 * att) : 0); set(this.crunch.s.playbackRate, 0.55 + Math.min(1.3, v * 0.055 + sl * 0.3)); set(this.crunch.b.frequency, 650 + v * 22 + sl * 500);
+    set(this.crunch.g.gain, snow ? (Math.min(0.55, v * 0.05) + sl * 0.5) * (other ? att : 0.35 + 0.65 * att) : 0); set(this.crunch.s.playbackRate, 0.55 + Math.min(1.3, v * 0.055 + sl * 0.3)); set(this.crunch.b.frequency, 650 + v * 22 + sl * 500);
     set(this.roomG.gain, inside ? 0.5 : 0, 0.1); set(this.echoG.gain, inside ? 0 : 0.22, 0.1);
     set(this.squeal.g.gain, sq * 0.62 * att); set(this.squeal.b.frequency, 830 + v * 9 + Math.sin(t * 23) * 25); set(this.squeal2.g.gain, sq * sq * 0.34 * att); set(this.squeal2.b.frequency, 1320 + v * 13 + Math.sin(t * 17) * 40); set(this.scrub.g.gain, (snow ? sl * 0.4 + Math.min(0.1, v * 0.008) : sq * 0.3) * att);
-    set(this.wind.g.gain, Math.min(0.32, v * v * 0.00028) * (inside ? 0.7 : 1)); set(this.road.g.gain, Math.min(0.5, v * 0.018) * att); set(this.dirt.g.gain, (dirt * Math.min(1, v / 8) * 0.55 + kerb * 0.5 * Math.min(1, v / 6)) * att);
+    set(this.wind.g.gain, other ? 0 : Math.min(0.32, v * v * 0.00028) * (inside ? 0.7 : 1)); set(this.road.g.gain, Math.min(0.5, v * 0.018) * att); set(this.dirt.g.gain, (dirt * Math.min(1, v / 8) * 0.55 + kerb * 0.5 * Math.min(1, v / 6)) * att);
     const bo = run ? p.boost || 0 : 0; set(this.turbo.g.gain, bo * bo * (inside ? 0.5 : 0.34) * att, 0.05); set(this.turbo.b.frequency, 2600 + bo * 3600 + rpm * 0.18, 0.05); if (p.bov > 0) { this.blowoff(p.bov * att); p.bov = 0; }
-    set(this.whine.frequency, Math.min(1800, Math.abs(p.wr) * 9)); set(this.diffG.gain, inside ? Math.min(0.018, Math.abs(p.wr) * 0.0002) : 0);
+    set(this.whine.frequency, Math.min(1800, Math.abs(p.wr) * 9)); set(this.diffG.gain, inside && !other ? Math.min(0.018, Math.abs(p.wr) * 0.0002) : 0);
   }
 
   burst({ f = 200, q = 1, type = 'lowpass', dur = 0.15, gain = 0.5, when = 0, sweep = 1 }) {

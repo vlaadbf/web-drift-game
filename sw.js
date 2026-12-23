@@ -6,7 +6,7 @@ const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'ico
   ...['human.bin', 'skin.webp', 'jacket.webp', 'jacket_n.webp', 'shoes.webp', 'hair.webp', 'eyes.webp', 'brows.webp', 'lashes.webp'].map((f) => `assets/human/${f}`),
   ...['car.bin', ...['paint_ao', 'lens', 'lens_n', 'tail_e', 'lamp', 'emblems', 'rim', 'rim_n', 'rim_orm', 'tire', 'tire_n', 'brake', 'brake_n', 'caliper'].map((f) => f + '.webp')].map((f) => `assets/car/${f}`),
   ...['car.bin', ...['mesh', 'tail', 'lens', 'lens_n', 'emblems', 'tire'].map((f) => f + '.webp')].map((f) => `assets/r34/${f}`),
-  'assets/ui/drag.webp', ...['main', 'geo', 'car', 'physics', 'textures', 'world', 'maps', 'ebisu', 'japan', 'city', 'facades', 'landmarks', 'traffic', 'strip', 'drag', 'life', 'human', 'fx', 'film', 'audio', 'input'].map((f) => `src/${f}.js`),
+  'assets/ui/drag.webp', ...['main', 'geo', 'car', 'physics', 'textures', 'world', 'maps', 'ebisu', 'japan', 'city', 'facades', 'landmarks', 'traffic', 'strip', 'drag', 'life', 'human', 'fx', 'film', 'audio', 'input', 'net', 'duo'].map((f) => `src/${f}.js`),
   ...['utils/BufferGeometryUtils', 'geometries/RoundedBoxGeometry', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/Pass', 'postprocessing/MaskPass', 'postprocessing/ShaderPass', 'postprocessing/UnrealBloomPass', 'shaders/CopyShader', 'shaders/LuminosityHighPassShader'].map((f) => `vendor/jsm/${f}.js`)];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
