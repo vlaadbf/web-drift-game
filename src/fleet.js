@@ -39,7 +39,7 @@ export const FLEET = {
     wheelbase: 2.7, zF: 1.35, zR: -1.35, trackF: 1.42, trackR: 1.452, wheelR: 0.3235, disc: -0.065, drop: 0, ...seated(V(0, 0, 0)),
     hood: V(0, 1.08, 0.7), hinge: V(0.8, 0, 0.66), handle: V(0.86, 0.8, -0.4), out: 0.04, hull: [0.86, 2.1, -2.25], exhaust: V(0.45, 0.28, -2.25),
     ws: { z: screen(2.446, -1.791, -0.05, -0.781, 0.305), x: [0.66, 0.52], y: [0.88, 1.24], bow: [0.04, 0.05] }, slim: [[0.2, 1], [0.6, 1], [0.85, 0.96], [1.1, 0.87], [1.3, 0.78]],
-    brake: { at: V(0.105, 0.47, 0.09), lie: 0.2, pull: 0.34 }, door: [0.66, -0.56], arch: 1.35, plate: 'CT 36 DRF', plates: [[0.34, 2.13, 0, 0], [0.745, -2.222, 0, 1]], lamp: V(0.42, 0.57, 1.95), beam: 2.1, dial: { kmh: 260, step: 20, rpm: 7, red: 6.5 },
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.66, -0.56], arch: 1.35, plate: 'CT 36 DRF', plates: [[0.34, 2.13, 0, 0], [0.745, -2.222, 0, 1]], lamp: V(0.42, 0.57, 1.95), beam: 2.1, dial: { kmh: 260, step: 20, rpm: 7, red: 6.5 },
     look: {
       make: 'bmw', sill: 0.74, visor: 0.035, doors: 2, hump: [0.05, 0.64, 0.086], yaw: 0.2, vents: 'rect', stack: ['vents', 'clima', 'radio', 'pocket'], seat: ['#1f2023', '#34363b'], post: -0.6, decor: 0x1b1c1e,
       dials: { layout: 'bmw', glow: '#ff7a2c', needle: 0xff4a18 }, wheel: { spokes: [[0.1, 0.034, 0.017], [PI - 0.1, 0.034, 0.017], [PI * 1.5 - 0.42, 0.03, 0.016], [PI * 1.5 + 0.42, 0.03, 0.016]], hub: [0.13, 0.12, 0.6], thick: 0.0165 },
@@ -51,10 +51,22 @@ export const FLEET = {
     wheelbase: 2.762, zF: 1.381, zR: -1.381, trackF: 1.49, trackR: 1.49, wheelR: 0.318, drop: 0, ...seated(V(0, 0.02, 0.02)),
     hood: V(0, 1.12, 0.8), hinge: V(0.82, 0, 0.74), handle: V(0.9, 0.82, -0.25), out: 0.08, hull: [0.88, 2.14, -2.38], exhaust: V(0.5, 0.29, -2.35),
     ws: { z: screen(1.818, -0.523, -0.527, -0.327, 0.002), x: [0.68, 0.53], y: [0.95, 1.31], bow: [0.04, 0.05] }, slim: [[0.2, 1], [0.6, 1], [0.85, 0.98], [1.1, 0.89], [1.3, 0.8]],
-    brake: { at: V(0.105, 0.47, 0.09), lie: 0.2, pull: 0.34 }, door: [0.72, -0.36], arch: 1.381, plate: 'CT 90 BMW', plates: [[0.42, 2.16, 0, 0], [0.72, -2.3, 0, 1]], lamp: V(0.6, 0.64, 1.95), beam: 2.2, dial: { kmh: 260, step: 20, rpm: 7, red: 7 },
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.72, -0.36], arch: 1.381, plate: 'CT 90 BMW', plates: [[0.42, 2.16, 0, 0], [0.72, -2.3, 0, 1]], lamp: V(0.6, 0.64, 1.95), beam: 2.2, dial: { kmh: 260, step: 20, rpm: 7, red: 7 },
     look: {
       make: 'bmw', sill: 0.87, doors: 4, hump: [0.09, 0.63, 0.08], yaw: 0, screen: 'cowl', vents: 'rect', stack: ['vents', 'radio', 'clima'], seat: 0x141517, side: 0x111214, leather: true, stitch: 0x2c2d30, post: -0.52, rear: -0.08, decor: 0x6e7277,
       dials: { layout: 'pair', ring: '#9a9ea3', glow: '#ff7f2e', needle: 0xff4a18 }, wheel: { spokes: [[0.08, 0.036, 0.022], [PI - 0.08, 0.036, 0.022], [PI * 1.5, 0.04, 0.026, 'decor']], hub: [0.125, 0.115, 0.7], thick: 0.0175, keys: true },
+    },
+  },
+  f30: {
+    id: 'f30', name: 'BMW F30 328i Sport Line', dir: 'f30', tex: [], info: { year: 2012, hp: 245, kg: 1430, drive: 'spate' },
+    paints: { rosu: { name: 'Melbourne Rot', color: 0x8e0c0e, metal: 0.4 }, negru: { name: 'Saphirschwarz', color: 0x0a0c10, metal: 0.42 }, alb: { name: 'Alpinweiß', color: 0xe5e7e7, metal: 0 }, albastru: { name: 'Estorilblau', color: 0x103a8c, metal: 0.45 }, gri: { name: 'Mineralgrau', color: 0x33373c, metal: 0.55 } },
+    wheelbase: 2.81, zF: 1.4046, zR: -1.4046, trackF: 1.544, trackR: 1.58, wheelR: 0.34, drop: 0, ...seated(V(0, 0.03, 0.06)),
+    hood: V(0, 1.12, 0.85), hinge: V(0.83, 0, 0.72), handle: V(0.92, 0.84, -0.22), out: 0.09, hull: [0.89, 2.2, -2.42], exhaust: V(0.5, 0.3, -2.42),
+    ws: { z: screen(2.001, -0.821, -0.367, -0.118, -0.192), x: [0.7, 0.58], y: [0.94, 1.38], bow: [0.04, 0.05] }, slim: [[0.2, 1.02], [0.6, 1.02], [0.85, 0.99], [1.1, 0.91], [1.3, 0.82]],
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.76, -0.36], arch: 1.4046, plate: 'CT 30 BMW', plates: [[0.45, 2.2, 0, 0], [0.75, -2.365, 0, 1]], badges: [[0.737, 2.113, -0.95], [0.925, -2.353, 0.12, 0.038]], lamp: V(0.62, 0.66, 2.0), beam: 2.2, dial: { kmh: 260, step: 20, rpm: 7, red: 7 },
+    look: {
+      make: 'bmw', sill: 0.87, doors: 4, hump: [0.08, 0.63, 0.08], yaw: 0.12, screen: 'float', vents: 'rect', stack: ['vents', 'radio', 'clima'], seat: 0x161719, side: 0x111214, leather: true, stitch: 0xb01818, post: -0.52, rear: -0.08, decor: 0x9c1013,
+      dials: { layout: 'pair', ring: '#c23028', glow: '#f2f4f6', needle: 0xff3a20 }, wheel: { spokes: [[0.06, 0.034, 0.022], [PI - 0.06, 0.034, 0.022], [PI * 1.5, 0.042, 0.03, 'decor']], hub: [0.122, 0.11, 0.7], thick: 0.0185, keys: true, stitch: true },
     },
   },
 };

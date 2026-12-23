@@ -36,6 +36,12 @@ export const SPECS = {
     idle: 700, redline: 7000, Ie: 0.17, Iaxle: 2.7, Ifw: 1.2, maxSteer: 0.76, power: 1.12, turbo: 0, help: 1.1, tc: 0.25,
     susp: street(1580, 0.5, 1.12), torque: net([[0, 0], [500, 120], [1000, 205], [1700, 250], [2400, 270], [4200, 270], [5000, 263], [6100, 251], [6700, 226], [7100, 120], [7400, 0]]),
   },
+  f30: { // 328i, N20 de 2 litri cu turbină: 245 CP la 5000–6500, 350 Nm la 1250–4800
+    mass: 1505, inertia: 2380, a: 1.39, b: 1.42, h: 0.48, tf: 0.772, tr: 0.79, R: 0.34, tone: 2 / 3,
+    gears: [-3.73, 0, 4.11, 2.32, 1.54, 1.18, 1.0, 0.85], final: 3.23, clutch: 680, bite: 1300,
+    idle: 750, redline: 7000, Ie: 0.17, Iaxle: 2.8, Ifw: 1.25, maxSteer: 0.76, power: 1.05, turbo: 0.3, help: 1.15, tc: 0.25,
+    susp: street(1505, 0.5, 1.18), torque: net([[0, 0], [500, 130], [1000, 230], [1400, 350], [4800, 350], [5500, 313], [6500, 264], [7000, 215], [7200, 110], [7500, 0]]),
+  },
   m3: { // M20B25 de serie are 226 Nm și 171 CP; cutie Getrag cu 5 trepte
     mass: 1240, inertia: 1750, a: 1.24, b: 1.33, h: 0.47, tf: 0.705, tr: 0.71, R: 0.311,
     gears: [-3.46, 0, 3.83, 2.2, 1.4, 1.0, 0.81], final: 3.91, clutch: 520, bite: 800,

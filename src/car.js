@@ -378,6 +378,8 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.114), M.plate); p.position.set(0, y, z); p.rotation.set(tilt, back ? PI : 0, 0); body.add(p);
   }
 
+  for (const [y, z, tilt, r = 0.041] of CAR.badges || []) { const b = new THREE.Mesh(new THREE.CircleGeometry(r, 32), M.badge); b.position.set(0, y, z); b.rotation.set(tilt, z < 0 ? PI : 0, 0, 'YXZ'); body.add(b); }
+
   const mkDoor = (s) => {
     const p = new THREE.Group(), in_ = new THREE.Group(); p.position.set(s * CAR.hinge.x, 0, CAR.hinge.z);
     const d = squeeze(X.door(M, spec), spec, spec.look?.sill ?? 0.72).build();
