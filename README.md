@@ -52,6 +52,10 @@ Locurile, cursele, adversarii și replicile lor sunt în `src/story.js`; o curs�
 
 Driftul aduce un leu la fiecare 25 de puncte, iar o cursă câștigată de la 15 bastoane în sus (jumătate la revanșe și cu un prieten; 250 de lei dacă pierzi). Până la 99 sunt lei, suta e un baston. Sumele, prețurile și efectul pieselor sunt în `src/tuning.js`: motor, cauciucuri, suspensie, cutie și greutate, în câte trei trepte, plus jante, geamuri și eleron. Piesele se cumpără separat pentru fiecare mașină și schimbă doar mașina jucătorului; `SPECS` și adversarii rămân neatinși.
 
+## Cursa cu viraje și driftul
+
+Pe străzile acelorași locuri. La cursă, adversarul conduce singur pe traseu, frânează înainte de curbe și te ocolește; câștigă cine ajunge primul. La drift ai un punctaj de bătut până la sosire: contează unghiul, viteza și cât ții driftul fără pauză, iar punctele vin doar cât înaintezi pe traseu. Panourile roșii cu săgeți și linia galbenă de pe hartă arată drumul, iar butonul ↺ te pune înapoi pe traseu.
+
 ## Structură
 
 - `src/car.js` – mașinile: dimensiunile fiecăreia sunt în `CARS`; încarcă modelul din `assets/car/` (E30) sau `assets/r34/` și adaugă interiorul, luminile și ștergătoarele
@@ -66,6 +70,7 @@ Driftul aduce un leu la fiecare 25 de puncte, iar o cursă câștigată de la 15
 - `src/tuning.js`, `src/shop.js`, `src/looks.js` – banii și piesele; ecranul „Modifică mașina”; cum arată piesele pe mașină
 - `src/story.js` – povestea: locuri, curse, premii, ce s-a câștigat
 - `src/drag.js`, `src/strip.js` – cursa de drag: regulile, semaforul, adversarul și rezultatul; linia de start, sosirea, gardurile și publicul
+- `src/route.js`, `src/tour.js` – cursa cu viraje și driftul: traseul, șoferul calculatorului, regulile și punctele; adversarul, afișajul și clasamentul. Traseele sunt în `src/maps.js`
 - `tools/build_races.py` – generează locurile curselor, `assets/city/{topraisar,agigea,industriala,mamaia}.json`; le desenează tot `src/city.js`
 - `src/city.js` – Constanța: orașul se construiește pe pătrate de 128 m în jurul jucătorului (străzi, borduri, marcaje, clădiri, copaci, mare, coliziuni); datele stau în `assets/city/constanta.json`, generat de `tools/build_constanta.py`
 - `src/facades.js`, `src/landmarks.js` – fațadele clădirilor; Cazinoul, Moscheea Carol I, Catedrala și Muzeul de Istorie

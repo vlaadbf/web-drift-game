@@ -61,18 +61,18 @@ body:not(.driving) .pad[data-pad=hand] { display: none; }
 #run { right: calc(var(--r) + 196px); bottom: calc(var(--b) + 6px); }
 
 /* cursa de drag: semafor, schimbatul treptelor, rezultat */
-body:not(.drag) :is(#shift, #tree, #result), .drag :is(#engine, #arrows, .pad[data-pad=hand], .pad[data-pad=brake]), .drag #top [data-act=use] { display: none !important; }
+body:not(.drag) #shift, body:not(.drag, .tour) :is(#tree, #result), .tour #engine, .tour #top [data-act=use], .drag :is(#engine, #arrows, .pad[data-pad=hand], .pad[data-pad=brake]), .drag #top [data-act=use] { display: none !important; }
 #tree { position: absolute; left: 50%; top: calc(var(--t) + 74px); transform: translateX(-50%); display: flex; gap: 10px; padding: 9px 12px; border-radius: 24px; background: rgba(13, 15, 18, .72); }
 #tree i { width: 24px; height: 24px; border-radius: 50%; background: #ff9a10; opacity: .16; } #tree i:nth-child(4) { background: #18ff50; } #tree i:nth-child(5) { background: #ff2a1a; } #tree i.on { opacity: 1; box-shadow: 0 0 18px 3px currentColor; color: #ff9a10; } #tree i.on:nth-child(4) { color: #18ff50; } #tree i.on:nth-child(5) { color: #ff2a1a; }
 #shift { position: absolute; left: var(--l); bottom: var(--b); width: 128px; height: 128px; border-radius: 50%; border: 2px solid var(--line); background: var(--glass); font-size: 15px; font-weight: 700; line-height: 1.15; }
 #shift svg { display: block; width: 46px; margin: 0 auto 2px; } #shift small { display: block; font-size: 11px; font-weight: 500; } .is-touch #shift small { display: none; }
 #shift.now, #shift.good { background: #1fd655; color: #06210e; border-color: #baffcd; } #shift.late { background: var(--red); border-color: #ffb3a8; }
 .drag .pad[data-pad=gas] { width: 128px; height: 128px; border-radius: 50%; }
-.drag #msg { top: 44%; margin-top: 0; }
+.drag #msg { top: 44%; margin-top: 0; } .tour #msg { top: calc(var(--t) + 134px); margin-top: 0; }
 #result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px)); padding: 16px 18px; border-radius: 16px; background: rgba(13, 15, 18, .92); text-align: center; pointer-events: auto; }
 #verdict { font-size: 32px; font-weight: 900; font-style: italic; line-height: 1.1; } #result.won #verdict { color: #38e06c; } #note { margin: 4px 0 10px; color: #d8d9db; }
 #times { font-size: 16px; margin-bottom: 12px; text-align: left; } #times dt { color: var(--dim); } #times dd { color: var(--fg); text-align: right; font-weight: 650; }
-#hud:has(#result:not([hidden])) :is(#score, #tree, #dash, #shift, #pedals) { visibility: hidden; }
+#hud:has(#result:not([hidden])) :is(#score, #tree, #dash, #shift, #pedals, #arrows) { visibility: hidden; }
 #prize { display: block; width: 100%; height: auto; margin-bottom: 8px; border-radius: 10px; } #prize[hidden] { display: none; }
 @media (orientation: landscape) and (max-height: 560px) { #result:has(#prize:not([hidden])) { width: min(620px, calc(100vw - 32px)); display: grid; grid-template-columns: 1fr 1.15fr; column-gap: 18px; align-items: center; } #prize:not([hidden]) { grid-row: 1 / 5; margin: 0; } #prize:not([hidden]) ~ * { grid-column: 2; } #prize:not([hidden]) ~ #verdict { font-size: 25px; } }
 #again { width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: var(--red); font-size: 17px; font-weight: 800; }
