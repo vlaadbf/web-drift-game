@@ -6,7 +6,7 @@ const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'ico
   ...['human.bin', 'skin.webp', 'jacket.webp', 'jacket_n.webp', 'shoes.webp', 'hair.webp', 'eyes.webp', 'brows.webp', 'lashes.webp'].map((f) => `assets/human/${f}`),
   ...['car.bin', ...['paint_ao', 'lens', 'lens_n', 'tail_e', 'lamp', 'emblems', 'rim', 'rim_n', 'rim_orm', 'tire', 'tire_n', 'brake', 'brake_n', 'caliper'].map((f) => f + '.webp')].map((f) => `assets/car/${f}`),
   ...['car.bin', ...['mesh', 'tail', 'lens', 'lens_n', 'emblems', 'tire'].map((f) => f + '.webp')].map((f) => `assets/r34/${f}`),
-  ...['golf4', 'e46', 'e36', 'e90', 'f30'].flatMap((f) => [`assets/ui/cars/${f}.webp`, `assets/${f}/car.bin`]), ...['tail', 'tire', 'emblems'].map((f) => `assets/e36/${f}.webp`), ...['tail', 'tire', 'emblems', 'badge2'].map((f) => `assets/e46/${f}.webp`),
+  ...['golf4', 'e46', 'e36', 'e90', 'f30', 'a4'].flatMap((f) => [`assets/ui/cars/${f}.webp`, `assets/${f}/car.bin`]), ...['tail', 'tire', 'emblems'].map((f) => `assets/e36/${f}.webp`), ...['tail', 'tire', 'emblems', 'badge2'].map((f) => `assets/e46/${f}.webp`),
   ...['main', 'geo', 'car', 'r34', 'fleet', 'street', 'physics', 'textures', 'world', 'maps', 'story', 'tuning', 'shop', 'looks', 'city', 'facades', 'landmarks', 'traffic', 'strip', 'drag', 'route', 'tour', 'life', 'human', 'fx', 'film', 'audio', 'input', 'net', 'duo', 'friends'].map((f) => `src/${f}.js`),
   ...['utils/BufferGeometryUtils', 'geometries/RoundedBoxGeometry', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/Pass', 'postprocessing/MaskPass', 'postprocessing/ShaderPass', 'postprocessing/UnrealBloomPass', 'shaders/CopyShader', 'shaders/LuminosityHighPassShader'].map((f) => `vendor/jsm/${f}.js`)];
 
