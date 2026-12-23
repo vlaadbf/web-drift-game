@@ -1,38 +1,45 @@
 // Celălalt jucător: mașina și omul lui, mișcate lin din pozițiile primite prin rețea, plus ciocnirea cu el.
 import * as THREE from 'three';
-import { CAR, createCar } from './car.js';
-import { Human, placePose } from './human.js';
+import { CARS, createCar } from './car.js';
+import { Hands, Human, placePose } from './human.js';
 import { Sound } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, ang = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), mix = (a, b, k) => a + (b - a) * k;
 const round = (x) => Math.round(x * 1000) / 1000, ENGINE = ['off', 'crank', 'run'], MODES = ['foot', 'enter', 'drive'];
 // pozițiile din pachet; cele din LERP se amestecă între două pachete, restul se iau ca atare
-const KEYS = ['t', 'mode', 'x', 'z', 'h', 'wx', 'wz', 'steer', 'wf', 'wr', 'heave', 'pitch', 'roll', 'engine', 'rpm', 'gear', 'throttle', 'brake', 'hand', 'lights', 'ign', 'load', 's0', 's1', 's2', 's3', 'px', 'pz', 'yaw', 'pv', 'seq', 'beta'];
-const LERP = ['steer', 'wf', 'wr', 'heave', 'pitch', 'roll', 'rpm', 'throttle', 'brake', 'hand', 'load', 'px', 'pz', 'pv', 'seq', 'beta'];
+const KEYS = ['t', 'mode', 'x', 'z', 'h', 'wx', 'wz', 'steer', 'wf', 'wr', 'heave', 'pitch', 'roll', 'engine', 'rpm', 'gear', 'throttle', 'brake', 'hand', 'lights', 'ign', 'load', 's0', 's1', 's2', 's3', 'px', 'pz', 'yaw', 'pv', 'seq', 'beta', 'boost'];
+const LERP = ['steer', 'wf', 'wr', 'heave', 'pitch', 'roll', 'rpm', 'throttle', 'brake', 'hand', 'load', 'px', 'pz', 'pv', 'seq', 'beta', 'boost'];
 
 /** Starea mea, împachetată pentru trimis. */
 export function pack(p, me, { mode, seq, lights, still }) {
   const s = Math.sin(p.h), c = Math.cos(p.h), W = p.wheels, k = still ? 0 : 1;
   return [Math.round(performance.now()), Math.max(0, MODES.indexOf(mode)), p.x, p.z, p.h, (s * p.vx + c * p.vy) * k, (c * p.vx - s * p.vy) * k, p.steer, (p.wf[0] + p.wf[1]) / 2 * k, p.wr * k, p.heave, p.pitch, p.roll,
-    ENGINE.indexOf(p.engine), Math.round(p.rpm), p.gear, p.throttle, p.brake, p.hand, lights ? 1 : 0, p.ignition ? 1 : 0, p.load, ...W.map((w) => (w.slip > 1.05 && w.vs > 1.6 ? clamp((w.vs - 1.4) / 9, 0, 1) * clamp(w.load / 3200, 0.3, 1.4) : 0) * k), me.x, me.z, me.yaw, me.v * k, seq, p.beta].map(round);
+    ENGINE.indexOf(p.engine), Math.round(p.rpm), p.gear, p.throttle, p.brake, p.hand, lights ? 1 : 0, p.ignition ? 1 : 0, p.load, ...W.map((w) => (w.slip > 1.05 && w.vs > 1.6 ? clamp((w.vs - 1.4) / 9, 0, 1) * clamp(w.load / 3200, 0.3, 1.4) : 0) * k), me.x, me.z, me.yaw, me.v * k, seq, p.beta, p.boost || 0].map(round);
 }
 
 export class Mate {
-  /** env: scene, land, smoke, skids, night, shadow, enterPose(t, from) → { pose, door } */
-  constructor(carData, body3d, env) {
-    this.env = env; const car = this.car = createCar(carData), near = {};
-    // luminile lui nu intră în scenă: fiecare lumină în plus încetinește toate materialele; farurile și stopurile se văd oricum aprinse
-    car.head.removeFromParent(); car.head.target.removeFromParent(); car.body.children.filter((o) => o.isLight).forEach((l) => l.removeFromParent());
-    if (env.night) car.setNight(256); car.drops.visible = false;
+  /** env: scene, land, smoke, skids, night, files(id) → datele mașinii, enterPose(t, from, spec) → { pose, door } */
+  constructor(body3d, env) {
+    this.env = env; const near = {};
     // aceeași geometrie, dar cu decupaj propriu: la mine capul dispare în vederea din interior, la el nu
     for (const k in body3d.parts) { const a = body3d.parts[k], g = near[k] = new THREE.BufferGeometry(); g.attributes = a.attributes; g.index = a.index; g.userData = a.userData; }
-    // de departe interiorul nu se vede, iar umbra lui e oricum în umbra caroseriei
-    const inner = new Set(['vinyl', 'vinyl2', 'fabric', 'carpet', 'headliner', 'cage', 'leather', 'red', 'gauge', 'needle', 'steel', 'badge'].map((k) => car.M[k])); this.inner = []; car.body.traverse((o) => { if (o.isMesh && (inner.has(o.material) || o.material.isMeshBasicMaterial && o !== car.con)) { o.castShadow = false; if (o !== car.drops) this.inner.push(o); } });
-    this.human = new Human({ ...body3d, parts: near }); this.sound = new Sound(); this.list = []; this.off = null; this.late = 60; this.s = null; this.acc = [0, 0, 0, 0]; this.wheelAng = 0; this.mode = -1; this.t = 0; this.visible = false;
-    for (const r of [car.root, this.human.root]) r.traverse((o) => o.layers.enable(1)); // se vede și în oglindă
+    this.human = new Human({ ...body3d, parts: near }); this.human.root.traverse((o) => o.layers.enable(1)); this.hands = new Hands(); this.sound = new Sound(false); this.list = []; this.off = null; this.late = 60; this.s = null; this.acc = [0, 0, 0, 0]; this.wheelAng = 0; this.mode = -1; this.t = 0; this.visible = false; this.car = null; this.garage = {};
   }
-  setPaint(id) { this.car.setPaint(id); }
-  hide() { this.visible = false; this.list = []; this.s = null; this.off = null; this.mode = -1; this.car.root.removeFromParent(); this.human.root.removeFromParent(); this.sound.setMuted(true); }
+  /** Mașina și culoarea lui; un model nou se descarcă întâi, apoi îl înlocuiește pe cel vechi. */
+  async dress(id, paint) {
+    if (!CARS[id]) id = 'm3'; this.want = id; let car; try { const data = await this.env.files(id); car = this.garage[id] ||= this.build(data); } catch { return; } // rămâne mașina veche; următorul mesaj încearcă iar
+    if (this.want !== id) return; if (paint) car.setPaint(paint); if (car === this.car) return;
+    this.car?.root.removeFromParent(); this.car = car; this.close = null; this.mode = -1; if (this.visible) this.env.scene.add(car.root);
+  }
+  build(data) {
+    const { night } = this.env, car = createCar(data), lights = [];
+    // luminile lui nu intră în scenă: fiecare lumină în plus încetinește toate materialele; farurile și stopurile se văd oricum aprinse
+    car.root.traverse((o) => { if (o.isLight) lights.push(o); }); if (night) car.setNight(256); for (const l of lights) l.removeFromParent(); car.drops.visible = false;
+    // de departe interiorul nu se vede, iar umbra lui e oricum în umbra caroseriei
+    const inner = new Set(['vinyl', 'vinyl2', 'fabric', 'carpet', 'headliner', 'cage', 'leather', 'red', 'gauge', 'needle', 'steel', 'badge'].map((k) => car.M[k])); car.inner = []; car.body.traverse((o) => { if (o.isMesh && (inner.has(o.material) || o.material.isMeshBasicMaterial && o !== car.con)) { o.castShadow = false; if (o !== car.drops) car.inner.push(o); } });
+    car.root.traverse((o) => o.layers.enable(1)); return car; // se vede și în oglindă
+  }
+  hide() { this.visible = false; this.list = []; this.s = null; this.off = null; this.mode = -1; this.car?.root.removeFromParent(); this.human.root.removeFromParent(); this.sound.setMuted(true); }
 
   push(a) {
     if (!Array.isArray(a) || a.length !== KEYS.length || !a.every(Number.isFinite)) return; const q = {}; KEYS.forEach((k, i) => { q[k] = a[i]; });
@@ -58,13 +65,13 @@ export class Mate {
   local(x, z) { const s = this.s, dx = x - s.x, dz = z - s.z, S = Math.sin(s.h), C = Math.cos(s.h); return [dx * C - dz * S, dx * S + dz * C]; }
 
   update(dt, camera, ear) {
-    if (!this.list.length) return; const { scene, land, night } = this.env, s = this.s = this.sample(), car = this.car, H = this.human; this.t += dt;
+    if (!this.list.length || !this.car) return; const CAR = this.car.spec, { scene, land, night } = this.env, s = this.s = this.sample(), car = this.car, H = this.human; this.t += dt;
     if (!this.visible) { this.visible = true; scene.add(car.root); this.sound.setMuted(ear.muted); }
     // planul roților pe teren, ca la mașina mea
     const P = car.wheels.map((w) => this.world(w.base.x, w.base.z)), y = P.map(([x, z]) => land(x, z)), f = (y[0] + y[1] - y[2] - y[3]) / 2 / (CAR.zF - CAR.zR), l = ((y[0] - y[1]) / CAR.trackF + (y[2] - y[3]) / CAR.trackR) / 2, y0 = (y[0] + y[1] + y[2] + y[3]) / 4 - f * (CAR.zF + CAR.zR) / 2;
     car.root.position.set(s.x, y0, s.z); car.root.rotation.set(-Math.atan(f), s.h, Math.atan(l), 'YXZ'); car.body.position.y = CAR.drop + s.heave; car.body.rotation.set(s.pitch, 0, s.roll);
     car.wheels.forEach((w, i) => { w.hub.position.y = w.base.y + clamp(y[i] - y0 - f * w.base.z - l * w.base.x, -0.05, 0.05); w.hub.rotation.y = w.front ? s.steer : 0; w.ang = (w.ang || 0) + (w.front ? s.wf : s.wr) * dt; w.spin.rotation.x = w.ang * w.dir; w.hub.rotation.z = (w.dir > 0 ? 1 : -1) * (w.front ? 0.045 : 0.025); });
-    this.wheelAng += (-s.steer * 5.4 - this.wheelAng) * (1 - Math.exp(-dt * 18)); car.steerSpin.rotation.z = this.wheelAng;
+    this.wheelAng += clamp((-s.steer * 7.5 - this.wheelAng) * (1 - Math.exp(-dt * 13)), -17 * dt, 17 * dt); car.steerSpin.rotation.z = this.wheelAng;
     car.setLights(!!s.lights && (!night || !!s.ign || MODES[s.mode] !== 'drive'), !!s.ign && s.brake > 0.1 && s.gear !== 0, !!s.ign, false);
     if (night) { const to = camera.position.clone().sub(car.root.position).normalize(), face = car.lights ? Math.max(0, to.x * Math.sin(s.h) + to.z * Math.cos(s.h)) ** 3 : 0; for (const q of car.flares) { q.visible = face > 0.01; q.material.opacity = face * 1.6; } }
 
@@ -73,19 +80,19 @@ export class Mate {
     if (s.mode !== this.mode) {
       const was = MODES[this.mode]; this.mode = s.mode;
       if (mode === 'foot') { scene.add(H.root); H.move = 0; } else { car.body.add(H.root); H.root.position.set(0, 0, 0); H.root.rotation.set(0, 0, 0); }
-      if (mode === 'enter') { const [a, b] = this.local(s.px, s.pz), out = was !== 'foot'; let yaw = out ? -1.35 : ang(s.yaw, s.h); if (yaw > PI / 2 + 0.3) yaw -= 2 * PI; this.from = placePose(Human.stand(this.t), out ? V(1.75, -CAR.drop, -0.95) : V(a, -CAR.drop, b), yaw); }
+      if (mode === 'enter') { const [a, b] = this.local(s.px, s.pz), out = was !== 'foot'; let yaw = out ? -1.35 : ang(s.yaw, s.h); if (yaw > PI / 2 + 0.3) yaw -= 2 * PI; this.from = placePose(Human.stand(this.t), out ? V(1.75 + CAR.out, -CAR.drop, -0.95) : V(a, -CAR.drop, b), yaw); }
     }
     let door = 0;
     if (mode === 'foot') { const w = ang(s.yaw, this.yaw ?? s.yaw) / Math.max(dt, 1e-3); this.yaw = s.yaw; H.walk(dt, s.pv, this.t, w, night); H.root.position.set(s.px, land(s.px, s.pz), s.pz); H.root.rotation.y = s.yaw; }
-    else if (mode === 'enter') { const e = this.env.enterPose(s.seq, this.from); door = e.door; H.apply(e.pose); }
-    else H.apply(Human.drive({ wheel: this.wheelAng, throttle: s.throttle, brake: s.brake, hand: s.hand > 0.3 ? 1 : 0, side: clamp(-s.roll * 0.6, -0.1, 0.1) }));
+    else if (mode === 'enter') { const e = this.env.enterPose(s.seq, this.from, CAR); door = e.door; H.apply(e.pose); }
+    else H.apply(Human.drive({ car: CAR, wheel: this.wheelAng, hands: this.hands.update(dt, this.wheelAng, s.hand > 0.3), throttle: s.throttle, brake: s.brake, hand: s.hand > 0.3 ? 1 : 0, side: clamp(-s.roll * 0.6, -0.1, 0.1) }));
     car.doorL.rotation.y = door;
 
-    const close = camera.position.distanceTo(car.root.position) < 24; if (close !== this.close) { this.close = close; for (const o of this.inner) o.visible = close; for (const k of ['eyes', 'brows', 'lashes']) H.mesh[k].visible = close; }
+    const close = camera.position.distanceTo(car.root.position) < 24; if (close !== this.close) { this.close = close; for (const o of car.inner) o.visible = close; for (const k of ['eyes', 'brows', 'lashes']) H.mesh[k].visible = close; }
 
     this.marks(dt); const v = Math.hypot(s.wx, s.wz), slip = Math.max(s.s0, s.s1, s.s2, s.s3), S = this.sound;
     if (!S.ctx && ear.sound.ctx) S.share(ear.sound);
-    if (S.ctx) S.update({ rpm: s.rpm, engine: ENGINE[s.engine], load: s.load, speed: v, wr: s.wr, gear: s.gear }, { inside: ear.inside, dist: camera.position.distanceTo(car.root.position), slip, dirt: 0, kerb: 0, snow: night, other: true });
+    if (S.ctx) S.update({ rpm: s.rpm, engine: ENGINE[s.engine], load: s.load, speed: v, wr: s.wr, boost: s.boost, gear: s.gear }, { inside: ear.inside, dist: camera.position.distanceTo(car.root.position), slip, dirt: 0, kerb: 0, snow: night, other: true });
   }
 
   marks(dt) {
@@ -107,7 +114,7 @@ export class Mate {
   }
   /** Pe jos nu trec prin mașina lui. */
   keepOut(x, z) {
-    if (!this.s || !this.visible) return [x, z]; const [l, f] = this.local(x, z), hx = 1.12, hz = 2.42; if (Math.abs(l) >= hx || Math.abs(f) >= hz) return [x, z];
+    if (!this.s || !this.visible) return [x, z]; const [l, f] = this.local(x, z), hx = 1.12 + this.car.spec.out, hz = 2.42; if (Math.abs(l) >= hx || Math.abs(f) >= hz) return [x, z];
     return hx - Math.abs(l) < hz - Math.abs(f) ? this.world(Math.sign(l || 1) * hx, f) : this.world(l, Math.sign(f) * hz);
   }
 }
