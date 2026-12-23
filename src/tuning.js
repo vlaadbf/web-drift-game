@@ -36,7 +36,8 @@ export const LOOKS = {
   eleron: { name: 'Eleron', items: { serie: { name: 'De serie', price: 0 }, gt: { name: 'GT din carbon', price: 2500 } }, not: ['r34'] }, // R34 are deja aripa ei mare
 };
 
-const clean = (t) => {
+/** Piesele citite din salvare sau primite de la prieten, fără valori greșite. */
+export const cleanTune = (t) => {
   const o = { parts: {}, look: {}, own: {} };
   for (const k in UPGRADES) o.parts[k] = Math.min(UPGRADES[k].steps.length, Math.max(0, t?.parts?.[k] | 0));
   for (const k in LOOKS) { const I = LOOKS[k].items; o.own[k] = (Array.isArray(t?.own?.[k]) ? t.own[k] : []).filter((i) => Object.hasOwn(I, i) && I[i].price); const l = t?.look?.[k]; o.look[k] = o.own[k].includes(l) ? l : 'serie'; }
@@ -45,11 +46,11 @@ const clean = (t) => {
 
 /** Portofelul și piesele, peste obiectul salvat al jocului: opt.money și opt.tune[id mașină]. */
 export class Workshop {
-  constructor(opt, save = () => {}) { this.opt = opt; this.save = save; if (!Number.isFinite(opt.money) || opt.money < 0) opt.money = START_MONEY; if (!opt.tune || typeof opt.tune !== 'object') opt.tune = {}; for (const id in opt.tune) opt.tune[id] = clean(opt.tune[id]); }
+  constructor(opt, save = () => {}) { this.opt = opt; this.save = save; if (!Number.isFinite(opt.money) || opt.money < 0) opt.money = START_MONEY; if (!opt.tune || typeof opt.tune !== 'object') opt.tune = {}; for (const id in opt.tune) opt.tune[id] = cleanTune(opt.tune[id]); }
   get money() { return this.opt.money; }
   earn(n) { n = Math.max(0, Math.round(n)) || 0; if (n) { this.opt.money += n; this.save(); } return n; }
   pay(n) { if (n > this.opt.money) return false; this.opt.money -= n; return true; }
-  of(id) { return this.opt.tune[id] ||= clean(); }
+  of(id) { return this.opt.tune[id] ||= cleanTune(); }
   /** Treapta următoare a unei piese, sau null dacă e deja la maximum. */
   next(id, part) { return UPGRADES[part].steps[this.of(id).parts[part]] || null; }
   upgrade(id, part) { const n = this.next(id, part); if (!n || !this.pay(n.price)) return false; this.of(id).parts[part]++; this.save(); return true; }

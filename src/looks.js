@@ -5,7 +5,7 @@ import { effects, LOOKS } from './tuning.js';
 /** Eleronul GT: lamă din carbon cu profil de aripă, două picioare din aluminiu și plăcuțe la capete. */
 function gtWing(car) {
   const rear = car.spec.hull[2], half = Math.min(0.76, car.spec.hull[0] - 0.06), g = new THREE.Group(), carbon = new THREE.MeshPhysicalMaterial({ color: 0x0b0c0e, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06 }), alu = new THREE.MeshStandardMaterial({ color: 0x9da1a6, roughness: 0.35, metalness: 0.9 });
-  const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.layers.mask = car.body.children[0].layers.mask; g.add(o); return o; };
   // capota din spate, căutată de sus în jos, ca picioarele să stea pe tablă la orice mașină
   car.root.updateMatrixWorld(true); const ray = new THREE.Raycaster(), solid = []; car.body.traverse((o) => { if (o.isMesh && o.material === car.M.paint) solid.push(o); });
   const lid = (x, z) => { const a = car.body.localToWorld(new THREE.Vector3(x, 2.5, z)), b = car.body.localToWorld(new THREE.Vector3(x, 0, z)); ray.set(a, b.sub(a).normalize()); const h = ray.intersectObjects(solid, false)[0]; return h ? car.body.worldToLocal(h.point.clone()).y : null; };

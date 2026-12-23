@@ -1,6 +1,6 @@
-# Drift E30
+# Kilometrul Zero
 
-Simulator de drift în browser, cu două mașini, BMW E30 M3 și Nissan Skyline GT-R R34, două hărți de drift (Arena și Ebisu Minami, după circuitul real din Japonia), orașul deschis Constanța (3,3 × 4,1 km, cu străzile și clădirile reale) și o pistă de drag. Mergi până la mașină, te urci, pornești motorul și derapezi. Merge pe telefon (se poate adăuga pe ecranul principal și funcționează offline) și pe calculator.
+Joc cu mașini în browser, cu poveste: pleci din Topraisar cu o mașină ieftină și mergi, cursă după cursă, prin Agigea, strada Industrială și Mamaia, spre București. Cine câștigă ia mașina adversarului. Pe lângă curse, te plimbi și faci drifturi liber prin județul Constanța, pe străzi reale. Merge pe telefon (se poate adăuga pe ecranul principal și funcționează offline) și pe calculator.
 
 ## Pornire locală
 
@@ -20,19 +20,18 @@ Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)`. Pe
 
 | | Calculator | Telefon |
 |---|---|---|
-| Mers / condus | WASD sau săgeți | săgeți pe ecran |
-| Urcă, coboară | F | „Urcă în mașină”, iar din mașină butonul cu ușă, sus în stânga |
-| Pornește motorul | G | START |
+| Condus | WASD sau săgeți | săgeți pe ecran |
+| Pornește motorul, dacă s-a oprit | G | START |
 | Frână de mână | Space | pedala roșie |
 | Cameră (spate, interior, capotă, orbită) | C | butonul cu aparat foto |
 | Ambreiaj | V | |
-| Reașezare pe pistă | R | săgeata rotundă |
+| Reașezare pe drum | R | săgeata rotundă |
 | Faruri | L | |
 | Treapta următoare (doar la drag) | Space | butonul „Treapta” |
 
 Merge și cu gamepad.
 
-Pe ecranul de start alegi harta și mașina, apoi apeși JOACĂ. Culoarea mașinii, vremea și sunetul sunt sub butonul din dreapta sus. Grafica are o singură treaptă, cea mare; rezoluția se reglează singură dacă telefonul nu ține pasul.
+Pe ecranul de start alegi cursa la care ai ajuns sau plimbarea liberă, apoi apeși JOACĂ și ești direct la volan. Mașinile câștigate sunt în garaj, unde se vede și de la cine se câștigă celelalte. Culoarea mașinii, vremea și sunetul sunt sub butonul din dreapta sus. Grafica are o singură treaptă, cea mare; rezoluția se reglează singură dacă telefonul nu ține pasul.
 
 ## Joc în doi
 
@@ -42,7 +41,11 @@ Nu există server propriu. Jucătorii se găsesc prin două brokere MQTT publice
 
 ## Cursa de drag
 
-Sfert de milă (402 m) contra unui adversar, pe două culoare. Pilotul e deja la volan. Aștepți cele trei lumini galbene, accelerezi la verde și schimbi treapta când butonul se face verde. Mașina își ține singură culoarul și frânează după sosire. Cine accelerează înainte de verde pierde startul. După fiecare victorie vine un adversar mai rapid, până la al zecelea.
+Sfert de milă (402 m) contra unui adversar, pe două culoare. Pilotul e deja la volan. Aștepți cele trei lumini galbene, accelerezi la verde și schimbi treapta când butonul se face verde. Mașina își ține singură culoarul și frânează după sosire. Cine accelerează înainte de verde pierde startul. Dacă nu schimbi treapta, cutia o schimbă singură, dar pierzi timp.
+
+## Povestea
+
+Locurile, cursele, adversarii și replicile lor sunt în `src/story.js`; o cursă a cărei mașină nu e încă în `CARS` e sărită, iar un loc care nu e încă în `MAPS` folosește o pistă existentă. Puterea adversarului se calculează la încărcare (`rivalPower` din `src/drag.js`): cele două mașini aleargă întâi fără grafică, iar adversarul e potrivit să ajungă la 1,3 secunde după un șofer aproape perfect în prima cursă și la 0,4 în ultima. Progresul e în `localStorage`, la cheia veche, `drift-e30`.
 
 ## Structură
 
@@ -51,21 +54,19 @@ Sfert de milă (402 m) contra unui adversar, pe două culoare. Pilotul e deja la
 - `src/physics.js` – datele fiecărei mașini (`SPECS`), anvelope, motor, ambreiaj, cutie, transfer de greutate; nu depinde de grafică
 - `src/world.js` – pista, parapetul, decorul și coliziunile, toate dintr-un câmp de distanțe
 - `src/maps.js` – hărțile: traseu, padoc, locul de pornire
-- `src/ebisu.js`, `src/japan.js` – cursul de sud (Minami) de la Ebisu: date reale (traseu, clădiri, relief) și decorul; `tools/build_ebisu.py` generează `src/ebisu.js` din `tools/ebisu_osm.json`
+- `src/story.js` – povestea: locuri, curse, premii, ce s-a câștigat
 - `src/drag.js`, `src/strip.js` – cursa de drag: regulile, semaforul, adversarul și rezultatul; decorul pistei drepte
 - `src/city.js` – Constanța: orașul se construiește pe pătrate de 128 m în jurul jucătorului (străzi, borduri, marcaje, clădiri, copaci, mare, coliziuni); datele stau în `assets/city/constanta.json`, generat de `tools/build_constanta.py`
 - `src/facades.js`, `src/landmarks.js` – fațadele clădirilor; Cazinoul, Moscheea Carol I, Catedrala și Muzeul de Istorie
 - `src/traffic.js` – mașinile parcate, traficul și oamenii de pe trotuare
 - `src/life.js` – spectatorii, steagurile, mașinile parcate și corturile
-- `src/human.js` – personajul: schelet, mers, cinematică inversă; `tools/build_human.py` îi generează fișierele din `assets/human`
+- `src/human.js` – șoferul și oamenii de pe margine: schelet, cinematică inversă; `tools/build_human.py` îi generează fișierele din `assets/human`
 - `src/fx.js`, `src/film.js` – fum, urme, ninsoare; aer luminat de faruri, umbre de contact, mișcare estompată, claritate și granulație
 - `src/audio.js` – motorul din înregistrări reale (`assets/sound/motor.mp3`), restul sunetelor sintetizate
 - `src/main.js` – bucla jocului, camere, meniu, punctaj
 - `src/net.js` – legătura în doi: găsire prin MQTT, WebRTC, rezerva prin broker
 - `src/duo.js` – mașina și omul prietenului: mișcare lină din pachete, urme, fum, sunet, ciocniri
 - `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
-
-Harta Ebisu: traseul, clădirile și drumurile sunt © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licență ODbL. Relieful vine din [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) (în Japonia, date GSI). Pantele pistei sunt netezite și limitate la 11%, iar lățimea, bordurile, portalul și finisajele clădirilor sunt aproximate.
 
 Harta Constanța: străzile, clădirile, plajele, trecerile de pietoni și o parte din copaci vin din [Overture Maps](https://docs.overturemaps.org/attribution/) (ediția 2026-12-16), adică © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licență ODbL, plus amprente de clădiri din Esri Community Maps și Microsoft ML Buildings. Relieful vine din Terrain Tiles, netezit și cu panta străzilor limitată. Înălțimea clădirilor e cea reală doar unde e trecut numărul de etaje; în rest e estimată după tipul clădirii. Culorile, vitrinele, mașinile parcate și cei mai mulți stâlpi și copaci sunt așezați automat.
 

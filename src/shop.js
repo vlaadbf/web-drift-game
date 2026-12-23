@@ -5,7 +5,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const css = (c) => c ? `rgb(${c.map((v) => Math.round(255 * Math.min(1, v) ** (1 / 2.2))).join(' ')})` : '#a4a8ad';
 
 /** root: elementul gol din pagină; car(): { id, name, info } pentru mașina aleasă; onChange(tune): îmbracă mașina, inclusiv la probă. */
-export function createShop(root, { shop, car, onChange, onBuy = () => {}, onClose }) {
+export function createShop(root, { shop, car, onChange, onBuy = () => {} }) {
   let trial = null; // aspectul probat, încă necumpărat: { kind, item }
   const preview = () => { const t = shop.of(car().id); onChange(trial ? { ...t, look: { ...t.look, [trial.kind]: trial.item } } : t); };
   const done = (ok) => { if (ok) onBuy(); preview(); render(); };
@@ -26,10 +26,11 @@ export function createShop(root, { shop, car, onChange, onBuy = () => {}, onClos
     return row;
   }
   function render() {
-    const c = car(), e = effects(shop.of(c.id)), top = root.scrollTop, head = el('header'), x = el('button', 'round', '✕'), w = el('p', 'wallet', cash(shop.money)); x.setAttribute('aria-label', 'Închide'); x.onclick = close;
-    const t = el('div'); t.append(el('h2', '', c.name)); if (c.info) t.append(el('small', '', `${Math.round(c.info.hp * e.power)} CP · ${Math.round(c.info.kg * e.mass)} kg`)); head.append(t, x);
-    root.replaceChildren(head, w, ...Object.keys(UPGRADES).map((k) => part(c.id, k)), ...Object.keys(LOOKS).filter((k) => !LOOKS[k].not?.includes(c.id)).map((k) => look(c.id, k))); root.scrollTop = top;
+    const c = car(), e = effects(shop.of(c.id)), top = root.scrollTop, head = el('header'), w = el('p', 'wallet', cash(shop.money));
+    const t = el('div'); t.append(el('h2', '', c.name)); if (c.info) t.append(el('small', '', `${Math.round(c.info.hp * e.power)} CP · ${Math.round(c.info.kg * e.mass)} kg`)); head.append(t, w);
+    root.replaceChildren(head, ...Object.keys(UPGRADES).map((k) => part(c.id, k)), ...Object.keys(LOOKS).filter((k) => !LOOKS[k].not?.includes(c.id)).map((k) => look(c.id, k))); root.scrollTop = top;
   }
-  function close() { trial = null; preview(); root.hidden = true; onClose(); }
-  return { get open() { return !root.hidden; }, show() { trial = null; root.hidden = false; root.scrollTop = 0; render(); }, close };
+  return { get open() { return !root.hidden; }, show() { trial = null; root.hidden = false; root.scrollTop = 0; render(); },
+    /** Închide lista; ce era doar la probă se dă jos. */
+    hide() { if (root.hidden) return; trial = null; preview(); root.hidden = true; } };
 }
