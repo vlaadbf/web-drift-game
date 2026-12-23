@@ -98,7 +98,8 @@ export function createDrag({ scene, phys, strip, car2, night, smoke, sound, opt,
   // motorul adversarului: una dintre buclele motorului propriu, redată la turația lui
   function hearRival() {
     const c = sound.ctx, src = sound.layers?.[3]; if (!c || !src?.s?.buffer) return;
-    if (!engine) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = src.s.buffer; s.loop = true; f.type = 'lowpass'; f.frequency.value = 1400; g.gain.value = 0; s.connect(f).connect(g).connect(sound.cabin); s.start(); engine = { s, f, g, r: src.r || 3900 }; }
+    if (engine && engine.src !== src) { engine.s.stop(); engine = null; } // sunetul motorului s-a schimbat între timp
+    if (!engine) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = src.s.buffer; s.loop = true; s.loopStart = src.s.loopStart; s.loopEnd = src.s.loopEnd; f.type = 'lowpass'; f.frequency.value = 1400; g.gain.value = 0; s.connect(f).connect(g).connect(sound.cabin); s.start(0, s.loopStart); engine = { src, s, f, g, r: src.r || 3900 }; }
     const t = c.currentTime, far = Math.hypot(rp.x - phys.x, rp.z - phys.z); engine.s.playbackRate.setTargetAtTime(clamp(rp.rpm / engine.r, 0.2, 2.2), t, 0.03); engine.f.frequency.setTargetAtTime(500 + rp.load * 2400, t, 0.03); engine.g.gain.setTargetAtTime((0.16 + 0.34 * rp.load) / (1 + (far / 14) ** 1.5), t, 0.05);
   }
 
