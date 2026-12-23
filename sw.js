@@ -2,10 +2,10 @@
 const CACHE = 'drift-e30-v13';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'vendor/three.module.min.js',
   ...['sky.jpg', 'asphalt.jpg', 'asphalt_n.jpg', 'grass.jpg', 'dirt.jpg', 'bark_oak.jpg', 'bark_pine.jpg', 'leaves.webp', 'fir.webp', 'blades.webp', 'snow.jpg', 'snow_n.webp', 'pack_n.jpg'].map((f) => `assets/${f}`),
-  'assets/ui/arena.webp', 'assets/ui/ebisu.webp', 'assets/ui/drag.webp',
+  'assets/ui/arena.webp', 'assets/ui/ebisu.webp',
   ...['human.bin', 'skin.webp', 'jacket.webp', 'jacket_n.webp', 'shoes.webp', 'hair.webp', 'eyes.webp', 'brows.webp', 'lashes.webp'].map((f) => `assets/human/${f}`),
   ...['car.bin', ...['paint_ao', 'lens', 'lens_n', 'tail_e', 'lamp', 'emblems', 'rim', 'rim_n', 'rim_orm', 'tire', 'tire_n', 'brake', 'brake_n', 'caliper'].map((f) => f + '.webp')].map((f) => `assets/car/${f}`),
-  ...['main', 'geo', 'car', 'physics', 'textures', 'world', 'maps', 'ebisu', 'japan', 'strip', 'drag', 'life', 'human', 'fx', 'film', 'audio', 'input'].map((f) => `src/${f}.js`),
+  ...['main', 'geo', 'car', 'physics', 'textures', 'world', 'maps', 'ebisu', 'japan', 'strip', 'drag', 'life', 'human', 'fx', 'film', 'audio', 'input'].map((f) => `src/${f}.js`), 'assets/ui/drag.webp',
   ...['utils/BufferGeometryUtils', 'geometries/RoundedBoxGeometry', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/Pass', 'postprocessing/MaskPass', 'postprocessing/ShaderPass', 'postprocessing/UnrealBloomPass', 'shaders/CopyShader', 'shaders/LuminosityHighPassShader'].map((f) => `vendor/jsm/${f}.js`)];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));

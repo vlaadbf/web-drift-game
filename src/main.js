@@ -402,5 +402,6 @@ if (!NIGHT) { if (car2) car2.root.visible = false; car.root.visible = human.root
 for (let i = 0; i < 40; i++) advance(1 / 40); // lumina, aburul și camera ajung la locul lor înainte să se vadă ceva
 $('#loading').hidden = true; $('#home').hidden = $('#gearbtn').hidden = false; $('#menu').classList.remove('loading'); applyOptions();
 try { if (sessionStorage.getItem('drift-start')) { sessionStorage.removeItem('drift-start'); play(true); } } catch { /* mod privat */ }
-window.game = { life, drag, G, phys, me, input, score, car, human, world, camera, renderer, advance, draw, action, chase };
+window.game = { life, G, phys, me, input, score, car, human, world, camera, renderer, advance, draw, action, chase };
 requestAnimationFrame((t) => { last = t; frame(t); });
+window.game.drag = drag;
