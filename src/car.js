@@ -374,8 +374,8 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
   body.position.y = CAR.drop;
   const cab = new THREE.Group(); cab.position.copy(CAR.cabin); body.add(cab);
   addParts(M, parts.body.filter(([k]) => k !== 'wiper'), body); squeeze(X.interior(M, spec), spec).build(cab);
-  for (const [y, z, tilt, back] of CAR.plates) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.114), M.plate); p.position.set(0, y, z); p.rotation.set(tilt, back ? PI : 0, 0); body.add(p);
+  for (const [y, z, tilt, back, x = 0, yaw = 0] of CAR.plates) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.114), M.plate); p.position.set(x, y, z); p.rotation.set(tilt, back ? PI : yaw, 0); body.add(p);
   }
 
   for (const [y, z, tilt, r = 0.041] of CAR.badges || []) { const b = new THREE.Mesh(new THREE.CircleGeometry(r, 32), M.badge); b.position.set(0, y, z); b.rotation.set(tilt, z < 0 ? PI : 0, 0, 'YXZ'); body.add(b); }

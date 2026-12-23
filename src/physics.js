@@ -42,6 +42,12 @@ export const SPECS = {
     idle: 760, redline: 6500, Ie: 0.17, Iaxle: 2.1, Ifw: 1.2, maxSteer: 0.64, power: 1.08, turbo: 0.35, help: 1, tc: 0.35,
     susp: street(1340, 0.55), torque: net([[0, 0], [500, 110], [1000, 170], [1800, 280], [5000, 280], [6000, 232], [6500, 195], [6900, 100], [7100, 0]]),
   },
+  a159: { // 1.75 TBi: 200 CP la 4750, 320 Nm la 1400; cutie F40 cu 6 trepte
+    mass: 1430, inertia: 2400, a: 1.1, b: 1.6, h: 0.49, tf: 0.79, tr: 0.78, R: 0.325, drive: 'fwd', tone: 2 / 3,
+    gears: [-3.55, 0, 3.82, 2.16, 1.48, 1.07, 0.88, 0.74], final: 3.73, clutch: 560, bite: 1200,
+    idle: 780, redline: 6200, Ie: 0.17, Iaxle: 2.2, Ifw: 1.25, maxSteer: 0.62, power: 1.08, turbo: 0.32, help: 1, tc: 0.35,
+    susp: street(1430, 0.55), torque: net([[0, 0], [500, 120], [1000, 220], [1400, 320], [3000, 320], [4750, 296], [5500, 250], [6200, 195], [6600, 100], [6800, 0]]),
+  },
   passat: { // 2.0 TFSI: 200 CP la 5100, 280 Nm de la 1800
     mass: 1480, inertia: 2450, a: 1.14, b: 1.57, h: 0.52, tf: 0.775, tr: 0.775, R: 0.324, drive: 'fwd', tone: 2 / 3,
     gears: SIX, final: 3.94, clutch: 520, bite: 1300,
