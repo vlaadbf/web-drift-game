@@ -1,5 +1,5 @@
 // Mașinile. BMW E30 M3: assets/car/ (model de TinoD2, CC BY 4.0). Nissan Skyline GT-R R34: assets/r34/ (model de Lexyc16, CC BY 4.0). Celelalte: fleet.js, cu autorii în README.
-// Caroseria și roțile vin din model, interiorul e construit din cod. Fiecare instanță își ține dimensiunile în car.spec, deci pot sta mai multe în scenă.
+// Caroseria și roțile vin din model; interiorul e în cabin.js (din model), dash.js (după fotografii) sau street.js. Fiecare instanță își ține dimensiunile în car.spec, deci pot sta mai multe în scenă.
 // Axe locale: +X = stânga (partea șoferului), +Y = sus, +Z = înainte. Originea e la jumătatea ampatamentului, la sol.
 import * as THREE from 'three';
 import { NOISE, NOISE_GLSL } from './textures.js';
@@ -10,7 +10,7 @@ import { FLEET } from './fleet.js';
 import { streetCluster, streetConsole, streetDoor, streetInterior, streetKnob, streetMaterials, streetScreen, streetWheel } from './street.js';
 import { cabinInterior, CABINS } from './cabin.js';
 import { DASHED, dashMaterials, dashTrim } from './dash.js';
-import { curve, Kit, lerp, panel, roundPoly, smooth, tube } from './geo.js';
+import { curve, Kit, lerp, panel, roundPoly, smooth } from './geo.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const PI = Math.PI;
@@ -66,29 +66,6 @@ const SQ = (r = 0.02) => roundPoly([[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([a, b
 export function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
-
-function gaugeTexture(o) {
-  return canvasTex(1024, 384, (g, W, H) => {
-    g.fillStyle = '#060606'; g.fillRect(0, 0, W, H);
-    const dial = (cx, cy, r, max, step, label, a0, a1, red, div = 2) => {
-      g.strokeStyle = '#1c1c1c'; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, r + 8, 0, 7); g.stroke();
-      if (red) { g.strokeStyle = '#d02a1c'; g.lineWidth = 9; g.beginPath(); g.arc(cx, cy, r - 5, a0 + (a1 - a0) * red / max, a1); g.stroke(); }
-      g.strokeStyle = g.fillStyle = '#f4f1e6'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const n = max / step * div;
-      for (let i = 0; i <= n; i++) {
-        const a = a0 + (a1 - a0) * i / n, M = i % div === 0; g.lineWidth = M ? 5 : 2.4;
-        g.beginPath(); g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); g.lineTo(cx + Math.cos(a) * (r - (M ? 19 : 11)), cy + Math.sin(a) * (r - (M ? 19 : 11))); g.stroke();
-        if (M && r > 70) { g.font = `bold ${r * 0.155}px Arial`; g.fillText(String(i / div * step), cx + Math.cos(a) * (r - 38), cy + Math.sin(a) * (r - 38)); }
-      }
-      g.font = `${Math.max(13, r * 0.11)}px Arial`; g.fillText(label, cx, cy + r * 0.45);
-    };
-    const A0 = PI * 0.78, A1 = PI * 2.22;
-    dial(345, 192, 158, o.kmh, o.step, 'km/h', A0, A1);
-    dial(700, 192, 158, o.rpm, 1, '1/min x1000', A0, A1, o.red, o.rpm > 8 ? 2 : 5);
-    dial(110, 192, 62, 4, 1, 'BENZIN', PI * 1.1, PI * 1.9, 0, 1);
-    dial(928, 192, 62, 4, 1, '°C', PI * 1.1, PI * 1.9, 3.4, 1);
-  });
 }
 
 function badgeTexture(id) {
@@ -169,17 +146,6 @@ function dropsTexture() {
   });
 }
 
-/** Iluminarea consolei: butoane, radio, reglajele de căldură. */
-function consoleTexture() {
-  return canvasTex(512, 576, (g, W) => {
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, 576); const am = '#ffb070', rd = '#ff4a26'; g.textAlign = 'center'; g.font = 'bold 20px Arial';
-    ['≣', '▥', '△', '❄'].forEach((t, i) => { g.fillStyle = i === 2 ? rd : am; g.font = 'bold 34px Arial'; g.fillText(t, 70 + i * 122, 46); });
-    g.fillStyle = rd; g.font = 'bold 34px monospace'; g.fillText('21:46', 418, 122); g.font = 'bold 18px Arial'; g.fillStyle = '#ff6a40'; g.fillText('FM 98.4', 250, 118);
-    for (let i = 0; i < 6; i++) { g.fillStyle = am; g.fillRect(58 + i * 52, 158, 22, 4); g.font = '15px Arial'; g.fillText(i + 1, 69 + i * 52, 186); } for (let i = 0; i < 4; i++) { g.fillStyle = rd; g.fillRect(392, 156 + i * 13, 50, 4); }
-    [[92, 390], [256, 390], [420, 390]].forEach(([x, y], k) => { for (let i = 0; i <= 14; i++) { const a = PI * 0.8 + i / 14 * PI * 1.4; g.strokeStyle = i > 9 && k === 0 ? rd : '#e9e2d6'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + Math.cos(a) * 58, y + Math.sin(a) * 58); g.lineTo(x + Math.cos(a) * 68, y + Math.sin(a) * 68); g.stroke(); } g.fillStyle = am; g.font = 'bold 19px Arial'; g.fillText(['☼', '✣', '≋'][k], x, y + 94); });
-  });
-}
-
 /* ---------- materiale ---------- */
 function materials(T, spec) {
   for (const k of CARS.m3.tex) T[k] ??= null;
@@ -212,11 +178,9 @@ function materials(T, spec) {
     cage: S({ color: 0xd8d9d6, roughness: 0.4 }),
     leather: S({ color: 0x0d0d0e, roughness: 0.5 }),
     red: S({ color: 0x9b0f0f, roughness: 0.6 }),
-    gauge: S({ map: gaugeTexture(spec.dial), roughness: 0.6, emissive: 0xffc68a, emissiveIntensity: 0.1 }),
     needle: S({ color: 0xff3a10, emissive: 0xff2a00, emissiveIntensity: 0.7, roughness: 0.5 }),
     disc: S({ color: 0x8b8d90, roughness: 0.35, metalness: 0.95 }),
   };
-  m.gauge.emissiveMap = m.gauge.map;
   if (spec.id === 'r34') {
     // stopurile rotunde, farurile limpezi, jantele argintii și etrierii aurii ai lui R34
     Object.assign(m, {
@@ -314,10 +278,10 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
   const mkDoor = (s) => {
     const p = new THREE.Group(), in_ = new THREE.Group(); p.position.set(s * CAR.hinge.x, 0, CAR.hinge.z);
     const d = CB ? addParts(M, (parts.cabDoor || []).filter(([k]) => !CB.skip?.includes(k)), new THREE.Group()) : squeeze(X.door(M, spec), spec, spec.look?.sill ?? 0.72).build();
-    if (s < 0) for (const m of d.children) m.geometry = mirrorGeo(m.geometry);
+    if (CB?.shift) for (const m of d.children) m.position.set(...CB.shift), m.scale.x = CB.wide || 1;
+    if (s < 0) for (const m of d.children) m.geometry = m.geometry.index ? mirrorIndexed(m.geometry) : mirrorGeo(m.geometry);
     if (parts.door && (s > 0 || !spec.look)) addParts(M, parts.door, d, s < 0); // mașinile de stradă au decupată doar ușa șoferului
-    if (CB?.shift) for (const m of d.children) if (parts.cabDoor.some(([, g]) => g === m.geometry)) m.position.set(...CB.shift), m.scale.x = CB.wide || 1;
-    if (CB?.door) { const k = new Kit(M); CB.door(k); k.build(d); } 
+    if (CB?.door) { const k = new Kit(M), n = d.children.length; CB.door(k); k.build(d); if (s < 0) for (const m of d.children.slice(n)) m.geometry = mirrorGeo(m.geometry); }
     d.position.set(-s * CAR.hinge.x, 0, -CAR.hinge.z); in_.add(d); p.add(in_); body.add(p); return p;
   };
   const doorL = mkDoor(1), doorR = mkDoor(-1);
@@ -326,9 +290,9 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
   const steerSpin = CB && parts.cabWheel && !CB.wheel ? addParts(M, parts.cabWheel) : X.wheel(M, spec); if (CB && parts.cabWheel && !CB.wheel) CB.badge?.(steerSpin, M); steer.add(steerSpin); cab.add(steer);
 
   // ceasuri cu ace care se mișcă
-  const cluster = new THREE.Group(); cluster.position.set(...(CL ? CL.at : [0.36, 0.932, 0.316])); cluster.rotation.set(CL?.tilt || 0, PI, 0, 'YXZ');
-  const cw = CL ? CL.w : 0.33;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(cw, CL ? CL.h : cw * 384 / 1024), M.gauge);
+  const cluster = new THREE.Group(); cluster.position.set(...CL.at); cluster.rotation.set(CL.tilt || 0, PI, 0, 'YXZ');
+  const cw = CL.w;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(cw, CL.h), M.gauge);
   cluster.add(face);
   const needles = {};
   const needle = (px, r) => {
@@ -337,14 +301,14 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
     n.position.set((px / 1024 - 0.5) * cw, 0, 0.004); cluster.add(n); return n;
   };
   needles.speed = needle(345, 0.045); needles.rpm = needle(700, 0.045); needles.fuel = needle(110, 0.017); needles.temp = needle(928, 0.017);
-  if (CL) for (const n in needles) { const [x, y] = CL.pos(n); needles[n].position.set(x, y, 0.004); needles[n].scale.setScalar(CL.needle[n] / (n === 'speed' || n === 'rpm' ? 0.045 : 0.017)); }
+  for (const n in needles) { const [x, y] = CL.pos(n); needles[n].position.set(x, y, 0.004); needles[n].scale.setScalar(CL.needle[n] / (n === 'speed' || n === 'rpm' ? 0.045 : 0.017)); }
   const dot = (x, y, c) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.0032, 12), new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, y, 0.004); cluster.add(m); return m; };
   const warn = [dot(-0.011, -0.03, 0xff2211), dot(0.0, -0.03, 0xff8800), dot(0.011, -0.03, 0xff2211)];
   const lightOn = dot(0.0, 0.03, 0x22ff55);
   cab.add(cluster);
 
   // consola luminată, stropii de pe parbriz, reflexia roșie a bordului
-  const con = X.con ? X.con(spec) : new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.3), new THREE.MeshBasicMaterial({ map: consoleTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); if (!X.con) con.position.set(0.006, 0.752, 0.236), con.rotation.set(0.16, PI + 0.16, 0); (CB ? inner : cab).add(con);
+  const con = X.con(spec); (CB ? inner : cab).add(con);
   // ștergătoarele se rotesc pe planul parbrizului; în urma lor sticla e curată, apoi se umple iar de stropi
   const g0 = wsMap(0, 0.03), wUp = wsMap(0, 0.9).sub(g0).normalize(), wN = new THREE.Vector3(-1, 0, 0).cross(wUp).normalize(); if (wN.z < 0) wN.negate();
   const piv = [0.5, -0.06].map((x) => wsMap(x / spec.ws.x[0], 0.03).addScaledVector(wN, 0.014)), wipers = piv.map((p) => {
@@ -364,7 +328,7 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
 
   // schimbător și frână de mână
   const lever = new THREE.Group(); lever.position.set(...(CB?.lever || [0, 0.46, 0.1])); if (CB) lever.position.sub(CAR.cabin);
-  { const k = new Kit(M); if (X.knob) X.knob(k, spec); else k.add('steel', cyl(0.006, 0.2, 10), { at: [0, 0.1, 0] }).add('leather', new THREE.SphereGeometry(0.024, 18, 14), { at: [0, 0.205, 0], scale: [1, 1.15, 1] }); k.build(lever); }
+  { const k = new Kit(M); X.knob(k, spec); k.build(lever); }
   const hbrake = new THREE.Group(); hbrake.position.copy(CAR.brake.at);
   // manetă hidraulică de drift, înaltă, lângă volan: șoferul o vede și ajunge repede la ea
   { const k = new Kit(M); k.add('steel', cyl(0.0095, 0.34, 12), { at: [0, 0.17, 0] }).add('leather', cyl(0.0165, 0.135, 18), { at: [0, BRAKE_GRIP, 0] }).add('steel', cyl(0.0185, 0.008, 18), { at: [0, BRAKE_GRIP - 0.071, 0] }).add('red', cyl(0.0175, 0.014, 18), { at: [0, BRAKE_GRIP + 0.074, 0] }); k.build(hbrake); }
@@ -408,7 +372,7 @@ hub.add((x < 0 ? calR : calL).clone());
     head.angle = 0.72; head.penumbra = 0.3; head.distance = 130; head.decay = 1.15; head.color.setHex(0xffe9c8); head.target.position.set(0, 0.0, 14); head.castShadow = true; head.map = beamTexture(); head.shadow.mapSize.set(shadow, shadow); head.shadow.camera.near = 0.6; head.shadow.bias = -0.0015; head.shadow.normalBias = 0.02;
   };
   car.setLights = (on, brake, ign, inside) => {
-    const nt = car.night; con.visible = (nt || !!X.con) && ign; red.position.set(inside ? 0.36 : 0, inside ? 1 + CAR.cabin.y : 0.7, inside ? -0.02 : -2.6); red.intensity = !nt ? 0 : inside ? (ign ? 0.007 : 0) : (on ? 0.7 : 0) + (brake ? 4 : 0); drops.material.color.setScalar(nt ? (on ? 0.95 : 0.25) : 1);
+    const nt = car.night; con.visible = ign; red.position.set(inside ? 0.36 : 0, inside ? 1 + CAR.cabin.y : 0.7, inside ? -0.02 : -2.6); red.intensity = !nt ? 0 : inside ? (ign ? 0.007 : 0) : (on ? 0.7 : 0) + (brake ? 4 : 0); drops.material.color.setScalar(nt ? (on ? 0.95 : 0.25) : 1);
     car.lights = on; M.lamp.emissiveIntensity = on ? 3.2 : 0; M.tail.emissiveIntensity = (on ? 0.55 : 0) + (brake ? 2.4 : 0);
     M.gauge.emissiveIntensity = nt ? (ign ? 2.6 : 0) : on ? 0.85 : ign ? 0.22 : 0.06; head.intensity = on ? (nt ? 780 : 90) : 0; lightOn.visible = on;
   };

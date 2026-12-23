@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { box, canvasTex, cyl } from './car.js';
 import { Kit, lerp, smooth } from './geo.js';
 import { skin, vent } from './r34.js';
-import { LAYOUT } from './street.js';
+import { LAYOUT, streetKnob } from './street.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** Un plan de lucru: centrul și înclinarea unui panou; at(x, y, z) dă locul unei piese pe el, z negativ iese spre șofer. */
@@ -63,6 +63,7 @@ function drive(parent, spec, at, w, h, rot) { // meniul iDrive de pe ecran
 
 /* ---------- BMW F30 ---------- */
 function f30Parts(k) {
+  k.add('headliner', box(0.21, 0.014, 0.36, 0.006, 3), { at: [0, 1.316, -0.08], rot: [0.1, 0, 0] }); k.add('piano', box(0.11, 0.014, 0.09, 0.006, 3), { at: [0, 1.31, -0.01], rot: [0.1, 0, 0] }); for (const s of [-1, 1]) k.add('headliner', box(0.09, 0.016, 0.05, 0.006), { at: [s * 0.17, 1.323, 0.113], rot: [0.45, 0, 0] }); // plafoniera și clemele parasolarelor
   // ornamentul lat din bord și linia roșie Sport Line trec prin spatele gurilor de aer
   k.add('piano', skin(48, 4, (u, v) => { const x = lerp(0.68, -0.68, u); return [x, lerp(0.83, 0.96, v), 0.5 + v * 0.03 + 0.03 * smooth(0.3, 0.68, Math.abs(x))]; }));
   k.add('red', skin(48, 2, (u, v) => { const x = lerp(-0.15, -0.6, u); return [x, lerp(0.8505, 0.8565, v), 0.452 + 0.012 * smooth(0.45, 0.6, -x)]; }));
@@ -73,20 +74,27 @@ const f30Glow = (spec) => group(glow(F30S, 0.26, 0.1, 2400, (g, t) => { t('FM 98
 
 /* ---------- Golf 4 ---------- */
 const GR = panelAt([0, 0.664, 0.5], 0.02, 0.12);
+const GH = panelAt([0, 0.597, 0.488], 0.02);
+function golfKnob(k) { // burduf de piele și mingea de golf
+  k.add('leather', new THREE.LatheGeometry([[0.048, 0.01], [0.041, 0.022], [0.042, 0.028], [0.03, 0.046], [0.031, 0.052], [0.017, 0.076], [0.011, 0.094]].map((p) => new THREE.Vector2(...p)), 24)); streetKnob(k, { look: { knob: 'golf' } });
+}
 function golfParts(k) {
   // radioul „gamma”, cu casetă, în locașul din model
   k.add('piano', box(0.182, 0.056, 0.02, 0.004), GR.put(0, 0.004, 0)); k.add('gloss', box(0.098, 0.018, 0.005, 0.002), GR.put(0, 0.018, -0.011)); k.add('dark', box(0.1, 0.012, 0.004, 0.001, 1), GR.put(0, -0.001, -0.0095));
   for (const s of [-1, 1]) { k.add('piano', cyl(0.0105, 0.014, 26), GR.knob(s * 0.076, 0.016, -0.016)); for (let i = 0; i < 2; i++) k.add('gloss', box(0.018, 0.008, 0.006, 0.0015), GR.put(s * 0.076, -0.004 - i * 0.012, -0.011)); } for (let i = 0; i < 6; i++) k.add('gloss', box(0.0145, 0.008, 0.006, 0.0015), GR.put((i - 2.5) * 0.0168, -0.0165, -0.011));
+  // căldura: trei butoane rotunde pe placa lor; burduful cutiei manuale
+  k.add('piano', box(0.205, 0.058, 0.012, 0.008, 3), GH.put(0, 0, 0)); for (let i = -1; i <= 1; i++) { k.add('gloss', cyl(0.0225, 0.004, 36), GH.knob(i * 0.065, 0, -0.007)); k.add('piano', cyl(0.0185, 0.02, 32, 0.0175), GH.knob(i * 0.065, 0, -0.016)); k.add('cage', box(0.0022, 0.013, 0.002, 0.0006, 1), GH.put(i * 0.065, 0.009, -0.0265)); }
+  k.add('piano', box(0.12, 0.012, 0.17, 0.008, 3), { at: [0, 0.507, 0.325], rot: [-0.12, 0, 0] });
   k.add('soft', skin(20, 6, (u, v) => [lerp(0.2, -0.2, u), 0.957 + 0.014 * Math.sin(u * PI) - 0.02 * v, lerp(0.62, 0.86, v)])); // capacul difuzorului de sus
 }
-const golfGlow = (spec) => group(glow(GR, 0.2, 0.06, 2600, (g, t) => { t('FM 98.4', 0, 0.018, 0.0125, '#ff4a30'); ['1', '2', '3', '4', '5', '6'].forEach((s, i) => t(s, (2.5 - i) * 0.0168, -0.0165, 0.006, '#ff5a3c')); }, -0.0145));
+const golfGlow = (spec) => group(glow(GR, 0.2, 0.06, 2600, (g, t) => { t('FM 98.4', 0, 0.018, 0.0125, '#ff4a30'); ['1', '2', '3', '4', '5', '6'].forEach((s, i) => t(s, (2.5 - i) * 0.0168, -0.0165, 0.006, '#ff5a3c')); }, -0.0145), glow(GH, 0.2, 0.07, 2600, (g, t, px) => { ['#ff4a30', '#dfe6ee', '#dfe6ee'].forEach((c, i) => { const [x, y] = px((1 - i) * 0.065, 0); g.lineWidth = 6; for (const [a, b, q] of i ? [[0.8, 2.2, c]] : [[0.8, 1.45, '#3f94ea'], [1.55, 2.2, c]]) { g.strokeStyle = q; g.beginPath(); g.arc(x, y, 0.0242 * 2600, a * PI, b * PI); g.stroke(); } }); }, -0.0085));
 
 export const CABINS = {
-  f30: { file: 'f30', rim: 0.172, clear: [[[-0.16, 1.18, 0.12], [0.16, 1.34, 0.32]]], mirror: [0, 1.25, 0.19], door: (k) => k.add('soft', panelTri([[0.32, 0.93], [0.7, 0.9], [0.68, 0.95], [0.36, 1.12]], 0.742)), lever: [0, 0.655, 0.255], parts: f30Parts, badge: (g, M) => disc(g, M, 0.022, -0.05), trim: (spec) => ({ cluster: cluster(spec, { at: [0.34, 0.936, 0.533], w: 0.292, tilt: 0.02 }), con: f30Glow, knob: bmwKnob, screen: (p) => drive(p, spec, [-0.022, 0.989, 0.566], 0.2, 0.084, -0.23) }) },
+  f30: { file: 'f30', rim: 0.172, clear: [[[-0.2, 1.15, 0.12], [0.2, 1.37, 0.46]], [[-0.55, 0.35, -1.1], [0.55, 1.1, -0.2]], ...[-1, 1].flatMap((s) => [[[Math.min(s * 0.45, s * 0.6), 1.3, -0.36], [Math.max(s * 0.45, s * 0.6), 1.42, -0.04]], [[Math.min(s * 0.58, s * 0.67), 1.06, -0.48], [Math.max(s * 0.58, s * 0.67), 1.24, -0.28]]])], mirror: [0, 1.25, 0.19], door: (k) => k.add('soft', panelTri([[0.32, 0.93], [0.7, 0.9], [0.68, 0.95], [0.36, 1.12]], 0.742)), lever: [0, 0.655, 0.255], parts: f30Parts, badge: (g, M) => disc(g, M, 0.022, -0.05), trim: (spec) => ({ cluster: cluster(spec, { at: [0.34, 0.936, 0.533], w: 0.292, tilt: 0.02 }), con: f30Glow, knob: bmwKnob, screen: (p) => drive(p, spec, [-0.022, 0.989, 0.566], 0.2, 0.084, -0.23) }) },
   e90: { file: 'e90', rim: 0.175, lever: [0.012, 0.54, 0.165], parts: e90Parts, badge: (g, M) => disc(g, M, 0.022, -0.066), trim: (spec) => ({ cluster: cluster(spec, { at: [0.364, 0.926, 0.543], w: 0.36, tilt: 0.17 }), con: e90Glow, knob: bmwKnob, screen: null }) },
   // E92 are bordul și scaunele de la E90, dar plafonul, stâlpii și geamurile lui: din model rămâne doar ce e sub geam
   e92: { file: 'e90', rim: 0.175, shift: [0, -0.03, 0.06], skip: ['headliner'], lever: [0.012, 0.51, 0.225], parts: e90Parts, badge: (g, M) => disc(g, M, 0.022, -0.066), trim: (spec) => ({ cluster: cluster(spec, { at: [0.364, 0.896, 0.603], w: 0.36, tilt: 0.17 }), con: e90Glow, knob: bmwKnob, screen: (p) => drive(p, spec, [-0.042, 0.92, 0.5305], 0.21, 0.08, -0.12) }) },
-  golf4: { file: 'golf4', clear: [[[-0.5, 0.55, -0.1], [0.55, 1.1, 0.75]]], lever: [0, 0.5, 0.33], parts: golfParts, trim: (spec) => ({ cluster: cluster(spec, { at: [0.3665, 0.884, 0.622], w: 0.36, tilt: 0.25 }), con: golfGlow, screen: null }) },
+  golf4: { file: 'golf4', clear: [[[-0.5, 0.55, -0.1], [0.55, 1.1, 0.75]]], lever: [0, 0.5, 0.33], parts: golfParts, trim: (spec) => ({ cluster: cluster(spec, { at: [0.3665, 0.884, 0.622], w: 0.36, tilt: 0.25 }), con: golfGlow, knob: golfKnob, screen: null }) },
 };
 /** Placă subțire, văzută din habitaclu: puncte [z, y] la distanța x de mijloc. */
 const panelTri = (l, x) => { const g = new THREE.BufferGeometry(), p = []; for (let i = 1; i + 1 < l.length; i++) for (const q of [l[0], l[i], l[i + 1]]) p.push(x, q[1], q[0]); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; };

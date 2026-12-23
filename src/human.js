@@ -3,6 +3,7 @@
 // se calculează prin cinematică inversă, deci același corp merge, urcă în mașină și conduce.
 import * as THREE from 'three';
 import { lerp, smooth } from './geo.js';
+import { CABINS } from './cabin.js';
 import { BRAKE_GRIP, CARS } from './car.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, RAD = PI / 180;

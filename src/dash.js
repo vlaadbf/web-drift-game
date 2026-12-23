@@ -1,4 +1,4 @@
-// Habitaclurile desenate din cod după fotografii de presă ale mașinilor adevărate: BMW E30 M3, E36, E46, Audi A4 B6 și Nissan Skyline R34.
+// Habitaclurile desenate din cod după fotografii de presă ale mașinilor adevărate: BMW E30 M3, E36, E46, Audi A4 B6, VW Passat B6 și Nissan Skyline R34.
 // Fiecare are bordul, consola, ceasurile, volanul și ușile ei; scaunul e o piesă comună (assets/seat/seat.bin), cu alte materiale la fiecare.
 // Axele sunt ale habitaclului: +X stânga (șoferul), +Y sus, +Z înainte; volanul stă la (0,36, 0,86, 0,1).
 import * as THREE from 'three';
@@ -91,7 +91,7 @@ function plate(C, o, night) {
     g.save(); C.shape(g, W, H); g.clip(); if (night) g.fillStyle = '#000'; else { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, C.bg[0]); q.addColorStop(1, C.bg[1]); g.fillStyle = q; } g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
     const txt = (t, x, y, s, c = ink, f = 'bold') => { g.fillStyle = c; g.font = `${f} ${s}px Arial`; g.fillText(t, x, y); }, disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
     const ticks = ([x, y, r], a0, a1, n, big, label, red = n + 1, size = r * 0.18) => { for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n), M = i % big === 0, c = Math.cos(a), s = Math.sin(a), R = r - 5, l = M ? R * 0.14 : R * 0.08; g.strokeStyle = i >= red ? '#ff3420' : ink; g.lineWidth = M ? 5.5 : 2.6; g.beginPath(); g.moveTo(x + c * R, y + s * R); g.lineTo(x + c * (R - l), y + s * (R - l)); g.stroke(); const t = M && label(i / big); if (t !== false && t !== undefined) txt(t, x + c * R * 0.71, y + s * R * 0.71, size); } };
-    if (!night) for (const [n, [x, y, r]] of Object.entries(D)) { if (C.ring) { const q = g.createLinearGradient(x, y - r - 12, x, y + r + 12); q.addColorStop(0, '#f0f2f4'); q.addColorStop(0.5, C.ring); q.addColorStop(1, '#5b5e62'); disc(x, y, r + (r > 100 ? 9 : 6), q); disc(x, y, r + 3, '#1b1c1e'); } disc(x, y, r, C.face || '#0a0b0c'); }
+    if (!night) for (const [n, [x, y, r]] of Object.entries(D)) { if (C.ring && !(C.inset && r < 60)) { const q = g.createLinearGradient(x, y - r - 12, x, y + r + 12); q.addColorStop(0, '#f0f2f4'); q.addColorStop(0.5, C.ring); q.addColorStop(1, '#5b5e62'); disc(x, y, r + (r > 100 ? 9 : 6), q); disc(x, y, r + 3, '#1b1c1e'); } disc(x, y, r, C.face || '#0a0b0c'); }
     const kn = o.kmh / o.step, [sx, sy, sr] = D.speed, [rx, ry, rr] = D.rpm;
     ticks(D.speed, A0, A1, kn * 2, 2, (i) => i && !(kn > 13 && i % 2) ? String(i * o.step) : false, 999, sr * 0.145); txt('km/h', sx, sy - sr * 0.36, 17);
     ticks(D.rpm, A0, A1, o.rpm * 4, 4, String, 999, rr * 0.19); txt('1/min', rx, ry - rr * 0.38, 15); txt('x1000', rx, ry - rr * 0.26, 15);
@@ -113,6 +113,8 @@ const PLATES = {
     more(g, { txt, night }) { if (!night) { g.fillStyle = '#060708'; g.beginPath(); g.roundRect(420, 336, 184, 52, 8); g.fill(); } txt('148213', 512, 350, 22, '#ff7a2c'); txt('+7.5 °C  22:46', 512, 374, 18, '#ff7a2c'); strip(g, 96, 346, 300, 34, 4, night, SIGNS.slice(0, 4)); strip(g, 628, 346, 300, 34, 4, night, SIGNS.slice(4)); txt('l/100km', 678, 304, 14); } },
   a4: { h: 392, w: 0.355, y: 0.921, bg: ['#141517', '#0b0c0d'], ring: '#c3c7cb', face: '#090a0b', glow: '#ff2a1c', at: { rpm: [316, 192, 144], speed: [708, 192, 144], temp: [104, 256, 80], fuel: [920, 256, 80] }, fuel: ['0', '1/2', '1'], shape: round(240, 90),
     more(g, { txt, night }) { if (!night) { g.fillStyle = '#120405'; g.beginPath(); g.roundRect(466, 66, 92, 236, 6); g.fill(); } [['22:46', 24], ['FM 98.4', 18], ['+7.5°C', 20], ['OK', 26], ['148213', 19], ['213.4', 19]].forEach(([t, s], i) => txt(t, 512, 88 + i * 37, s, '#ff2a1c')); strip(g, 250, 346, 524, 36, 8, night, SIGNS); } },
+  passat: { h: 388, w: 0.355, y: 0.92, bg: ['#17181a', '#0c0d0e'], ring: '#c3c7cb', face: '#090a0b', glow: '#dfe9ff', at: { rpm: [262, 196, 162], speed: [762, 196, 162], temp: [262, 288, 48], fuel: [762, 288, 48] }, inset: true, shape: round(200, 90),
+    more(g, { txt, night }) { if (!night) { g.fillStyle = '#060708'; g.beginPath(); g.roundRect(442, 70, 140, 210, 8); g.fill(); } [['22:46', 30], ['+7.5 °C', 26], ['8.4 l/100', 23], ['148213', 25], ['213.4', 23]].forEach(([t, s], i) => txt(t, 512, 96 + i * 40, s, '#ff5a3c')); strip(g, 440, 300, 144, 34, 3, night, ['⛭', 'ABS', '(P)']); } },
 };
 const clusterOf = (id) => { const C = PLATES[id], w = C.w, k = w / 1024, r = (n) => C.at[n][2] * k * 0.86; return { at: [0.357, C.y, 0.327], w, h: C.h * k, needle: { speed: r('speed'), rpm: r('rpm'), fuel: r('fuel'), temp: r('temp') }, pos: (n) => [(C.at[n][0] - 512) * k, (C.h / 2 - C.at[n][1]) * k] }; };
 
@@ -229,6 +231,28 @@ const CARS = {
     },
     knob(k) { k.add('leather', new THREE.LatheGeometry([[0.05, 0], [0.043, 0.012], [0.044, 0.018], [0.031, 0.036], [0.032, 0.042], [0.018, 0.066], [0.012, 0.085]].map(V2), 24)); k.add('steel', cyl(0.0065, 0.06, 12), { at: [0, 0.09, 0] }); k.add('decor', cyl(0.0125, 0.012, 24), { at: [0, 0.104, 0] }); k.add('leather', new THREE.LatheGeometry([[0.0115, 0.108], [0.0145, 0.115], [0.021, 0.132], [0.0245, 0.148], [0.0215, 0.16], [0.013, 0.1665], [0, 0.168]].map(V2), 28)); k.add('alu', cyl(0.0135, 0.003, 28), { at: [0, 0.1675, 0] }); },
   },
+  passat: {
+    board(k) { // VW Passat B6: gurile de aer înrămate, radioul RCD 300, climatizarea Climatronic
+      const B = new Board(k, ...A4S), w = '#ff4a34'; B.add('piano', box(0.256, 0.272, 0.014, 0.012, 4), 0, -0.004, 0.0068); for (const s of [-1, 1]) B.add('alu', box(0.119, 0.069, 0.01, 0.009, 3), s * 0.0635, 0.092, -0.001).vent(s * 0.0635, 0.092, 0.111, 0.061, 5); B.row(0, 0.047, 5, 0.043, 0.04, 0.014, ['ESP', '♨', '△', '♨', 'P'], 0.0068, w);
+      B.win(0, -0.0015, 0.212, 0.074).win(0, 0.013, 0.124, 0.034, 'piano').text('FM1  98.4 MHz', 0, 0.019, 0.0105, w).text('Constanța   TP', 0, 0.006, 0.0075, w); for (const s of [-1, 1]) B.knob(s * 0.0845, -0.024, 0.0125, { ring: 'alu', h: 0.015 }).key(s * 0.0845, 0.021, 0.03, 0.011, s > 0 ? 'FM/AM' : 'CD', 0.0052, w).key(s * 0.0845, 0.0065, 0.03, 0.011, s > 0 ? 'SCAN' : 'TONE', 0.0052, w); B.row(0, -0.0255, 6, 0.0215, 0.0185, 0.0125, ['1', '2', '3', '4', '5', '6'], 0.0068, w);
+      B.win(0, -0.074, 0.212, 0.052).win(0, -0.062, 0.1, 0.018, 'piano').text('21.0   AUTO   21.0', 0, -0.062, 0.0088, w); for (const s of [-1, 1]) B.knob(s * 0.0815, -0.074, 0.0195, { ring: 'alu', h: 0.018 }); B.row(0, -0.087, 6, 0.0195, 0.017, 0.0125, ['AUTO', '▥', '✣−', '✣+', '⟲', 'A/C'], 0.0045, w).add('decor', box(0.21, 0.02, 0.01, 0.004, 3), 0, -0.118, -0.002); return B;
+    },
+    interior(k, spec) {
+      const F = far(spec), b = (x) => [smooth(0.085, 0.17, x) * (1 - smooth(0.56, 0.64, x)), 1.1 * Math.max(0, Math.abs(x - 0.357) - 0.1) ** 1.6];
+      sweep(k, 'soft', 0.74, -0.74, b, [[F, 0.68], [F - 0.03, 0.885], [0.62, 0.93], [0.5, 0.948], [0.4, 0.945], [0.335, 0.93], [0.312, 0.91], [0.308, 0.88], [0.318, 0.86], [0.33, 0.85], [0.33, 0.82], [0.325, 0.78], [0.345, 0.72], [0.42, 0.62]], [[F, 0.68], [F - 0.03, 0.885], [0.62, 0.955], [0.46, 0.988], [0.28, 1.01], [0.235, 1.004], [0.225, 0.99], [0.234, 0.972], [0.34, 0.968], [0.345, 0.855], [0.29, 0.846], [0.27, 0.836], [0.276, 0.8], [0.4, 0.66]]);
+      for (const s of [1, -1]) { const v = new Board(k, [s * 0.66, 0.885, 0.305], 0.02); v.add('alu', box(0.104, 0.062, 0.01, 0.008, 3), 0, 0, -0.001).vent(0, 0, 0.096, 0.054, 5); }
+      for (const [x, w] of [[-0.435, 0.53], [0.645, 0.19]]) { k.add('decor', box(w, 0.036, 0.014, 0.004, 3), { at: [x, 0.836, 0.322] }); k.add('alu', box(w, 0.0035, 0.016, 0.0012), { at: [x, 0.8155, 0.3205] }); } k.add('piano', cyl(0.0265, 0.014, 32), { at: [0.625, 0.783, 0.316], rot: [PI / 2, 0, 0] }); k.add('alu', cyl(0.0185, 0.02, 32), { at: [0.625, 0.783, 0.313], rot: [PI / 2, 0, 0] });
+      k.add('soft2', box(0.5, 0.15, 0.035, 0.018, 4), { at: [-0.42, 0.737, 0.328], rot: [0.14, 0, 0] }); k.add('alu', box(0.08, 0.018, 0.012, 0.006), { at: [-0.42, 0.79, 0.309], rot: [0.14, 0, 0] }); k.add('soft2', box(0.48, 0.15, 0.04, 0.016, 3), { at: [0.41, 0.72, 0.345], rot: [0.2, 0, 0] });
+      const B = this.board(k); B.add('soft2', box(0.29, 0.3, 0.12, 0.024, 4), 0, -0.012, 0.078);
+      k.add('soft2', box(0.235, 0.1, 0.62, 0.03, 4), { at: [0, 0.4, 0.02] }); k.add('soft2', box(0.215, 0.18, 0.13, 0.03, 4), { at: [0, 0.52, 0.29], rot: [-0.5, 0, 0] }); k.add('decor', box(0.19, 0.012, 0.32, 0.008, 3), { at: [0, 0.449, 0.09], rot: [-0.03, 0, 0] }); boot(k, 0.12, 'alu', [0, 0.457, 0.1]); k.add('soft2', box(0.15, 0.13, 0.3, 0.04, 5), { at: [0, 0.48, -0.32] }); for (const x of [0.035, -0.035]) k.add('dark', cyl(0.031, 0.006, 32), { at: [x, 0.453, -0.09] });
+    },
+    door: { insert: 'dark2', pull: 'alu', strip: 0.034, keys: 4 },
+    wheel(k) { // patru spițe subțiri, cele de jos argintii
+      rim(k, 0.0178); web(k, 'soft2', [[0, 0.046], [0.055, 0.044], [0.1, 0.022], [0.17, 0.008], [0.174, -0.016], [0.168, -0.034], [0.115, -0.03], [0.086, -0.044], [0.05, -0.078], [0, -0.08]], 0.01, 0.006, -0.004); for (const s of [-1, 1]) k.add('alu', slab([[-0.012, 0.05], [-0.0145, 0.166], [0.0145, 0.166], [0.012, 0.05]], 0.008, 0.004), { at: [0, 0, -0.003], rot: [0, 0, PI + s * 0.5] });
+      const h = pad(0.164, 0.128, 0.05, { crown: 0.012, r: 0.5, taper: -0.14 }); h.rotateY(PI); k.add('soft', h, { at: [0, -0.012, 0] }); roundel(k, 0.027, -0.0435, -0.006); for (const s of [-1, 1]) for (const [x, y] of [[-0.008, 0.008], [0.008, 0.008], [-0.008, -0.006], [0.008, -0.006]]) k.add('gloss', box(0.0145, 0.0125, 0.006, 0.002), { at: [s * 0.112 + x, 0.002 + y, -0.0125] });
+    },
+    knob(k, spec) { CARS.a4.knob(k, spec); },
+  },
   r34: {
     own: true, // ceasurile și ecranul rămân cele din r34.js
     paint: { soft: 0x26282d, soft2: 0x2a2c32, side: 0x1b1d23, stitch: 0xb01818, decor: 0x8f8c86 },
@@ -271,7 +295,7 @@ export function dashMaterials(m, spec) {
   if (C.paint) Object.assign(m, { soft: S({ color: p.soft, roughness: 0.86, side: THREE.DoubleSide }), soft2: S({ color: p.soft2, roughness: 0.9 }), gloss: S({ color: 0x08090a, roughness: 0.25 }), piano: S({ color: 0x141517, roughness: 0.5 }), alu: S({ color: 0x94979b, roughness: 0.4, metalness: 0.75 }), dark2: S({ color: p.side, roughness: 0.95 }), stitch: S({ color: p.stitch, roughness: 0.7 }), decor: S({ color: p.decor ?? 0x1b1c1e, roughness: 0.42, metalness: 0.7 }) });
   if (cloth[spec.id]) m.grey = S({ map: cloth[spec.id](), roughness: 0.96 });
   for (const n of ['soft', 'soft2', 'dark2', 'leather', 'decor']) if (!m[n].map) { if (n === 'decor') continue; m[n].bumpMap = grain(); m[n].bumpScale = 0.45; }
-  if (!C.paint) { m.soft.color.setHex(0x252628); m.soft2.color.setHex(0x222326); }
+  if (!C.paint && look.dash === undefined) { m.soft.color.setHex(0x252628); m.soft2.color.setHex(0x222326); }
   m.stripe = S({ map: canvasTex(96, 16, (g) => { g.fillStyle = '#c9ccd0'; g.fillRect(0, 0, 96, 16); ['#3f8fd8', '#1b2c66', '#d8261c'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.moveTo(18 + i * 20 + 8, 0); g.lineTo(18 + i * 20 + 28, 0); g.lineTo(18 + i * 20 + 20, 16); g.lineTo(18 + i * 20, 16); g.fill(); }); }), roughness: 0.5 });
   if (spec.id === 'r34') m.badge = S({ map: canvasTex(256, 256, (g) => { g.fillStyle = '#0b0b0d'; g.beginPath(); g.arc(128, 128, 128, 0, 7); g.fill(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#d9dcdf'; g.font = '900 92px Arial'; g.save(); g.translate(128, 84); g.scale(1.2, 0.8); g.fillText('GT', 0, 0); g.restore(); g.save(); g.translate(128, 168); g.scale(1.5, 1); g.fillText('R', 0, 0); g.restore(); }), roughness: 0.3, transparent: true });
   if (!C.own) m.gauge = S({ map: plate(PLATES[spec.id], spec.dial, false), emissiveMap: plate(PLATES[spec.id], spec.dial, true), roughness: 0.5, alphaTest: 0.5, emissive: 0xffffff, emissiveIntensity: 0.1 });
@@ -281,7 +305,7 @@ export function dashMaterials(m, spec) {
 export function dashTrim(spec, seat) {
   const C = CARS[spec.id]; if (!C) return null; const own = C.own;
   return {
-    interior: (M) => { const k = new Kit(M); common(k, spec, { alu: own || spec.look?.sport }); C.interior(k, spec); seats(k, seat); rear(k, spec.look?.rear ?? 0, own); if (!own) sides(k, spec); else { k.add('headliner', box(0.03, 0.2, 0.13, 0.012), { at: [0.71, 0.99, -0.57], both: true }); k.add('headliner', box(0.03, 0.22, 0.12, 0.012), { at: [0.69, 1.18, -0.56], both: true }); } return k; },
+    interior: (M) => { const k = new Kit(M); common(k, spec, { alu: own || spec.look?.sport }); C.interior(k, spec); seats(k, seat); rear(k, spec.look?.rear ?? 0, own); k.add('soft2', box(1.3, 0.62, 0.02, 0.006), { at: [0, 0.61, -1.36 + (spec.look?.rear ?? 0)], rot: [-0.38, 0, 0] }); if (spec.id === 'm3') { k.add('soft2', box(0.02, 0.66, 0.2, 0.008), { at: [0.735, 0.62, -0.53], both: true }); k.add('soft2', box(0.03, 0.2, 1.5, 0.01), { at: [0.745, 0.33, 0.1], both: true }); } if (!own) sides(k, spec); else { k.add('headliner', box(0.03, 0.2, 0.13, 0.012), { at: [0.71, 0.99, -0.57], both: true }); k.add('headliner', box(0.03, 0.22, 0.12, 0.012), { at: [0.69, 1.18, -0.56], both: true }); } return k; },
     door: (M) => { const k = new Kit(M); doorCard(k, spec, C.door); return k; },
     wheel: (M) => { const k = new Kit(M); C.wheel(k); return k.build(); },
     knob: (k) => C.knob(k, spec), con: () => C.board(null).glow(spec.look?.dials.glow || '#ffb070'), ...(own ? {} : { cluster: clusterOf(spec.id), screen: null }), ...(own ? { screen: r34Screen } : {}),

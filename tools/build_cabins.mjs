@@ -39,7 +39,7 @@ const RECIPES = {
       if (z > 0.5 && ax < 0.1 && y > 0.94 && y < 1.07 && n[2] < -0.8) return [g, 'gloss'];
       if (x > 0.17 && x < 0.51 && y > 0.86 && z > 0.525 && n[2] < -0.7) return [g, 'dark'];
       if (ax < 0.17 && y > 0.735 && y < 0.93 && z < 0.5) return [g, y > 0.838 || c.n < 700 ? 'piano' : 'gloss'];
-      if (c.n < 700 && y > 0.7) return [g, 'piano'];
+      if (c.n < 700 && y > 0.7) return [g, y > 1.15 ? 'headliner' : 'piano'];
       if (ax < 0.17 && y < 0.735 && z < 0.5) return [g, c.n < 700 ? 'piano' : n[1] > 0.75 && y > 0.6 ? 'decor' : 'soft2'];
       return [g, y < 0.36 ? 'carpet' : y > 0.8 ? 'soft' : 'soft2'];
     },
