@@ -96,15 +96,17 @@ Object.assign(CARS, {
   // „BMW 3 Series (E90) 2004-2012” de szymonpasterczyk734, CC BY 4.0
   e90: {
     map: ([x, y, z]) => [z - 1, y, 2.136 - x], wheel: [0.745, 0.318, 1.381], lining: true, orient: true,
+    // stopurile de facelift: roșii până sus, cu dungi de LED și lumina de mers înapoi la mijloc; bara fără baghetele cromate
+    cuts: [['tail', [[-1, 0, 0, 0.545], [0, 1, 0, -0.822], [0, -1, 0, 0.872]], 'tailw'], ['tail', [[0, 1, 0, -0.888], [0, -1, 0, 0.902], [-1, 0, 0, 0.715]], 'led'], ['tail', [[0, 1, 0, -0.786], [0, -1, 0, 0.8], [-1, 0, 0, 0.715]], 'led']],
     door: { x: 0.45, belt: 0.925, frame: [[0.64, 0.925], [0.454, 1.07], [0.23, 1.224], [0.1, 1.288], [-0.078, 1.323], [-0.25, 1.336], [-0.452, 1.344], [-0.341, 0.925]], panel: [[0.747, 0.312], [0.771, 0.526], [0.774, 0.7], [0.752, 0.782], [0.64, 0.925], [-0.341, 0.925], [-0.318, 0.846], [-0.302, 0.654], [-0.302, 0.51], [-0.315, 0.328]] },
     piece(m, c) {
       const wheel = c.lo[0] > 0.58 && c.lo[2] > 1.04 && c.hi[2] < 1.72 && c.hi[1] < 0.66, other = !wheel && Math.abs(c.lo[0] + c.hi[0]) > 1.16 && Math.abs(Math.abs(c.lo[2] + c.hi[2]) / 2 - 1.381) < 0.34 && c.hi[1] < 0.66 && c.hi[2] - c.lo[2] < 0.66, back = c.hi[2] < -1.9;
       if (/^interior|color_chart/.test(m) || c.lo[1] > 1.1 && c.lo[2] > 0.05 && c.hi[2] < 0.5 && c.lo[0] > -0.2 && c.hi[0] < 0.2) return null; // și oglinda din mijloc: jocul o are pe a lui
       if (/tyre|rims|steel/.test(m) || (wheel || other) && /chrome|logo|black|alum/.test(m)) return wheel ? ['wheel', m === 'tyre' ? 'tire' : m === 'steel1' ? 'disc' : m === 'logo_blue' ? 'logoB' : m === 'logo_white' ? 'logoW' : /black/.test(m) ? 'plastic' : 'rim'] : null;
-      if (m === 'body_color') return ['body', 'paint']; if (m === 'glass_window1') return ['body', 'windows'];
+      if (m === 'body_color') return c.lo[2] > 1.8 && c.lo[1] > 0.3 && c.hi[1] < 0.36 ? null : ['body', 'paint']; if (m === 'glass_window1') return ['body', 'windows'];
       if (m === 'logo_blue') return ['body', 'logoB']; if (m === 'logo_white') return ['body', 'logoW'];
-      if (m === 'glass_lamp') return ['body', back ? 'tailw' : 'lens']; if (m === 'glass_lamp_fr') return ['body', c.hi[2] < 1 ? 'amber' : 'lens']; if (m === 'glass_lamp_rear' || m === 'light_red_1' || m === 'chrome_red') return ['body', 'tail'];
-      if (m === 'light2' || m === 'chrome_or') return ['body', back ? 'tail2' : 'amber']; if (m === 'light') return ['body', back ? 'tail' : 'lamp'];
+      if (m === 'glass_lamp') return ['body', back ? 'tail' : 'lens']; if (m === 'glass_lamp_fr') return ['body', c.hi[2] < 1 ? 'amber' : 'lens']; if (m === 'glass_lamp_rear' || m === 'light_red_1' || m === 'chrome_red') return ['body', 'tail'];
+      if (m === 'light2' || m === 'chrome_or') return ['body', back ? 'tail' : 'amber']; if (m === 'light') return ['body', back ? 'tail' : 'lamp'];
       if (m === 'chrome') return ['body', c.lo[2] > 1.6 && c.hi[1] < 0.76 && Math.abs(c.lo[0] + c.hi[0]) > 0.7 ? 'lamphi' : 'chrome']; if (m === 'aluminium') return ['body', 'chrome'];
       return ['body', 'plastic'];
     },
@@ -139,15 +141,18 @@ Object.assign(CARS, {
   // „BMW 3 Series (F30) 2011-2018” de szymonpasterczyk (Merc_TV), CC BY 4.0, din varianta pregătită pentru web în BMW_3D_landing. Are ușile separate.
   f30: {
     map: ([x, y, z]) => [-z, y - 0.0148, x], wheel: [0, -0.0148, 0], tire: [0.34, 0.243, 0.112], lining: true, loose: true,
+    // farurile și stopurile de dinainte de facelift: inele rotunde, sticlă roșie netedă cu dungi de LED și lumina de mers înapoi pe capotă
+    tori: [['lamp', 0.565, 0.662, 1.935, 0.045, 0.0055], ['lamp', 0.697, 0.678, 1.9, 0.049, 0.0055]],
+    cuts: [['tail', [[-1, 0, 0, 0.555], [1, 0, 0, -0.375], [0, 1, 0, -0.885], [0, -1, 0, 0.927]], 'tailw'], ['tail', [[0, 1, 0, -0.852], [0, -1, 0, 0.866], [-1, 0, 0, 0.765]], 'led'], ['tail', [[0, 1, 0, -0.822], [0, -1, 0, 0.836], [-1, 0, 0, 0.765]], 'led'], ['tail', [[1, 0, 0, -0.6], [0, 1, 0, -0.905], [0, -1, 0, 0.919], [-1, 0, 0, 0.765]], 'led']],
     piece(m, c, node) {
       if (node === 'wheel') return ['wheel', m === 'black' ? 'plastic' : m];
-      const g = node === 'doorFL' ? 'door' : 'body'; if (/interior|headliner|blade|tailLens/.test(m) || m === 'metal' && c.hi[1] < 0.8 || m === 'gloss' && (node === 'trunk' || node === 'body' && c.lo[2] > 1.5)) return null; // fără lamele și eleronul M Performance: e Sport Line de serie
+      const g = node === 'doorFL' ? 'door' : 'body'; if (/interior|headliner|blade|tailLed/.test(m) || m === 'tailDark' && c.n > 60 || m === 'reflector' && c.hi[1] < 0.5 || m === 'drl' && c.hi[1] < 0.735 || m === 'metal' && c.hi[1] < 0.8 || m === 'gloss' && (node === 'trunk' || node === 'body' && c.lo[2] > 1.5)) return null; // fără lamele și eleronul M Performance: e Sport Line de serie
       if (m === 'paint' && c.lo[2] > 1.85 && c.hi[2] < 2.02 && c.hi[0] - c.lo[0] > 0.6 && c.hi[1] < 0.75) return ['body', 'blackout']; // panoul din spatele grilelor
       if (m === 'chrome' && c.hi[1] > 0.7 && Math.abs(c.lo[0]) < 0.06 && c.hi[0] < 0.06) return null; // emblemele se desenează în joc
       if (m === 'under') return ['body', 'blackout'];
-      return [g, { paint: 'paint', trim: 'piano', satin: 'plastic', metal: 'plastic', glassRoof: 'windows', black: 'plastic', chrome: 'chrome', glassClear: 'lens', fog: 'lens', gloss: c.hi[1] > 0.9 ? 'paint' : 'plastic', headInner: 'lamphi', drl: 'lamp', blade: 'plastic', reflector: 'tail', tailDark: 'tail', tailLed: 'tail', glass: 'windows', mirror: 'side_mirror' }[m] || 'plastic'];
+      return [g, { paint: 'paint', trim: 'piano', satin: 'plastic', metal: 'plastic', glassRoof: 'windows', black: 'plastic', chrome: 'chrome', glassClear: 'lens', fog: 'lens', gloss: c.hi[1] > 0.9 ? 'paint' : 'plastic', headInner: 'lamphi', drl: 'lamp', blade: 'plastic', reflector: 'tail', tailLens: 'tail', tailDark: 'tail', glass: 'windows', mirror: 'side_mirror' }[m] || 'plastic'];
     },
-    simplify: { paint: 0.17, plastic: 0.12, piano: 0.1, chrome: 0.3, tail: 0.05, tailback: 0.05, tailglass: 0.2, lamphi: 0.5, lens: 0.5, headliner: 0.12, gloss2: 0.3, rim: 0.3, disc: 0.3, blackout: 0.4 }, err: { paint: 0.004, piano: 0.01, tail: 0.02, tailback: 0.03, plastic: 0.015, rim: 0.01, headliner: 0.02, chrome: 0.01 },
+    simplify: { paint: 0.17, plastic: 0.12, piano: 0.1, chrome: 0.3, tail: 0.4, tailback: 0.05, tailglass: 0.2, lamphi: 0.5, lens: 0.5, headliner: 0.12, gloss2: 0.3, rim: 0.3, disc: 0.3, blackout: 0.4 }, err: { paint: 0.004, piano: 0.01, tail: 0.002, tailback: 0.03, plastic: 0.015, rim: 0.01, headliner: 0.02, chrome: 0.01 },
   },
 });
 
@@ -245,6 +250,18 @@ for (const [y, z, tilt, r] of car.rings || []) { // cele patru inele Audi: [y, z
   }
 }
 
+for (const [m, planes, to] of car.cuts || []) { // vopsește altfel partea unui material dintre plane: a·|x| + b·y + c·z + d >= 0
+  const o = bins.get('body ' + m); if (!o) continue; const d = bin('body', to), T = o.T, v8 = (i) => [o.P[i * 3], o.P[i * 3 + 1], o.P[i * 3 + 2], o.N[i * 3], o.N[i * 3 + 1], o.N[i * 3 + 2], o.U[i * 2], o.U[i * 2 + 1]]; o.T = [];
+  const put = (b, q) => { for (let i = 1; i + 1 < q.length; i++) for (const v of [q[0], q[i], q[i + 1]]) { b.T.push(b.P.length / 3); b.P.push(...v.slice(0, 3)); b.N.push(...v.slice(3, 6)); b.U.push(v[6], v[7]); } };
+  for (let i = 0; i < T.length; i += 3) {
+    let q = [v8(T[i]), v8(T[i + 1]), v8(T[i + 2])]; const out = [];
+    for (const [a, b, c, e] of planes) { const f = (v) => a * Math.abs(v[0]) + b * v[1] + c * v[2] + e, A = [], B = []; q.forEach((u, j) => { const w = q[(j + 1) % q.length], fu = f(u), fw = f(w); (fu >= 0 ? A : B).push(u); if (fu >= 0 !== fw >= 0) { const g = u.map((x, k) => x + (w[k] - x) * fu / (fu - fw)); A.push(g); B.push(g); } }); if (B.length > 2) out.push(B); q = A; if (q.length < 3) break; }
+    if (q.length < 3) o.T.push(T[i], T[i + 1], T[i + 2]); else { put(d, q); for (const r of out) put(o, r); }
+  }
+}
+for (const [m, x, y, z, r, t] of car.tori || []) for (const s of [1, -1]) { // inele de lumină, cu fața în față
+  const o = bin('body', m), b = o.P.length / 3, n = 32, k = 8; for (let i = 0; i <= n; i++) for (let j = 0; j <= k; j++) { const a = i / n * 2 * Math.PI, c = j / k * 2 * Math.PI, R = r + t * Math.cos(c); o.P.push(x * s + R * Math.cos(a), y + R * Math.sin(a), z + t * Math.sin(c)); o.N.push(Math.cos(c) * Math.cos(a), Math.cos(c) * Math.sin(a), Math.sin(c)); o.U.push(0, 0); if (i < n && j < k) { const v = b + i * (k + 1) + j, w = v + k + 1; o.T.push(v, w, v + 1, w, w + 1, v + 1); } }
+}
 for (const [x, y, z, r] of car.pipes || []) for (const s of [1, -1]) { // țevi de eșapament: [x, y, z, raza]
   const n = 24; for (const [g, a, b, m] of [[1, r, r, 'chrome'], [-1, r * 0.86, r * 0.86, 'chrome'], [0, r, r * 0.86, 'chrome'], [0, r * 0.86, 0, 'plastic']]) { const o = bin('body', m), v0 = o.P.length / 3, z0 = m === 'plastic' ? z + 0.05 : z, len = g ? 0.12 : 0;
     for (let i = 0; i <= n; i++) { const t = i / n * 2 * Math.PI, c = Math.cos(t), d = Math.sin(t); for (const [R, w] of [[a, z0], [b, z0 + len]]) { o.P.push(x * s + R * c, y + R * d, w); o.N.push(c * g, d * g, g ? 0 : -1); o.U.push(0, 0); } if (i < n) { const q = v0 + i * 2; o.T.push(...(g > 0 ? [q, q + 1, q + 2, q + 1, q + 3, q + 2] : [q, q + 2, q + 1, q + 1, q + 2, q + 3])); } } }
