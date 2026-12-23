@@ -44,10 +44,12 @@ Pe ecranul de start alegi harta și apeși JOACĂ. Culoarea mașinii, vremea și
 - `src/life.js` – spectatorii, steagurile, mașinile parcate și corturile
 - `src/human.js` – personajul: schelet, mers, cinematică inversă; `tools/build_human.py` îi generează fișierele din `assets/human`
 - `src/fx.js`, `src/film.js` – fum, urme, ninsoare; aer luminat de faruri, umbre de contact, mișcare estompată, claritate și granulație
-- `src/audio.js` – sunet sintetizat
+- `src/audio.js` – motorul din înregistrări reale (`assets/sound/motor.mp3`), restul sunetelor sintetizate
 - `src/main.js` – bucla jocului, camere, meniu, punctaj
 - `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
 
 Harta Ebisu: traseul, clădirile și drumurile sunt © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licență ODbL. Relieful vine din [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) (în Japonia, date GSI). Pantele pistei sunt netezite și limitate la 11%, iar lățimea, bordurile, portalul și finisajele clădirilor sunt aproximate.
+
+Sunetul motorului este făcut din trei înregistrări reale de pe Freesound, toate cu licență CC0: [„Bmw E60”](https://freesound.org/s/718130/) de C-R-I-X-U-S (mersul), [„Car Starting and Accelerating”](https://freesound.org/s/433584/) de jackthemurray (pornirea și ralantiul, la eșapament) și [„engine start BMW 320 VG91”](https://freesound.org/s/57939/) de joanfelipsound (electromotorul). Au fost aduse la turație constantă, egalizate și tăiate în bucle; turația buclelor este recalculată pentru un motor cu 6 cilindri.
 
 Grafica folosește [three.js](https://threejs.org) (licență MIT, inclusă în `vendor/`). Texturile din `assets/` (cer, asfalt, zăpadă, iarbă, frunze, scoarță) sunt prelucrate din fotografii [Poly Haven](https://polyhaven.com), licență CC0. Caroseria și roțile sunt adaptate după [„[FREE] BMW M3 E30”](https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422) de [TinoD2](https://sketchfab.com/TinoD2), licență [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modificat: separat pe piese, comprimat, cu alte materiale). Corpul, hainele și părul personajului vin din [MakeHuman](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), ale cărui resurse grafice sunt CC0.
