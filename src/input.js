@@ -6,7 +6,7 @@ export class Input {
     this.keys = new Set(); this.act = act; this.look = { x: 0, y: 0 }; this.pads = {}; this.kSteer = 0; this.enabled = false; this.pad0 = [];
     this.touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && !matchMedia('(pointer: fine)').matches;
     document.body.classList.toggle('is-touch', this.touch);
-    const map = { KeyF: 'use', KeyG: 'engine', KeyC: 'camera', KeyL: 'lights', KeyR: 'reset', Escape: 'menu' };
+    const map = { KeyF: 'use', KeyG: 'engine', KeyC: 'camera', KeyL: 'lights', KeyR: 'reset', Space: 'shift', Escape: 'menu' };
     addEventListener('keydown', (e) => {
       if (!this.enabled && e.code !== 'Escape') return; if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^(Arrow|Space|Key[WASD])/.test(e.code)) e.preventDefault();
@@ -57,7 +57,7 @@ export class Input {
     if (g) {
       const ax = (i) => Math.abs(g.axes[i] || 0) > 0.09 ? g.axes[i] : 0, b = (i) => g.buttons[i]?.value || 0;
       o.steer -= ax(0); o.mx += ax(0); o.my -= ax(1); o.throttle = Math.max(o.throttle, b(7)); o.brake = Math.max(o.brake, b(6)); o.hand = Math.max(o.hand, b(0)); this.look.x += ax(2) * dt * 2.4; this.look.y += ax(3) * dt * 1.6;
-      const M = { 1: 'use', 3: 'camera', 9: 'engine', 8: 'reset' }; for (const i in M) { const on = b(i) > 0.5; if (on && !this.pad0[i] && this.enabled) this.act(M[i]); this.pad0[i] = on; } if (b(10) > 0.5) o.run = 1;
+      const M = { 1: 'use', 3: 'camera', 9: 'engine', 8: 'reset', 0: 'shift' }; for (const i in M) { const on = b(i) > 0.5; if (on && !this.pad0[i] && this.enabled) this.act(M[i]); this.pad0[i] = on; } if (b(10) > 0.5) o.run = 1;
     }
     o.steer = clamp(o.steer, -1, 1);
     if (!this.enabled) Object.assign(o, { throttle: 0, brake: 0, hand: 0, steer: 0, mx: 0, my: 0 });

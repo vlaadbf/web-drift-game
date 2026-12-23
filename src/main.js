@@ -13,6 +13,7 @@ import { CameraPass, ScreenPass } from './film.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { lerp, smooth } from './geo.js';
+import { createDrag } from './drag.js';
 
 const $ = (s) => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -20,7 +21,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angDiff = (
 /* ---------- setări ---------- */
 const coarse = matchMedia('(pointer: coarse)').matches;
 const store = (() => { try { return JSON.parse(localStorage.getItem('drift-e30') || '{}'); } catch { return {}; } })();
-const opt = { paint: 'rosu', sound: 'on', scene: 'noapte', map: 'arena', best: 0, bestEbisu: 0, ...store };
+const opt = { paint: 'rosu', sound: 'on', scene: 'noapte', map: 'arena', best: 0, bestEbisu: 0, bestDrag: 0, bestDragNoapte: 0, dragLevel: 0, ...store };
 const save = () => { try { localStorage.setItem('drift-e30', JSON.stringify(opt)); } catch { /* mod privat */ } };
 // O singură treaptă de grafică, cea mare. Pe telefon scad doar valorile pe care ecranul mic nu le arată; rezoluția se reglează singură.
 const Q = { lamps: 3, dpr: 1.75, out: 2, air: 9, ao: 11, aniso: 12, leaves: 120, trees: 270, farTrees: 7000, grass: 11000, shadow: 2048, area: 34, smoke: 320, skids: 4000, mirror: 2, post: true, msaa: 4, taps: 10, snow: 3200, crowd: 260, cars: 6 };
@@ -40,7 +41,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.1
 
 await progress('Se construiește mașina…', 12);
 await progress('Se așterne asfaltul…', 38);
-let photos, body3d, car; try { const an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); const got = await Promise.all([loadAssets(an, NIGHT), loadHuman(an), loadCar(an)]); [photos, body3d] = got; car = createCar(got[2]); scene.add(car.root); } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
+let photos, body3d, car, car2 = null; try { const an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); const got = await Promise.all([loadAssets(an, NIGHT), loadHuman(an), loadCar(an)]); [photos, body3d] = got; car = createCar(got[2]); scene.add(car.root); if (MAP.strip) { car2 = createCar(got[2]); scene.add(car2.root); } } catch { $('#load').textContent = 'Nu s-au putut încărca texturile. Verifică internetul și reîncarcă pagina.'; throw new Error('Texturi lipsă'); }
 scene.environment = environment(renderer, photos, NIGHT, 512); scene.environmentIntensity = 1;
 const world = createWorld(renderer, Q, photos, NIGHT, MAP); scene.add(world.group); const WALL = world.wall, land = world.height;
 await progress('Se echipează pilotul…', 74);
@@ -72,10 +73,10 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 /* ---------- starea jocului ---------- */
-const phys = new CarPhysics((x, z) => world.surfaceAt(x, z)); phys.reset(...SPAWN.car); if (NIGHT) { phys.grip = 0.6; phys.rough = 3.2; phys.ambient = -4; phys.cold = true; }
+const phys = new CarPhysics((x, z) => world.surfaceAt(x, z)); phys.reset(...SPAWN.car); if (NIGHT) { phys.grip = MAP.strip ? 0.82 : 0.6; /* pista de drag e curățată de zăpadă */ phys.rough = 3.2; phys.ambient = -4; phys.cold = true; }
 smoke.floor = MAP.flat ? null : land;
 const me = { x: SPAWN.player[0], z: SPAWN.player[1], yaw: SPAWN.player[2], v: 0, pose: null };
-const G = { mode: 'menu', t: 0, seq: 0, seqDir: 0, from: null, cam: NIGHT ? 'cockpit' : 'chase', camYaw: 0, camPitch: 0.12, lookYaw: 0, lookPitch: 0, lookIdle: 9, lights: NIGHT, wheelAng: 0, shiftAnim: 0, handAnim: 0, driving: false, door: 0, ignT: 0 };
+const G = { mode: 'menu', t: 0, seq: 0, seqDir: 0, from: null, cam: NIGHT && !MAP.strip ? 'cockpit' : 'chase', camYaw: 0, camPitch: 0.12, lookYaw: 0, lookPitch: 0, lookIdle: 9, lights: NIGHT, wheelAng: 0, shiftAnim: 0, handAnim: 0, driving: false, door: 0, ignT: 0 };
 const score = { cur: 0, mult: 1, time: 0, idle: 9, total: 0, dir: 0, show: 0 };
 const CAMS = ['chase', 'cockpit', 'hood', 'far'], CAM_NAMES = { chase: 'Cameră din spate', cockpit: 'Din interior', hood: 'De pe capotă', far: 'Orbită, din afară' };
 
@@ -88,6 +89,7 @@ function action(a) {
   if (a === 'menu') { if (G.playing) openMenu(); else if (G.started) play(); return; }
   if (!G.playing) return; sound.unlock();
   const inCar = G.mode === 'drive';
+  if (drag) { if (a === 'shift') { if (inCar) drag.shift(); return; } if (a === 'reset') return drag.restart(); if (a === 'use' || a === 'engine') return; }
   if (a === 'use') { if (G.mode === 'foot' && nearDoor()) enter(); else if (inCar) { if (phys.speed > 6) say('Încetinește ca să poți coborî'); else G.stopping = true; } }
   if (!inCar) return;
   if (a === 'camera') { G.cam = CAMS[(CAMS.indexOf(G.cam) + 1) % CAMS.length]; G.lookYaw = G.lookPitch = 0; blendCam(0.35); say(CAM_NAMES[G.cam], 1.1); }
@@ -187,6 +189,11 @@ function terrain() {
   PTW.forEach(([l, f], i) => { tilt.e[i] = clamp(h[i] - tilt.y - tilt.f * f - tilt.l * l, -0.05, 0.05); });
   phys.gx = -9.81 * tilt.f / Math.hypot(1, tilt.f); phys.gy = -9.81 * tilt.l / Math.hypot(1, tilt.l);
 }
+/* ---------- cursa de drag ---------- */
+const drag = MAP.strip ? createDrag({ scene, phys, strip: MAP.strip, car2, night: NIGHT, smoke, sound, opt, save, say, haptic, bestKey: NIGHT ? 'bestDragNoapte' : 'bestDrag', onReset() { skids.last.fill(null); G.shake = 0; G.stopping = false; world.resetCones(); chase.yaw = phys.h; chase.init = false; blendCam(0.01); } }) : null;
+/** La drag nu te mai urci: pilotul e deja la volan, pe linia de start. */
+function seat() { car.body.add(human.root); human.root.position.set(0, 0, 0); human.root.rotation.set(0, 0, 0); human.apply(Human.drive({ wheel: 0 })); G.driving = true; document.body.classList.add('drag', 'driving'); }
+
 const PTW = [[CAR.trackF / 2, CAR.zF], [-CAR.trackF / 2, CAR.zF], [CAR.trackR / 2, CAR.zR], [-CAR.trackR / 2, CAR.zR]];
 const carY = (l, f) => tilt.y + tilt.f * f + tilt.l * l, onCar = (x, z) => { const [l, f] = toLocal(x, z); return land(x, z) - carY(l, f); };
 
@@ -258,7 +265,7 @@ const lookAt = (p, t) => { camera.position.copy(p); camera.lookAt(t); };
 function cameras(dt) {
   const l = input.takeLook(); let fov = 55, near = 0.12; if (l.x || l.y) G.lookIdle = 0; else G.lookIdle += dt;
   const sp = phys.speed, port = camera.aspect < 1;
-  if (G.mode === 'menu') { const a = NIGHT ? phys.h + PI + 0.62 + Math.sin(G.t * 0.17) * 0.5 : phys.h + 0.75 + G.t * 0.09, /* noaptea, din spate: farurile bat înainte și stopurile luminează zăpada */ r = port ? 8.5 : 6.1; const c = V(phys.x, tilt.y, phys.z); lookAt(c.clone().add(V(Math.sin(a) * r, 1.25 + Math.sin(G.t * 0.13) * 0.35, Math.cos(a) * r)), c.add(V(0, port ? -0.6 : 0.12, 0))); fov = 42; }
+  if (G.mode === 'menu') { const a = drag && !NIGHT ? phys.h - 0.75 + Math.sin(G.t * 0.17) * 0.4 : NIGHT ? phys.h + PI + 0.62 + Math.sin(G.t * 0.17) * 0.5 : phys.h + 0.75 + G.t * 0.09, /* noaptea, din spate: farurile bat înainte și stopurile luminează zăpada */ r = port ? 8.5 : 6.1; const c = V(phys.x, tilt.y, phys.z); lookAt(c.clone().add(V(Math.sin(a) * r, 1.25 + Math.sin(G.t * 0.13) * 0.35, Math.cos(a) * r)), c.add(V(0, port ? -0.6 : 0.12, 0))); fov = 42; }
   else if (G.mode === 'foot') { G.camYaw -= l.x; G.camPitch = clamp(G.camPitch + l.y, -0.12, 1.1); const d = 3.3, h = V(me.x, 1.5 + land(me.x, me.z), me.z), o = V(-Math.sin(G.camYaw) * Math.cos(G.camPitch), Math.sin(G.camPitch), -Math.cos(G.camYaw) * Math.cos(G.camPitch)); const side = V(-Math.cos(G.camYaw), 0, Math.sin(G.camYaw)).multiplyScalar(0.38); const p = h.clone().add(side).addScaledVector(o, d); p.y = Math.max(0.25 + land(p.x, p.z), p.y); lookAt(p, h.add(side)); fov = 55; }
   else if (G.mode === 'enter') { const [x, z] = toWorld(4.1, -2.5), [tx, tz] = toWorld(0.7, -0.15); lookAt(V(x, 1.75 + Math.max(tilt.y, land(x, z)), z), V(tx, 0.85 + tilt.y, tz)); fov = 42; }
   else {
@@ -274,7 +281,7 @@ function cameras(dt) {
       G.headYaw = damp(G.headYaw || 0, clamp(phys.beta * 0.5 + phys.r * 0.09, -0.62, 0.62), 4, dt); camera.quaternion.copy(tmpQ).multiply(RX.setFromEuler(new THREE.Euler(-(ck ? (NIGHT ? 0.1 : 0.075) : 0.05) - G.lookPitch * 0.8 + hd.z * 0.35 + hd.y * 0.6, PI + clamp(G.lookYaw, -2.4, 2.4) + G.headYaw + G.sway, G.sway * 0.7 - hd.x * 0.75, 'YXZ'))); fov = ck ? (port ? 82 : NIGHT ? 58 : 64) : 62; near = 0.035;
     } else {
       const far = G.cam === 'far', dir = sp > 3 ? phys.h + phys.beta * 0.5 : phys.h; if (!chase.init) { chase.yaw = phys.h; chase.init = true; } chase.yaw += angDiff(dir, chase.yaw) * (1 - Math.exp(-dt * (far ? 1.2 : 4.6))); chase.d = damp(chase.d, 5.3 + clamp(phys.ax * 0.05, -0.4, 0.4) + sp * 0.022, 4, dt);
-      const y = chase.yaw + G.lookYaw, d = (far ? 11 : chase.d) * (port ? 1.35 : 1), pt = (far ? 0.26 : 0.165) + G.lookPitch - (chase.grade = damp(chase.grade || 0, clamp((land(phys.x + Math.sin(y) * 5, phys.z + Math.cos(y) * 5) - land(phys.x - Math.sin(y) * 5, phys.z - Math.cos(y) * 5)) / 10, -0.2, 0.2), 3, dt)) * 0.7, c = V(phys.x, 0.85 + tilt.y, phys.z), p = c.clone().add(V(-Math.sin(y) * Math.cos(pt) * d, Math.sin(pt) * d + 0.35, -Math.cos(y) * Math.cos(pt) * d)); p.y = Math.max(0.35 + land(p.x, p.z), p.y); lookAt(p, c.add(V(Math.sin(phys.h) * 0.5, 0.1, Math.cos(phys.h) * 0.5))); camera.rotateZ(chase.roll = damp(chase.roll || 0, clamp(phys.ay * 0.0045, -0.045, 0.045), 3, dt)); fov = (far ? 45 : 52) + Math.min(13, sp * 0.33); near = 0.2;
+      const y = chase.yaw + G.lookYaw, d = (far ? 11 : chase.d + (drag ? 1.5 : 0)) * (port ? 1.35 : 1), pt = (far ? 0.26 : 0.165) + G.lookPitch - (chase.grade = damp(chase.grade || 0, clamp((land(phys.x + Math.sin(y) * 5, phys.z + Math.cos(y) * 5) - land(phys.x - Math.sin(y) * 5, phys.z - Math.cos(y) * 5)) / 10, -0.2, 0.2), 3, dt)) * 0.7, c = V(phys.x, 0.85 + tilt.y, phys.z - (drag && !far ? 1.25 : 0)), p = c.clone().add(V(-Math.sin(y) * Math.cos(pt) * d, Math.sin(pt) * d + 0.35, -Math.cos(y) * Math.cos(pt) * d)); p.y = Math.max(0.35 + land(p.x, p.z), p.y); lookAt(p, c.add(V(Math.sin(phys.h) * 0.5, 0.1, Math.cos(phys.h) * 0.5))); camera.rotateZ(chase.roll = damp(chase.roll || 0, clamp(phys.ay * 0.0045, -0.045, 0.045), 3, dt)); fov = (far ? 45 : 52) + Math.min(13, sp * 0.33); near = 0.2;
     }
     if (shake) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
   }
@@ -298,7 +305,8 @@ const mp = (x, z) => [120 - x * MAP.mini.k[0], 100 - z * MAP.mini.k[1]];
 { const g = base.getContext('2d'), S = world.field.S; g.lineJoin = 'round'; for (const [c, w] of [['rgba(0,0,0,.55)', MAP.mini.w + 6], ['#f3f1ec', MAP.mini.w]]) { g.strokeStyle = g.fillStyle = c; g.lineWidth = w; g.beginPath(); S.forEach((p, i) => { const q = mp(p.x, p.z); i ? g.lineTo(...q) : g.moveTo(...q); }); g.closePath(); if (world.field.cut) world.field.cut.forEach((p, i) => { const q = mp(p.x, p.z); i ? g.lineTo(...q) : g.moveTo(...q); }); g.stroke(); } if (MAP.flat) { const [ax, ay] = mp(37, -80); g.fillStyle = 'rgba(243,241,236,.55)'; g.fillRect(ax, ay, 102, 30); } }
 let hudN = 0;
 function hud() {
-  if (hudN++ % 3) return; $('#kmh').textContent = Math.round(phys.speed * 3.6); $('#gear').textContent = phys.gear === 0 ? 'R' : phys.gear === 1 ? 'N' : phys.gear - 1; const r = phys.engine === 'off' ? 0 : clamp(phys.rpm / 7200, 0, 1); $('#revs').style.strokeDasharray = `${r * 100} 200`; $('#dash').classList.toggle('hot', r > 0.86);
+  if (hudN++ % 3) return; if (drag) drag.hud(mg); $('#kmh').textContent = Math.round(phys.speed * 3.6); $('#gear').textContent = phys.gear === 0 ? 'R' : phys.gear === 1 ? 'N' : phys.gear - 1; const r = phys.engine === 'off' ? 0 : clamp(phys.rpm / 7200, 0, 1); $('#revs').style.strokeDasharray = `${r * 100} 200`; $('#dash').classList.toggle('hot', r > 0.86);
+  if (drag) return;
   $('#total').textContent = score.total || opt[MAP.best] ? `Total ${score.total.toLocaleString('ro-RO')} · Record ${opt[MAP.best].toLocaleString('ro-RO')}` : '';
   mg.clearRect(0, 0, 240, 200); mg.drawImage(base, 0, 0); const dot = (x, z, c, s) => { mg.fillStyle = c; mg.beginPath(); mg.arc(...mp(x, z), s, 0, 7); mg.fill(); }; dot(phys.x, phys.z, '#e0301e', 7); if (G.mode === 'foot') dot(me.x, me.z, '#2f8cff', 5);
   const e = $('#engine'); e.classList.toggle('on', phys.engine === 'run'); e.classList.toggle('crank', phys.engine === 'crank' || G.ignT > 0);
@@ -310,12 +318,12 @@ function hud() {
 function advance(dt) {
   G.t += dt; G.dt = dt; const c = input.read(dt, phys.speed);
   if (G.mode === 'foot') walk(dt, c); else if (G.mode === 'enter') sequence(dt);
-  const idle = { steer: 0, throttle: 0, brake: 0, hand: G.mode === 'drive' ? 0 : 1, clutch: 0 }, stop = G.stopping && G.mode === 'drive', cc = stop ? { ...idle, brake: phys.gear && phys.vx > 0 ? 1 : 0, hand: 1 } : G.mode === 'drive' ? c : idle;
+  const idle = { steer: 0, throttle: 0, brake: 0, hand: G.mode === 'drive' ? 0 : 1, clutch: 0 }, stop = G.stopping && G.mode === 'drive', cc = stop ? { ...idle, brake: phys.gear && phys.vx > 0 ? 1 : 0, hand: 1 } : G.mode === 'drive' ? drag ? drag.control(dt, c) : c : idle;
   // „Coboară” la viteză mică: mașina frânează singură, apoi șoferul coboară; accelerația anulează
   if (G.stopping) { if (!stop || c.throttle > 0.1) G.stopping = false; else if (phys.speed < 0.4) { G.stopping = false; leave(); } }
   // cine ține volanul și accelerația la maximum fără să alunece află, o singură dată, cum se intră în drift
   if (G.mode === 'drive' && phys.drift) G.hint = -1; else if (G.mode === 'drive' && phys.assist && G.hint !== -1 && phys.speed > 8 && Math.abs(c.steer) > 0.9 && c.throttle > 0.9 && (G.hint = (G.hint || 0) + dt) > 1.2) { G.hint = -1; say(input.touch ? 'Pentru drift, atinge scurt frâna de mână în viraj' : 'Pentru drift, apasă scurt Space în viraj', 4); }
-  if (G.mode !== 'menu') { drive(dt, cc); const fx = effects(dt); roadFeel(dt, fx); if (G.mode === 'drive') scoring(dt); syncCar(dt, cc); cameras(dt); sound.update(phys, fx); } else { syncCar(0, idle); cameras(dt); }
+  if (G.mode !== 'menu') { drive(dt, cc); if (drag) drag.after(dt); const fx = effects(dt); roadFeel(dt, fx); if (G.mode === 'drive' && !drag) scoring(dt); syncCar(dt, cc); cameras(dt); sound.update(phys, fx); } else { syncCar(0, idle); cameras(dt); }
   world.updateCones(G.mode === 'menu' ? 0 : dt); life.update(dt, { score: score.cur * score.mult, x: phys.x, z: phys.z, h: phys.h, on: car.lights }); world.sky.position.copy(camera.position); smoke.update(dt, camera.position); if (msgT > 0 && (msgT -= dt) <= 0) $('#msg').classList.remove('on'); if (G.mode !== 'menu') hud();
   if (NIGHT) { nightLights(dt); if (G.mode === 'foot' && (G.breath = (G.breath || 2) - dt) < 0) { G.breath = me.v > 3 ? 1.3 : 3; const s = Math.sin(me.yaw), k = Math.cos(me.yaw); for (let i = 0; i < 6; i++) smoke.emit(me.x + s * 0.2, 1.6 + land(me.x, me.z), me.z + k * 0.2, s * (0.5 + Math.random() * 0.4), 0.05, k * (0.5 + Math.random() * 0.4), { size: 0.03, grow: 0.28, life: 1.1, alpha: 0.12 }); } }
   // umbra urmărește personajul / mașina, aliniată la pixelii hărții de umbre ca să nu tremure
@@ -358,7 +366,7 @@ function frame(t) {
 /* ---------- meniu ---------- */
 const rebuilt = () => opt.scene === builtScene && opt.map === builtMap;
 function applyOptions() {
-  car.setPaint(opt.paint); sound.setMuted(opt.sound === 'off');
+  car.setPaint(opt.paint); car2?.setPaint(Object.keys(PAINTS).find((k) => k !== opt.paint && k !== 'negru')); sound.setMuted(opt.sound === 'off');
   document.querySelectorAll('[data-opt]').forEach((s) => [...s.children].forEach((b) => { const on = b.value === opt[s.dataset.opt]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); })); document.querySelectorAll('#paints button').forEach((b) => b.classList.toggle('on', b.value === opt.paint));
   $('#play').textContent = G.started && rebuilt() ? 'CONTINUĂ' : 'JOACĂ';
 }
@@ -375,7 +383,7 @@ function play(auto) {
   if (!rebuilt()) { try { sessionStorage.setItem('drift-start', '1'); } catch { /* mod privat */ } $('#menu').classList.add('loading'); $('#home').hidden = $('#settings').hidden = $('#gearbtn').hidden = true; location.reload(); return; }
   if (auto === true) addEventListener('pointerup', () => { sound.unlock(); wide(); }, { once: true }); else { sound.unlock(); wide(); }
   settings(false); $('#menu').hidden = true; $('#hud').hidden = false; document.body.classList.add('playing'); G.playing = true; G.manual = false; input.enabled = true;
-  if (!G.started) { G.started = true; G.mode = 'foot'; G.camYaw = me.yaw; blendCam(1.2); say(input.touch ? 'Mergi la mașină cu săgețile' : 'Mergi la mașină cu W A S D', 4.5); } else { G.mode = prev; blendCam(0.5); } applyOptions();
+  if (!G.started && drag) { G.started = true; G.mode = 'drive'; drag.restart(); blendCam(1.2); } else if (!G.started) { G.started = true; G.mode = 'foot'; G.camYaw = me.yaw; blendCam(1.2); say(input.touch ? 'Mergi la mașină cu săgețile' : 'Mergi la mașină cu W A S D', 4.5); } else { G.mode = prev; blendCam(0.5); } applyOptions();
 }
 $('#play').addEventListener('click', () => play());
 document.addEventListener('visibilitychange', () => { if (!sound.ctx) return; if (document.hidden) sound.ctx.suspend(); else if (G.playing) sound.ctx.resume(); });
@@ -388,11 +396,11 @@ if (!installed && /iPhone|iPad|iPod/.test(navigator.userAgent) || !installed && 
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').catch(() => {});
 
 await progress('Se încălzesc cauciucurile…', 90);
-human.root.position.set(me.x, land(me.x, me.z), me.z); human.root.rotation.y = me.yaw; human.apply(Human.stand(0)); syncCar(0.016, { hand: 1 }); cameras(0.016);
+human.root.position.set(me.x, land(me.x, me.z), me.z); human.root.rotation.y = me.yaw; human.apply(Human.stand(0)); if (drag) { seat(); drag.refresh(); } syncCar(0.016, { hand: 1 }); cameras(0.016);
 try { if (composer) renderer.setRenderTarget(composer.readBuffer); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); } catch { /* se compilează la primul cadru */ }
-if (!NIGHT) { car.root.visible = human.root.visible = false; scene.environment = probe(renderer, scene, world.sky, 512, MAP.probe[0], land(...MAP.probe), MAP.probe[1]); car.root.visible = human.root.visible = true; }
+if (!NIGHT) { if (car2) car2.root.visible = false; car.root.visible = human.root.visible = false; scene.environment = probe(renderer, scene, world.sky, 512, MAP.probe[0], land(...MAP.probe), MAP.probe[1]); car.root.visible = human.root.visible = true; if (car2) car2.root.visible = true; }
 for (let i = 0; i < 40; i++) advance(1 / 40); // lumina, aburul și camera ajung la locul lor înainte să se vadă ceva
 $('#loading').hidden = true; $('#home').hidden = $('#gearbtn').hidden = false; $('#menu').classList.remove('loading'); applyOptions();
 try { if (sessionStorage.getItem('drift-start')) { sessionStorage.removeItem('drift-start'); play(true); } } catch { /* mod privat */ }
-window.game = { life, G, phys, me, input, score, car, human, world, camera, renderer, advance, draw, action, chase };
+window.game = { life, drag, G, phys, me, input, score, car, human, world, camera, renderer, advance, draw, action, chase };
 requestAnimationFrame((t) => { last = t; frame(t); });
