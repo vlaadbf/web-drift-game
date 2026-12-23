@@ -1,6 +1,8 @@
 """Construiește personajul din datele MakeHuman (CC0): corp, haine, păr, schelet redus, texturi.
 
-    python3 tools/build_human.py <makehuman/data> assets/human
+    python3 tools/build_human.py <makehuman/data> assets/human [om.json]
+
+om.json schimbă trupul și hainele (morphs, height, wear); îl folosește tools/build_people.py pentru trecători.
 
 Scrie human.bin (antet JSON + vârfuri compacte) și texturile .webp folosite de src/human.js.
 """
@@ -10,13 +12,15 @@ from PIL import Image
 
 D, OUT = sys.argv[1], sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
-HEIGHT = 1.79
+CFG = json.load(open(sys.argv[3])) if len(sys.argv) > 3 else {}
+HEIGHT = CFG.get('height', 1.79)
 MORPHS = {
     'macrodetails/caucasian-male-young': 1.0,
     'macrodetails/universal-male-young-averagemuscle-averageweight': 0.75,
     'macrodetails/universal-male-young-maxmuscle-averageweight': 0.25,
     'macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions': 0.35,
 }
+MORPHS = CFG.get('morphs', MORPHS)
 
 
 def load(path):
@@ -111,6 +115,7 @@ parts = {
     'brows': garment(f'{D}/eyebrows/eyebrow001/eyebrow001.mhclo'),
     'lashes': garment(f'{D}/eyelashes/eyelashes01/eyelashes01.mhclo'),
 }
+if 'wear' in CFG: parts |= {k: garment(f'{D}/{p}.mhclo') for k, p in CFG['wear'].items()}
 gone = set().union(*(p['gone'] for p in parts.values()))
 hidden = np.zeros(len(base), bool); hidden[list(gone)] = True
 keep = body & ~hidden[fv].all(1)
@@ -147,6 +152,9 @@ for name, p in parts.items():
     print(name, len(v), len(tri), tc.min(0), tc.max(0))
 hd = json.dumps(dict(bones=BONES, heads=np.round(fit(heads), 5).tolist(), tails=np.round(fit(tails), 5).tolist(), parts=meta), separators=(',', ':')).encode(); hd += b' ' * (-(len(hd) + 4) % 4)
 open(f'{OUT}/human.bin', 'wb').write(struct.pack('<I', len(hd)) + hd + blobs)
+
+
+if CFG: sys.exit()  # hainele trecătorilor își au texturile în build_people.py
 
 
 # ---- texturi ----
