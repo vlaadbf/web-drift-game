@@ -63,7 +63,7 @@ export function crowd(renderer, scene, human, spots, night, lamps) {
 
 /* ---------- mașini parcate ---------- */
 /** Unește vârfurile apropiate care privesc în aceeași direcție: mașina parcată are de câteva ori mai puține triunghiuri. */
-function simplify(g, cell) {
+export function simplify(g, cell) {
   const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, map = new Map(), P = [], N = [], U = [], C = [], id = new Uint32Array(p.count), I = [];
   for (let i = 0; i < p.count; i++) {
     const k = [Math.round(p.getX(i) / cell), Math.round(p.getY(i) / cell), Math.round(p.getZ(i) / cell), Math.round(n.getX(i) * 1.3), Math.round(n.getY(i) * 1.3), Math.round(n.getZ(i) * 1.3)].join(); let j = map.get(k);
