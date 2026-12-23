@@ -269,8 +269,8 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
   addParts(M, parts.body.filter(([k]) => k !== 'wiper' && !(CB && !CB.skip && k === 'headliner')), body);
   const inner = new THREE.Group(); // piesele habitaclului din model, în axele caroseriei lui
   if (CB) { body.add(inner); inner.position.set(...(CB.shift || [0, 0, 0])); inner.scale.x = CB.wide || 1; addParts(M, [...parts.shell.filter(([k]) => !CB.skip?.includes(k)), ...(CB.own ? [] : parts.cabDash || [])], inner); cabinInterior(M, spec).build(inner); } else squeeze(X.interior(M, spec), spec).build(cab);
-  for (const [y, z, tilt, back] of CAR.plates) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.114), M.plate); p.position.set(0, y, z); p.rotation.set(tilt, back ? PI : 0, 0); body.add(p);
+  for (const [y, z, tilt, back, x = 0, yaw = 0] of CAR.plates) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.114), M.plate); p.position.set(x, y, z); p.rotation.set(tilt, back ? PI : yaw, 0); body.add(p);
   }
 
   for (const [y, z, tilt, r = 0.041] of CAR.badges || []) { const b = new THREE.Mesh(new THREE.CircleGeometry(r, 32), M.badge); b.position.set(0, y, z); b.rotation.set(tilt, z < 0 ? PI : 0, 0, 'YXZ'); body.add(b); }
