@@ -30,7 +30,7 @@ export class Input {
 
     // săgeți și pedale: un singur deget poate aluneca de pe una pe alta sau poate apăsa două odată, dacă e între ele
     for (const zone of [document.getElementById('pedals'), document.getElementById('arrows')]) {
-    const pts = new Map(), scan = () => { for (const p of zone.children) { const r = p.getBoundingClientRect(), on = [...pts.values()].some(([x, y]) => x > r.left - 9 && x < r.right + 9 && y > r.top - 30 && y < r.bottom + 40); p.classList.toggle('on', on); this.pads[p.dataset.pad] = on ? 1 : 0; } };
+    const pts = new Map(), scan = () => { for (const p of zone.children) { const r = p.getBoundingClientRect(), on = [...pts.values()].some(([x, y]) => x > r.left - 9 && x < r.right + 9 && y > r.top - 30 && y < r.bottom + 40 && (p.dataset.pad !== 'hand' || x > r.left && x < r.right - 4 && y > r.top - 8)); p.classList.toggle('on', on); this.pads[p.dataset.pad] = on ? 1 : 0; } };
     zone.addEventListener('pointerdown', (e) => { e.preventDefault(); try { zone.setPointerCapture(e.pointerId); } catch { /* pointer deja eliberat */ } pts.set(e.pointerId, [e.clientX, e.clientY]); scan(); });
     zone.addEventListener('pointermove', (e) => { if (pts.has(e.pointerId)) { pts.set(e.pointerId, [e.clientX, e.clientY]); scan(); } });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(n, (e) => { pts.delete(e.pointerId); scan(); });

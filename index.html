@@ -64,16 +64,16 @@
 
 <div id="menu" class="loading">
   <h1>DRIFT <em>E30</em></h1>
-  <button id="gearbtn" class="round" hidden aria-label="Setări" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+  <button id="gearbtn" class="round" hidden aria-label="Setări" aria-expanded="false"><svg class="o" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><svg class="x" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div id="loading"><p id="load">Se încarcă…</p><div id="bar"><i></i></div></div>
   <div id="home" hidden>
     <div id="maps" data-opt="map"><button value="arena"><img src="assets/ui/arena.webp" alt="" width="320" height="180"><b>Arena</b></button><button value="ebisu"><img src="assets/ui/ebisu.webp" alt="" width="320" height="180"><b>Ebisu, Japonia</b></button></div>
     <button id="play">JOACĂ</button>
   </div>
   <div id="settings" hidden>
-    <div id="paints" role="group" aria-label="Culoarea mașinii"></div>
-    <div class="seg" data-opt="scene" role="group" aria-label="Vreme"><button value="zi">Zi</button><button value="noapte">Noapte cu zăpadă</button></div>
-    <div class="seg" data-opt="sound" role="group" aria-label="Sunet"><button value="on">Cu sunet</button><button value="off">Fără sunet</button></div>
+    <div><h2>Culoarea mașinii</h2><div id="paints"></div></div>
+    <div class="half"><h2>Vreme</h2><div class="seg" data-opt="scene"><button value="zi">Zi</button><button value="noapte">Noapte, zăpadă</button></div></div>
+    <div class="half"><h2>Sunet</h2><div class="seg" data-opt="sound"><button value="on">Pornit</button><button value="off">Oprit</button></div></div>
     <button id="install" class="ghost" hidden>Adaugă pe ecranul telefonului</button>
     <p id="ios" hidden>Ca să-l ai pe ecranul iPhone-ului: în Safari apasă <b>Partajare</b>, apoi <b>Adaugă la ecranul principal</b>.</p>
     <div class="desk-only"><dl>

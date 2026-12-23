@@ -7,7 +7,7 @@ import { CarPhysics } from './physics.js';
 import { createWorld, environment, loadAssets, probe, SUN } from './world.js';
 import { MAPS } from './maps.js';
 import { createLife } from './life.js';
-import { Human, lerpPose, loadHuman, placePose } from './human.js';
+import { Hands, Human, lerpPose, loadHuman, placePose } from './human.js';
 import { Skids, Smoke, Snowfall } from './fx.js';
 import { CameraPass, ScreenPass } from './film.js';
 import { Sound } from './audio.js';
@@ -196,7 +196,7 @@ function drive(dt, c) {
   if (G.ignT > 0) { G.ignT -= dt; if (G.ignT <= 0) { phys.startEngine(); sound.starter(0.95); } }
   const was = phys.engine, g0 = phys.gear, pop0 = phys.pop; terrain(); phys.step(dt, c);
   if (was === 'crank' && phys.engine === 'run') { msgT = Math.min(msgT, 0.01); sound.fire(); haptic(70, 0.6); if (phys.auto) phys.gear = 1; for (let i = 0; i < 9; i++) exhaust(0.2, 0.9); }
-  if (phys.gear !== g0 && phys.auto) { G.shiftAnim = 1; if (phys.gear > 1) { sound.shift(); haptic(14, 0.4); } }
+  if (phys.gear !== g0 && phys.auto) { if (phys.gear > 1) { sound.shift(); haptic(14, 0.4); } }
   if (phys.pop > 0 && pop0 <= 0) { sound.pop(); flame.t = 0.09; }
   phys.impact = 0;
   for (const [l, f] of PTS) { const [x, z] = toWorld(l, f), d = world.wallD(x, z); if (d > 0) { const [gx, gz] = world.grad(x, z); phys.hit(x, z, -gx, -gz, Math.min(d, 0.5)); } }
@@ -226,6 +226,7 @@ function effects(dt) {
   G.slip = damp(G.slip || 0, sq, 14, dt); return { snow: NIGHT, slip: G.slip < 0.02 ? 0 : G.slip, dirt, kerb, dist: camera.position.distanceTo(car.root.position), inside: G.driving && G.cam === 'cockpit' };
 }
 
+const hands = new Hands();
 function syncCar(dt, c) {
   terrain(); car.root.position.set(phys.x, tilt.y, phys.z); car.root.rotation.set(-Math.atan(tilt.f), phys.h, Math.atan(tilt.l), 'YXZ');
   const vib = phys.engine === 'run' ? Math.sin(G.t * phys.rpm * 0.02) * 0.0005 + Math.sin(G.t * 23) * 0.0011 * clamp(1.6 - phys.rpm / 1200, 0, 1) : 0;
@@ -233,13 +234,13 @@ function syncCar(dt, c) {
   car.wheels.forEach((w, i) => {
     w.hub.position.y = w.base.y + phys.wheels[i].bump + tilt.e[i]; w.hub.rotation.y = w.front ? phys.steer : 0; w.ang = (w.ang || 0) + (w.front ? phys.wf[i] : phys.wr) * dt; w.spin.rotation.x = w.ang * w.dir; w.hub.rotation.z = (w.dir > 0 ? 1 : -1) * (w.front ? 0.045 : 0.025);
   });
-  G.wheelAng = damp(G.wheelAng, -phys.steer * 5.4, 22, dt); car.steerSpin.rotation.z = G.wheelAng;
+  { const t = damp(G.wheelAng, -phys.steer * 7.5, 13, dt); G.wheelAng += clamp(t - G.wheelAng, -17 * dt, 17 * dt); } car.steerSpin.rotation.z = G.wheelAng;
   G.shiftAnim = Math.max(0, G.shiftAnim - dt * 2.6); G.handAnim = damp(G.handAnim, c.hand > 0.2 || phys.hand > 0.3 ? 1 : 0, 14, dt);
   car.hbrake.rotation.x = 0.35 - phys.hand * 0.45; const gp = [[0.05, -0.18], [0, 0], [0.05, 0.16], [0.05, -0.16], [0, 0.16], [0, -0.16], [-0.05, 0.16]][phys.gear]; car.lever.rotation.z = damp(car.lever.rotation.z, -gp[0] * 3, 14, dt); car.lever.rotation.x = damp(car.lever.rotation.x, gp[1], 14, dt);
   flame.t -= dt; flame.visible = flame.t > 0; if (flame.visible) flame.material.uniforms.k.value = 0.6 + Math.random() * 0.8;
   car.doorL.rotation.y = G.door; car.setGauges(Math.abs(phys.vx) * 3.6, phys.engine === 'off' ? 0 : phys.rpm, phys.ignition, phys.engine === 'run');
   car.setLights(G.lights && (!NIGHT || phys.ignition || G.mode !== 'drive'), phys.ignition && phys.brake > 0.1 && phys.gear !== 0, phys.ignition, G.mode === 'drive' && G.cam === 'cockpit');
-  if (G.mode === 'drive') human.apply(Human.drive({ wheel: G.wheelAng, throttle: phys.throttle, brake: phys.brake, clutch: phys.shiftT > 0 ? 1 : 0, shift: G.shiftAnim > 0 ? Math.sin(PI * G.shiftAnim) : 0, hand: G.handAnim, side: clamp(-phys.ay * 0.012, -0.1, 0.1) }));
+  if (G.mode === 'drive') human.apply(Human.drive({ wheel: G.wheelAng, hands: hands.update(dt, G.wheelAng, G.handAnim > 0.05), throttle: phys.throttle, brake: phys.brake, clutch: phys.shiftT > 0 ? 1 : 0, shift: G.shiftAnim > 0 ? Math.sin(PI * G.shiftAnim) : 0, hand: G.handAnim, side: clamp(-phys.ay * 0.012, -0.1, 0.1) }));
 }
 
 /* ---------- punctaj ---------- */
@@ -394,5 +395,5 @@ if (!NIGHT) { car.root.visible = human.root.visible = false; scene.environment =
 for (let i = 0; i < 40; i++) advance(1 / 40); // lumina, aburul și camera ajung la locul lor înainte să se vadă ceva
 $('#loading').hidden = true; $('#home').hidden = $('#gearbtn').hidden = false; $('#menu').classList.remove('loading'); applyOptions();
 try { if (sessionStorage.getItem('drift-start')) { sessionStorage.removeItem('drift-start'); play(true); } } catch { /* mod privat */ }
-window.game = { life, G, phys, me, input, score, car, human, world, camera, renderer, advance, draw, action, chase };
+window.game = { life, hands, G, phys, me, input, score, car, human, world, camera, renderer, advance, draw, action, chase };
 requestAnimationFrame((t) => { last = t; frame(t); });

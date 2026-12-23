@@ -1,6 +1,6 @@
 // Fizica mașinii: model cu 4 roți, transfer de greutate, anvelope cu alunecare combinată,
 // ambreiaj, cutie Getrag cu 5 trepte și diferențial blocat pe spate. Fără dependențe, deci se poate testa în Node.
-const G = 9.81, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), PI = Math.PI;
+const G = 9.81, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (x) => x * x * (3 - 2 * x), PI = Math.PI;
 
 export const SPEC = {
   mass: 1240, inertia: 1750, a: 1.24, b: 1.33, h: 0.47, tf: 0.705, tr: 0.71, R: 0.311,
@@ -37,7 +37,7 @@ export class CarPhysics {
     this.roll = 0; this.rollV = 0; this.pitch = 0; this.pitchV = 0; this.heave = 0; this.heaveV = 0; this.dist = 0;
     this.wheels = [0, 1, 2, 3].map(() => ({ slip: 0, side: 0, load: 3040, surf: 0, vs: 0, fx: 0, fy: 0, bump: 0, bumpV: 0, comp: 0, temp: this.cold ? this.ambient : 62 }));
     this.throttle = 0; this.brake = 0; this.hand = 0; this.load = 0; this.beta = 0; this.impact = 0; this.pop = 0; this.clutch = 1;
-    this.drift = 0; this.driftT = 0; this.tc = 1; this.want = 0;
+    this.drift = 0; this.driftT = 0; this.tc = 1; this.want = 0; this.hold = 0;
   }
 
   get rpm() { return this.we * 60 / (2 * PI); }
@@ -91,17 +91,21 @@ export class CarPhysics {
     let limit = 1.15;
     if (this.drift && this.vx > 1) {
       const gas = 0.35 + 0.65 * Math.max(this.throttle, this.hand);
-      this.want = -clamp(c.steer * 0.46 + dir * 0.17, -0.6, 0.6) * gas;
+      // Unghiul cerut crește și scade lin, ca la un om. Fără săgeată, driftul se mai ține puțin din accelerație, apoi se stinge;
+      // săgeata opusă îl micșorează întâi și abia apoi trece mașina pe partea cealaltă.
+      const push = Math.abs(c.steer) > 0.15; this.hold = push || this.hand > 0.3 ? 1 : Math.max(0, this.hold - dt / 1.9);
+      const w = -clamp(c.steer * 0.42 + dir * (0.16 + (push ? 0 : 0.2 * smooth(this.hold))), -0.56, 0.56) * gas * (push ? 1 : 0.25 + 0.75 * smooth(this.hold)), rate = (w * this.want < 0 || Math.abs(w) < Math.abs(this.want) ? 1.5 : 2.4) * dt;
+      this.want += clamp(w - this.want, -rate, rate);
       const front = Math.atan2(this.vy + this.r * S.a, Math.max(this.vx, 1)), turn = (this.ay + this.gy) / Math.max(spd, 4) - this.r;
       target = front + clamp((this.beta - this.want) * 1.5 + turn * 0.28, -0.42, 0.42);
       // peste unghiul cerut, piciorul se ridică puțin de pe accelerație
       limit = Math.min(12, 3.5 + Math.abs(W[2].side) * 1.6) * (1 - clamp((slide - Math.abs(this.want) - 0.12) * 3, 0, 0.6));
     } else if (this.vx > 3) {
-      this.want = 0; const front = Math.atan2(this.vy + this.r * S.a, this.vx); // roțile din față nu trec mult peste unghiul de aderență maximă
+      this.want = this.beta; const front = Math.atan2(this.vy + this.r * S.a, this.vx); // roțile din față nu trec mult peste unghiul de aderență maximă
       target = clamp(target + this.beta * 0.6, front - 0.17, front + 0.17);
       limit = 1.15 - clamp((slide - 0.07) * 6, 0, 0.5);
     }
-    this.tc += (clamp(1 - (slip - limit) * 1.1, 0.12, 1) - this.tc) * Math.min(1, dt * 14);
+    this.tc += (clamp(1 - (slip - limit) * 1.1, this.drift ? 0.12 : 0.2, 1) - this.tc) * Math.min(1, dt * (this.drift ? 14 : 7));
     return target;
   }
 
@@ -122,7 +126,7 @@ export class CarPhysics {
   sub(dt, c) {
     const S = SPEC, W = this.wheels, sinS = Math.sin(this.steer), cosS = Math.cos(this.steer);
     const m = S.mass;
-    let FX = 0, FY = 0, MZ = 0, axleT = 0, axleK = 0;
+    let FX = 0, FY = 0, scrub = 0, MZ = 0, axleT = 0, axleK = 0;
     const brakeF = this.brake * 2100, brakeR = this.brake * 1150 + this.hand * 3400;
 
     for (let i = 0; i < 4; i++) {
@@ -148,7 +152,7 @@ export class CarPhysics {
         let T = -fx * S.R; const I = S.Ifw + dt * K; let nw = om + T * dt / I;
         const bt = brakeF * dt / I / 2; nw = Math.abs(nw) < bt ? 0 : nw - Math.sign(nw) * bt; this.wf[i] = nw;
         fx += rr;
-        const bx = fx * cosS - fy * sinS, by = fx * sinS + fy * cosS; FX += bx; FY += by; MZ += pa * by - pb * bx;
+        const bx = fx * cosS - fy * sinS, by = fx * sinS + fy * cosS; FX += bx; FY += by; scrub += Math.max(0, Math.abs(fy) * Math.abs(sinS)); MZ += pa * by - pb * bx;
       } else { axleT -= fx * S.R; axleK += K; fx += rr; FX += fx; FY += fy; MZ += pa * fy - pb * fx; }
     }
 
@@ -181,6 +185,8 @@ export class CarPhysics {
       const turn = (this.ay + this.gy) / Math.max(v, 4) - this.r, on = clamp((v - 2) / 5, 0, 1);
       MZ += on * (this.drift ? clamp((this.beta - this.want) * 9000 + turn * 3200, -5200, 5200) : clamp(turn * 1500 + this.beta * 3000, -3000, 3000));
     }
+    // În viraj obișnuit, roțile bracate frânează mașina, iar asistența taie din accelerație. Fără compensare se simte ca o frână de mână trasă.
+    if (this.assist && !this.drift && this.vx > 1 && this.gear > 1 && this.brake < 0.05 && this.hand < 0.05) FX += this.throttle * clamp(scrub * 0.9 + (1 - this.tc) * 2600 * this.grip, 0, 3400 * this.grip) * clamp(1.5 - v / 40, 0, 1) * (run ? 1 : 0);
     const axn = FX / m, ayn = FY / m;
     this.suspension(dt, axn, ayn);
     const held = v < 0.15 && (this.hand > 0.5 || this.brake > 0.3) ? 0 : 1; // frâna ține mașina pe loc în pantă
