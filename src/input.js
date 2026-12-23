@@ -28,11 +28,23 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault());
 
+    // degetul care urcă de pe o săgeată pe frâna de mână ține și direcția, ca să poți vira și trage deodată
     // săgeți și pedale: un singur deget poate aluneca de pe una pe alta sau poate apăsa două odată, dacă e între ele
     for (const zone of [document.getElementById('pedals'), document.getElementById('arrows')]) {
-    const pts = new Map(), scan = () => { for (const p of zone.children) { const r = p.getBoundingClientRect(), on = [...pts.values()].some(([x, y]) => x > r.left - 9 && x < r.right + 9 && y > r.top - 30 && y < r.bottom + 40 && (p.dataset.pad !== 'hand' || x > r.left && x < r.right - 4 && y > r.top - 8)); p.classList.toggle('on', on); this.pads[p.dataset.pad] = on ? 1 : 0; } };
-    zone.addEventListener('pointerdown', (e) => { e.preventDefault(); try { zone.setPointerCapture(e.pointerId); } catch { /* pointer deja eliberat */ } pts.set(e.pointerId, [e.clientX, e.clientY]); scan(); });
-    zone.addEventListener('pointermove', (e) => { if (pts.has(e.pointerId)) { pts.set(e.pointerId, [e.clientX, e.clientY]); scan(); } });
+    const pts = new Map(), scan = () => {
+      for (const p of zone.children) {
+        const r = p.getBoundingClientRect(), hand = p.dataset.pad === 'hand'; let on = false;
+        for (const q of pts.values()) {
+          if (q.x < r.left - 9 || q.x > r.right + 9) continue;
+          if (hand) on ||= q.y > r.top - 40 && q.y < r.bottom;
+          else if (q.y < r.bottom + 40 && q.y > r.top - (zone.id === 'pedals' ? 30 : 5)) on = q.arrow = true;
+          else on ||= !!q.arrow && q.y < r.top;
+        }
+        p.classList.toggle('on', on); this.pads[p.dataset.pad] = on ? 1 : 0;
+      }
+    };
+    zone.addEventListener('pointerdown', (e) => { e.preventDefault(); try { zone.setPointerCapture(e.pointerId); } catch { /* pointer deja eliberat */ } pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); scan(); });
+    zone.addEventListener('pointermove', (e) => { const q = pts.get(e.pointerId); if (q) { q.x = e.clientX; q.y = e.clientY; scan(); } });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(n, (e) => { pts.delete(e.pointerId); scan(); });
     }
     this.drag(document.getElementById('run'), (x, y, el) => { this.pads.run = 1; el.classList.add('on'); }, (el) => { this.pads.run = 0; el.classList.remove('on'); });

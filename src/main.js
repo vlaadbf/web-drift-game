@@ -96,7 +96,7 @@ addEventListener('resize', resize); resize();
 const phys = new CarPhysics((x, z) => world.surfaceAt(x, z), opt.car); phys.fit(shop.spec(opt.car)); const START = duo && !duo.host && !MAP.strip && spotsNear(SPAWN, world.wallD).next().value || SPAWN; phys.reset(...START.car); if (NIGHT) { phys.grip = MAP.strip ? 0.82 : 0.6; /* pista de drag e curățată de zăpadă */ phys.rough = 3.2; phys.ambient = -4; phys.cold = true; }
 smoke.floor = land;
 const me = { x: START.player[0], z: START.player[1], yaw: START.player[2], v: 0, pose: null };
-const G = { mode: 'menu', t: 0, seq: 0, seqDir: 0, from: null, cam: NIGHT && !MAP.strip ? 'cockpit' : 'chase', camYaw: 0, camPitch: 0.12, lookYaw: 0, lookPitch: 0, lookIdle: 9, lights: NIGHT, wheelAng: 0, shiftAnim: 0, handAnim: 0, driving: false, door: 0, ignT: 0 };
+const G = { mode: 'menu', t: 0, seq: 0, seqDir: 0, from: null, cam: NIGHT && !MAP.strip ? 'cockpit' : 'chase', camYaw: 0, camPitch: 0.12, lookYaw: 0, lookPitch: 0, lookIdle: 9, lights: NIGHT, wheelAng: 0, shiftAnim: 0, handAnim: 0, pull: 0, driving: false, door: 0, ignT: 0 };
 const score = { cur: 0, mult: 1, time: 0, idle: 9, total: 0, dir: 0, show: 0 };
 const CAMS = ['chase', 'cockpit', 'hood', 'far'], CAM_NAMES = { chase: 'Cameră din spate', cockpit: 'Din interior', hood: 'De pe capotă', far: 'Orbită, din afară' };
 
@@ -288,12 +288,13 @@ function syncCar(dt, c) {
     w.hub.position.y = w.base.y + phys.wheels[i].bump + tilt.e[i]; w.hub.rotation.y = w.front ? phys.steer : 0; w.ang = (w.ang || 0) + (w.front ? phys.wf[i] : phys.wr) * dt; w.spin.rotation.x = w.ang * w.dir; w.hub.rotation.z = (w.dir > 0 ? 1 : -1) * (w.front ? 0.045 : 0.025);
   });
   { const t = damp(G.wheelAng, -phys.steer * 7.5, 13, dt); G.wheelAng += clamp(t - G.wheelAng, -17 * dt, 17 * dt); } car.steerSpin.rotation.z = G.wheelAng;
-  G.shiftAnim = Math.max(0, G.shiftAnim - dt * 2.6); G.handAnim = damp(G.handAnim, c.hand > 0.2 || phys.hand > 0.3 ? 1 : 0, 14, dt);
-  car.hbrake.rotation.x = CAR.brake.lie - phys.hand * CAR.brake.pull; const gp = [[0.05, -0.18], [0, 0], [0.05, 0.16], [0.05, -0.16], [0, 0.16], [0, -0.16], [-0.05, 0.16]][phys.gear]; car.lever.rotation.z = damp(car.lever.rotation.z, -gp[0] * 3, 14, dt); car.lever.rotation.x = damp(car.lever.rotation.x, gp[1], 14, dt);
+  G.shiftAnim = Math.max(0, G.shiftAnim - dt * 2.6); // și la o apăsare scurtă mâna ajunge la manetă și o trage până la capăt
+  G.handT = c.hand > 0.2 || phys.hand > 0.3 ? 0.32 : Math.max(0, (G.handT || 0) - dt); G.handAnim = damp(G.handAnim, G.handT ? 1 : 0, 14, dt); G.pull = smooth(0.5, 1, G.handAnim);
+  car.hbrake.rotation.x = CAR.brake.lie - G.pull * CAR.brake.pull; const gp = [[0.05, -0.18], [0, 0], [0.05, 0.16], [0.05, -0.16], [0, 0.16], [0, -0.16], [-0.05, 0.16]][phys.gear]; car.lever.rotation.z = damp(car.lever.rotation.z, -gp[0] * 3, 14, dt); car.lever.rotation.x = damp(car.lever.rotation.x, gp[1], 14, dt);
   flame.t -= dt; flame.visible = flame.t > 0; if (flame.visible) flame.material.uniforms.k.value = 0.6 + Math.random() * 0.8;
   car.doorL.rotation.y = G.door; car.setGauges(Math.abs(phys.vx) * 3.6, phys.engine === 'off' ? 0 : phys.rpm, phys.ignition, phys.engine === 'run', phys.boost, phys.throttle);
   car.setLights(G.lights && (!NIGHT || phys.ignition || G.mode !== 'drive'), phys.ignition && phys.brake > 0.1 && phys.gear !== 0, phys.ignition, G.mode === 'drive' && G.cam === 'cockpit');
-  if (G.mode === 'drive') human.apply(Human.drive({ car: CAR, wheel: G.wheelAng, hands: hands.update(dt, G.wheelAng, G.handAnim > 0.05), throttle: phys.throttle, brake: phys.brake, clutch: phys.shiftT > 0 ? 1 : 0, shift: G.shiftAnim > 0 ? Math.sin(PI * G.shiftAnim) : 0, hand: G.handAnim, side: clamp(-phys.ay * 0.012, -0.1, 0.1) }));
+  if (G.mode === 'drive') human.apply(Human.drive({ car: CAR, wheel: G.wheelAng, hands: hands.update(dt, G.wheelAng, G.handAnim > 0.05), throttle: phys.throttle, brake: phys.brake, clutch: phys.shiftT > 0 ? 1 : 0, shift: G.shiftAnim > 0 ? Math.sin(PI * G.shiftAnim) : 0, hand: G.handAnim, pull: G.pull, side: clamp(-phys.ay * 0.012, -0.1, 0.1) }));
 }
 
 /* ---------- punctaj ---------- */
@@ -327,7 +328,7 @@ function cameras(dt) {
       car.root.updateMatrixWorld(true); const ck = G.cam === 'cockpit', e = ck ? CAR.eye.clone().add(V(hd.x, hd.y, hd.z)) : CAR.hood.clone(); camera.position.copy(car.body.localToWorld(e)); car.body.getWorldQuaternion(tmpQ);
       // telefon ținut în mână: plutire lentă plus vibrația drumului
       if (ck) { const t = G.t, k = 0.0011 + sp * 0.00005; camera.position.x += Math.sin(t * 1.13) * 0.003 + Math.sin(t * 2.7) * 0.0016; camera.position.y += Math.sin(t * 1.61) * 0.003 + Math.sin(t * 31) * k * Math.min(1, sp / 6) + phys.heave * 0.4; G.sway = Math.sin(t * 0.83) * 0.006 + Math.sin(t * 2.1) * 0.003; } else G.sway = 0;
-      G.headYaw = damp(G.headYaw || 0, clamp(phys.beta * 0.5 + phys.r * 0.09, -0.62, 0.62), 4, dt); camera.quaternion.copy(tmpQ).multiply(RX.setFromEuler(new THREE.Euler(-(ck ? (NIGHT ? 0.1 : 0.075) : 0.05) - G.lookPitch * 0.8 + hd.z * 0.35 + hd.y * 0.6, PI + clamp(G.lookYaw, -2.4, 2.4) + G.headYaw + G.sway, G.sway * 0.7 - hd.x * 0.75, 'YXZ'))); fov = ck ? (port ? 82 : NIGHT ? 58 : 64) : 62; near = 0.035;
+      G.headYaw = damp(G.headYaw || 0, clamp(phys.beta * 0.5 + phys.r * 0.09, -0.62, 0.62), 4, dt); camera.quaternion.copy(tmpQ).multiply(RX.setFromEuler(new THREE.Euler(-(ck ? (NIGHT ? 0.1 : 0.075) + G.pull * 0.17 : 0.05) - G.lookPitch * 0.8 + hd.z * 0.35 + hd.y * 0.6, PI + clamp(G.lookYaw, -2.4, 2.4) + G.headYaw + G.sway - (ck ? G.pull * 0.13 : 0), G.sway * 0.7 - hd.x * 0.75, 'YXZ'))); fov = ck ? (port ? 82 : NIGHT ? 58 : 64) : 62; near = 0.035;
     } else {
       const far = G.cam === 'far', dir = sp > 3 ? phys.h + phys.beta * 0.5 : phys.h; if (!chase.init) { chase.yaw = phys.h; chase.init = true; } chase.yaw += angDiff(dir, chase.yaw) * (1 - Math.exp(-dt * (far ? 1.2 : 4.6))); chase.d = damp(chase.d, 5.3 + clamp(phys.ax * 0.05, -0.4, 0.4) + sp * 0.022, 4, dt);
       const y = chase.yaw + G.lookYaw, d = (far ? 11 : chase.d + (drag ? 1.5 : 0)) * (port ? 1.35 : 1), pt = (far ? 0.26 : 0.165) + G.lookPitch - (chase.grade = damp(chase.grade || 0, clamp((land(phys.x + Math.sin(y) * 5, phys.z + Math.cos(y) * 5) - land(phys.x - Math.sin(y) * 5, phys.z - Math.cos(y) * 5)) / 10, -0.2, 0.2), 3, dt)) * 0.7, c = V(phys.x, 0.85 + tilt.y, phys.z - (drag && !far ? 1.25 : 0)), p = c.clone().add(V(-Math.sin(y) * Math.cos(pt) * d, Math.sin(pt) * d + 0.35, -Math.cos(y) * Math.cos(pt) * d)); p.y = Math.max(0.35 + land(p.x, p.z), p.y); lookAt(p, c.add(V(Math.sin(phys.h) * 0.5, 0.1, Math.cos(phys.h) * 0.5))); camera.rotateZ(chase.roll = damp(chase.roll || 0, clamp(phys.ay * 0.0045, -0.045, 0.045), 3, dt)); fov = (far ? 45 : 52) + Math.min(13, sp * 0.33); near = 0.2;

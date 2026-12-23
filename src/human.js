@@ -3,7 +3,7 @@
 // se calculează prin cinematică inversă, deci același corp merge, urcă în mașină și conduce.
 import * as THREE from 'three';
 import { lerp, smooth } from './geo.js';
-import { CARS } from './car.js';
+import { BRAKE_GRIP, CARS } from './car.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, RAD = PI / 180;
 const Q = () => new THREE.Quaternion(), E = (x, y, z, o = 'XYZ') => Q().setFromEuler(new THREE.Euler(x, y, z, o));
@@ -181,7 +181,8 @@ export class Human {
   }
 
   /** Poza de condus, în spațiul caroseriei. */
-  static drive({ wheel = 0, hands = null, throttle = 0, brake = 0, clutch = 0, shift = 0, hand = 0, side = 0, car = CARS.m3 }) {
+  /** `hand`: cât de aproape e mâna de frâna de mână; `pull`: cât e trasă maneta. */
+  static drive({ wheel = 0, hands = null, throttle = 0, brake = 0, clutch = 0, shift = 0, hand = 0, pull = hand, side = 0, car = CARS.m3 }) {
     const C = car, O = C.cabin, at = (x, y, z) => V(x + O.x, y + O.y, z + O.z), R = 0.182, ct = Math.cos(C.wheelTilt), st = Math.sin(C.wheelTilt), ahead = V(0, -st, ct);
     // mâinile urmează volanul până la ~70°, apoi îl lasă să alunece printre degete (ca la contravirare)
     const w = Math.max(-1.2, Math.min(1.2, wheel)), hold = (a, g) => {
@@ -194,7 +195,11 @@ export class Human {
     if (hands) for (const [p, h] of [[L, hands.L], [Rr, hands.R]]) p.at.addScaledVector(ahead, -0.075 * h.lift).addScaledVector(p.palm, -0.03 * h.lift);
     const k = smooth(0, 1, shift), h = shift < 0.5 ? smooth(0, 1, hand) : 0;
     const on = (p, at, dir, palm, q) => { p.at.lerp(at, q); p.dir.lerp(dir, q).normalize(); p.palm.lerp(palm, q); p.at.y += Math.sin(q * PI) * 0.05; };
-    if (k) on(Rr, at(0.03, 0.735, 0.03), V(-0.12, -0.42, 0.9), V(0, -0.9, -0.42), k); if (h) on(Rr, at(0.05, 0.71, -0.13 - hand * 0.06), V(-0.1, 0.05, 1), V(-0.35, -0.9, 0.05), h);
+    if (k) on(Rr, at(0.03, 0.735, 0.03), V(-0.12, -0.42, 0.9), V(0, -0.9, -0.42), k); 
+    if (h) { // pumnul strânge mânerul din dreapta și merge odată cu maneta
+      const B = C.brake, t = B.lie - pull * B.pull, dir = V(0.3, 0.12 - Math.sin(t), Math.cos(t)).normalize(), palm = V(0.95, 0, -0.3); palm.addScaledVector(dir, -palm.dot(dir)).normalize();
+      on(Rr, at(B.at.x, B.at.y + Math.cos(t) * BRAKE_GRIP, B.at.z + Math.sin(t) * BRAKE_GRIP).addScaledVector(dir, -0.088).addScaledVector(palm, -0.036), dir, palm, h);
+    }
     return {
       yaw: 0, hip: V(C.seat.x, C.seat.y + 0.05, C.seat.z - 0.03), lean: -0.3, sit: 1.25, look: 0.04, lookYaw: 0, tilt: side, twist: hands ? Math.max(-0.09, Math.min(0.09, wheel * 0.03)) : 0, hipYaw: 0, hipRoll: 0, knees: 0.12, handL: L.at, handR: Rr.at, dirL: L.dir, dirR: Rr.dir, palmL: L.palm, palmR: Rr.palm, elbow: 0.35, grip: 1, gripL: hands ? 1 - 0.75 * hands.L.lift : 1, gripR: hands ? 1 - 0.75 * hands.R.lift : 1,
       footL: at(0.47, 0.35, 0.56 + clutch * 0.06), footR: at(lerp(0.25, 0.34, brake > throttle ? 1 : 0), 0.35, 0.56 + Math.max(throttle, brake) * 0.05), toeL: -0.75 + clutch * 0.2, toeR: -0.75 + Math.max(throttle, brake) * 0.3, bendL: 0, bendR: 0,
