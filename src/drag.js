@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CarPhysics } from './physics.js';
 
-const PI = Math.PI, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, $ = (s) => document.querySelector(s);
+const PI = Math.PI, clamp = THREE.MathUtils.clamp, $ = (s) => document.querySelector(s);
 const sec = (t) => t.toFixed(2).replace('.', ',') + ' s';
 const WAIT = 0.6; // după atâtea secunde la limitator (unde turația sare în sus și în jos), cutia schimbă singură
 /** Fereastra bună pentru schimbat (rot/min), după limitatorul mașinii. */
