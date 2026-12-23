@@ -33,6 +33,12 @@ Merge și cu gamepad.
 
 Pe ecranul de start alegi harta și apeși JOACĂ. Culoarea mașinii, vremea și sunetul sunt sub butonul din dreapta sus. Grafica are o singură treaptă, cea mare; rezoluția se reglează singură dacă telefonul nu ține pasul.
 
+## Joc în doi
+
+Pe ecranul de start apeși „Joacă în doi” și trimiți linkul. Cine îl deschide intră în aceeași sesiune, pe aceeași hartă; dacă unul schimbă harta sau vremea, celălalt îl urmează. Intră cel mult doi.
+
+Nu există server propriu. Jucătorii se găsesc prin două brokere MQTT publice și gratuite (EMQX și HiveMQ, adresele sunt în `src/net.js`), apoi telefoanele vorbesc direct, prin WebRTC. Dacă rețeaua nu permite legătura directă, pozițiile trec prin broker, de zece ori pe secundă. Ce trece prin broker e criptat cu secretul din link. Brokerele publice sunt făcute pentru teste și nu promit că merg mereu; dacă jocul ajunge să fie folosit mult, trebuie înlocuite cu unul propriu.
+
 ## Structură
 
 - `src/car.js` – mașina: încarcă modelul din `assets/car/` și adaugă interiorul, luminile și ștergătoarele
@@ -46,6 +52,8 @@ Pe ecranul de start alegi harta și apeși JOACĂ. Culoarea mașinii, vremea și
 - `src/fx.js`, `src/film.js` – fum, urme, ninsoare; aer luminat de faruri, umbre de contact, mișcare estompată, claritate și granulație
 - `src/audio.js` – sunet sintetizat
 - `src/main.js` – bucla jocului, camere, meniu, punctaj
+- `src/net.js` – legătura în doi: găsire prin MQTT, WebRTC, rezerva prin broker
+- `src/duo.js` – mașina și omul prietenului: mișcare lină din pachete, urme, fum, sunet, ciocniri
 - `sw.js`, `manifest.webmanifest` – instalare pe telefon și mers offline. Când adaugi un fișier nou, trece-l și în lista din `sw.js`.
 
 Harta Ebisu: traseul, clădirile și drumurile sunt © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licență ODbL. Relieful vine din [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) (în Japonia, date GSI). Pantele pistei sunt netezite și limitate la 11%, iar lățimea, bordurile, portalul și finisajele clădirilor sunt aproximate.

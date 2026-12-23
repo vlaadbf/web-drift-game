@@ -7,7 +7,14 @@ export class Sound {
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* opțional */ }
-    const c = this.ctx = new AC({ latencyHint: 'interactive' }); c.resume();
+    this.build(new AC({ latencyHint: 'interactive' })); this.ctx.resume();
+  }
+
+  /** A doua mașină cântă în același context și cu aceleași bucle, deja calculate. */
+  share(from) { this.engineLoop = (r) => from.layers.find((l) => l.r === r).s.buffer; this.crunchLoop = () => from.crunch.s.buffer; this.noise = () => from.white; this.build(from.ctx); }
+
+  build(c) {
+    this.ctx = c;
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.85; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; this.master.connect(comp).connect(c.destination);
     this.cabin = c.createBiquadFilter(); this.cabin.type = 'lowpass'; this.cabin.frequency.value = 18000; this.cabin.connect(this.master);
     this.engLP = c.createBiquadFilter(); this.engLP.type = 'lowpass'; this.engLP.frequency.value = 1200; this.engLP.Q.value = 0.6;
@@ -50,7 +57,7 @@ export class Sound {
     const b = this.ctx.createBuffer(1, n, sr), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = out[i] * m; return b;
   }
 
-  update(p, { inside, dist, slip, dirt, kerb, snow }) {
+  update(p, { inside, dist, slip, dirt, kerb, snow, other = false }) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (a, v, k = 0.04) => a.setTargetAtTime(v, t, k), rpm = Math.max(300, p.rpm), run = p.engine === 'run';
     const L = this.layers; let i = 0; while (i < L.length - 2 && rpm > L[i + 1].r) i++; const f = Math.min(1, Math.max(0, (rpm - L[i].r) / (L[i + 1].r - L[i].r)));
     L.forEach((l, j) => { const w = j === i ? Math.cos(f * 1.5708) : j === i + 1 ? Math.sin(f * 1.5708) : 0; set(l.g.gain, w, 0.03); set(l.s.playbackRate, Math.min(2.4, rpm / l.r), 0.02); });
@@ -58,11 +65,11 @@ export class Sound {
     set(this.cabin.frequency, inside ? 3600 : 18000, 0.08);
     const v = p.speed, sl = Math.min(1, slip), sq = snow ? 0 : sl;
     // pe zăpadă cauciucul nu scârțâie: scrâșnește și foșnește
-    set(this.crunch.g.gain, snow ? (Math.min(0.55, v * 0.05) + sl * 0.5) * (0.35 + 0.65 * att) : 0); set(this.crunch.s.playbackRate, 0.55 + Math.min(1.3, v * 0.055 + sl * 0.3)); set(this.crunch.b.frequency, 650 + v * 22 + sl * 500);
+    set(this.crunch.g.gain, snow ? (Math.min(0.55, v * 0.05) + sl * 0.5) * (other ? att : 0.35 + 0.65 * att) : 0); set(this.crunch.s.playbackRate, 0.55 + Math.min(1.3, v * 0.055 + sl * 0.3)); set(this.crunch.b.frequency, 650 + v * 22 + sl * 500);
     set(this.roomG.gain, inside ? 0.5 : 0, 0.1); set(this.echoG.gain, inside ? 0 : 0.22, 0.1);
     set(this.squeal.g.gain, sq * 0.62 * att); set(this.squeal.b.frequency, 830 + v * 9 + Math.sin(t * 23) * 25); set(this.squeal2.g.gain, sq * sq * 0.34 * att); set(this.squeal2.b.frequency, 1320 + v * 13 + Math.sin(t * 17) * 40); set(this.scrub.g.gain, (snow ? sl * 0.4 + Math.min(0.1, v * 0.008) : sq * 0.3) * att);
-    set(this.wind.g.gain, Math.min(0.32, v * v * 0.00028) * (inside ? 0.7 : 1)); set(this.road.g.gain, Math.min(0.5, v * 0.018) * att); set(this.dirt.g.gain, (dirt * Math.min(1, v / 8) * 0.55 + kerb * 0.5 * Math.min(1, v / 6)) * att);
-    set(this.whine.frequency, Math.min(1800, Math.abs(p.wr) * 9)); set(this.diffG.gain, inside ? Math.min(0.018, Math.abs(p.wr) * 0.0002) : 0);
+    set(this.wind.g.gain, other ? 0 : Math.min(0.32, v * v * 0.00028) * (inside ? 0.7 : 1)); set(this.road.g.gain, Math.min(0.5, v * 0.018) * att); set(this.dirt.g.gain, (dirt * Math.min(1, v / 8) * 0.55 + kerb * 0.5 * Math.min(1, v / 6)) * att);
+    set(this.whine.frequency, Math.min(1800, Math.abs(p.wr) * 9)); set(this.diffG.gain, inside && !other ? Math.min(0.018, Math.abs(p.wr) * 0.0002) : 0);
   }
 
   burst({ f = 200, q = 1, type = 'lowpass', dur = 0.15, gain = 0.5, when = 0, sweep = 1 }) {

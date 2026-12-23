@@ -67,6 +67,10 @@ h1 { position: absolute; left: calc(var(--l) + 6px); top: calc(var(--t) + 4px); 
 #maps b { position: absolute; inset: auto 0 0; padding: 20px 10px 7px; text-align: left; font-size: 15px; background: linear-gradient(0deg, rgba(0, 0, 0, .8), transparent); }
 #maps button.on { opacity: 1; border-color: var(--fg); transform: translateY(-3px); }
 #play { flex: none; min-width: clamp(170px, 26vw, 290px); height: clamp(72px, 20vh, 104px); border: 0; border-radius: 16px; background: var(--red); font-size: clamp(28px, 7.4vh, 42px); font-weight: 900; font-style: italic; letter-spacing: -.01em; box-shadow: 0 6px 26px rgba(224, 48, 30, .35); }
+#go { flex: none; display: grid; gap: 8px; } #duorow { display: flex; gap: 8px; }
+#duo, #duoend { min-height: 48px; border: 0; border-radius: 13px; background: rgba(243, 241, 236, .92); color: #111; font-size: 17px; font-weight: 750; } #duo { flex: 1; } #duoend { width: 48px; background: var(--glass); color: var(--fg); } #duo.on { background: #2f9e5b; color: #fff; }
+#duonote { margin: 0; text-align: center; font-size: 14px; text-shadow: 0 1px 5px #000; }
+#mate { position: absolute; left: 0; top: 0; padding: 3px 9px; border-radius: 8px; background: var(--glass); color: #ffc24a; font-size: 13px; font-weight: 650; white-space: nowrap; }
 #play:active { transform: scale(.97); }
 .round { position: absolute; top: var(--t); right: var(--r); width: 50px; height: 50px; border: 0; border-radius: 50%; background: var(--glass); display: grid; place-items: center; } .round svg { width: 26px; }
 #settings { position: absolute; right: var(--r); top: calc(var(--t) + 60px); bottom: var(--b); width: min(340px, calc(100vw - 32px)); height: fit-content; max-height: calc(100% - var(--t) - var(--b) - 60px); overflow-y: auto; padding: 16px; border-radius: 16px; background: rgba(13, 15, 18, .94); touch-action: pan-y; display: grid; gap: 14px; }
