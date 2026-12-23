@@ -8,6 +8,7 @@ import { mergeVertices } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { r34Console, r34Door, r34Interior, r34Materials, R34_CLUSTER, r34Screen, r34Wheel } from './r34.js';
 import { FLEET } from './fleet.js';
 import { streetCluster, streetConsole, streetDoor, streetInterior, streetKnob, streetMaterials, streetScreen, streetWheel } from './street.js';
+import { cabinInterior, CABINS } from './cabin.js';
 import { curve, Kit, lerp, panel, roundPoly, smooth, tube } from './geo.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -234,11 +235,8 @@ export const box = (w, h, d, r = 0.01, s = 2) => s === 1 ? new THREE.BoxGeometry
 export const cyl = (r, h, n = 24, r2 = r) => new THREE.CylinderGeometry(r2, r, h, n);
 
 /* ---------- caroserie ---------- */
-/** Descarcă modelul compact: poziții și normale întregi, desfăcute o dată în numere reale. */
-export async function loadCar(aniso, id = 'm3') {
-  const spec = CARS[id], url = (f) => new URL(`../assets/${spec.dir}/` + f, import.meta.url).href, L = new THREE.TextureLoader(), T = {};
-  const tex = async (n) => { const t = await L.loadAsync(url(n + '.webp')); if (!/_(n|orm|ao)$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; T[n] = t; };
-  const [bin] = await Promise.all([fetch(url('car.bin')).then((r) => { if (!r.ok) throw new Error('car.bin'); return r.arrayBuffer(); }), ...spec.tex.map(tex)]);
+/** Piesele dintr-un fișier compact, pe grupuri. `weave`: habitaclul n-are coordonate de textură, așa că țesătura se așază după poziție. */
+function unpack(bin, weave = false) {
   const n = new DataView(bin).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, n))), parts = {};
   for (const p of head.parts) {
     let o = 4 + n + p.at; const g = new THREE.BufferGeometry();
@@ -248,7 +246,23 @@ export async function loadCar(aniso, id = 'm3') {
       const raw = new Uint16Array(bin, o, p.v * 2); o += p.v * 4;
       g.setAttribute('uv', p.uvs ? new THREE.BufferAttribute(Float32Array.from(raw, (v, i) => v / 65535 * p.uvs[i % 2] + p.uvo[i % 2]), 2) : new THREE.BufferAttribute(raw, 2, true));
     }
+    if (weave) { const P = g.attributes.position, N = g.attributes.normal, f = new Float32Array(p.v * 2); for (let i = 0; i < p.v; i++) { const x = Math.abs(N.getX(i)), y = Math.abs(N.getY(i)), z = Math.abs(N.getZ(i)); f[i * 2] = 2 * (x > y && x > z ? P.getZ(i) : P.getX(i)); f[i * 2 + 1] = 2 * (y > x && y > z ? P.getZ(i) : P.getY(i)); } g.setAttribute('uv', new THREE.BufferAttribute(f, 2)); }
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(bin, o, p.i), 1)); (parts[p.g] ||= []).push([p.m, g]);
+  }
+  return parts;
+}
+/** Descarcă modelul compact: poziții și normale întregi, desfăcute o dată în numere reale. */
+export async function loadCar(aniso, id = 'm3') {
+  const spec = CARS[id], url = (f) => new URL(`../assets/${spec.dir}/` + f, import.meta.url).href, L = new THREE.TextureLoader(), T = {};
+  const tex = async (n) => { const t = await L.loadAsync(url(n + '.webp')); if (!/_(n|orm|ao)$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; T[n] = t; };
+  const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); }), cab = CABINS[id];
+  const [bin, inner] = await Promise.all([get(url('car.bin')), cab && get(new URL(`../assets/${cab.file}/cabin.bin`, import.meta.url).href), ...spec.tex.map(tex)]), parts = unpack(bin);
+  if (inner) {
+    Object.assign(parts, unpack(inner, true));
+    for (const [, g] of parts.body) for (const [lo, hi] of cab.clear || []) { // resturi din habitaclul modelului, lipite de caroserie
+      const P = g.attributes.position, x = g.index.array, ok = [], K = ['getX', 'getY', 'getZ'], q = (v) => K.every((f, k) => P[f](v) > lo[k] && P[f](v) < hi[k]);
+      for (let i = 0; i < x.length; i += 3) if (!(q(x[i]) && q(x[i + 1]) && q(x[i + 2]))) ok.push(x[i], x[i + 1], x[i + 2]); if (ok.length < x.length) g.setIndex(new THREE.BufferAttribute(Uint16Array.from(ok), 1));
+    }
   }
   if (T.mesh) T.mesh.wrapS = T.mesh.wrapT = THREE.RepeatWrapping;
   return { parts, T, spec };
@@ -369,11 +383,13 @@ const blobTexture = () => canvasTex(128, 256, (g, W, H) => {
 const trimOf = (spec) => spec.id === 'r34' ? { interior: r34Interior, door: r34Door, wheel: r34Wheel, cluster: R34_CLUSTER, con: r34Console, screen: r34Screen }
   : spec.look ? { interior: streetInterior, door: streetDoor, wheel: streetWheel, cluster: streetCluster(spec), con: streetConsole, screen: streetScreen, knob: streetKnob } : { interior, door, wheel: steeringWheel };
 export function createCar({ parts, T, spec = CARS.m3 }) {
-  const M = materials(T, spec), CAR = spec, wsMap = windshield(spec), X = trimOf(spec), CL = X.cluster;
+  const M = materials(T, spec), CAR = spec, wsMap = windshield(spec), CB = parts.shell && CABINS[spec.id], X = CB ? { ...trimOf(spec), ...CB.trim(spec) } : trimOf(spec), CL = X.cluster;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   body.position.y = CAR.drop;
   const cab = new THREE.Group(); cab.position.copy(CAR.cabin); body.add(cab);
-  addParts(M, parts.body.filter(([k]) => k !== 'wiper'), body); squeeze(X.interior(M, spec), spec).build(cab);
+  addParts(M, parts.body.filter(([k]) => k !== 'wiper' && !(CB && !CB.skip && k === 'headliner')), body);
+  const inner = new THREE.Group(); // piesele habitaclului din model, în axele caroseriei lui
+  if (CB) { body.add(inner); inner.position.set(...(CB.shift || [0, 0, 0])); inner.scale.x = CB.wide || 1; addParts(M, [...parts.shell.filter(([k]) => !CB.skip?.includes(k)), ...(CB.own ? [] : parts.cabDash || [])], inner); cabinInterior(M, spec).build(inner); } else squeeze(X.interior(M, spec), spec).build(cab);
   for (const [y, z, tilt, back] of CAR.plates) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.114), M.plate); p.position.set(0, y, z); p.rotation.set(tilt, back ? PI : 0, 0); body.add(p);
   }
@@ -382,18 +398,20 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
 
   const mkDoor = (s) => {
     const p = new THREE.Group(), in_ = new THREE.Group(); p.position.set(s * CAR.hinge.x, 0, CAR.hinge.z);
-    const d = squeeze(X.door(M, spec), spec, spec.look?.sill ?? 0.72).build();
+    const d = CB ? addParts(M, (parts.cabDoor || []).filter(([k]) => !CB.skip?.includes(k)), new THREE.Group()) : squeeze(X.door(M, spec), spec, spec.look?.sill ?? 0.72).build();
     if (s < 0) for (const m of d.children) m.geometry = mirrorGeo(m.geometry);
     if (parts.door && (s > 0 || !spec.look)) addParts(M, parts.door, d, s < 0); // mașinile de stradă au decupată doar ușa șoferului
+    if (CB?.shift) for (const m of d.children) if (parts.cabDoor.some(([, g]) => g === m.geometry)) m.position.set(...CB.shift), m.scale.x = CB.wide || 1;
+    if (CB?.door) { const k = new Kit(M); CB.door(k); k.build(d); } 
     d.position.set(-s * CAR.hinge.x, 0, -CAR.hinge.z); in_.add(d); p.add(in_); body.add(p); return p;
   };
   const doorL = mkDoor(1), doorR = mkDoor(-1);
 
   const steer = new THREE.Group(); steer.position.copy(CAR.wheelPos).sub(CAR.cabin); steer.rotation.x = CAR.wheelTilt;
-  const steerSpin = X.wheel(M, spec); steer.add(steerSpin); cab.add(steer);
+  const steerSpin = CB && parts.cabWheel && !CB.wheel ? addParts(M, parts.cabWheel) : X.wheel(M, spec); if (CB && parts.cabWheel && !CB.wheel) CB.badge?.(steerSpin, M); steer.add(steerSpin); cab.add(steer);
 
   // ceasuri cu ace care se mișcă
-  const cluster = new THREE.Group(); cluster.position.set(...(CL ? CL.at : [0.36, 0.932, 0.316])); cluster.rotation.set(0, PI, 0);
+  const cluster = new THREE.Group(); cluster.position.set(...(CL ? CL.at : [0.36, 0.932, 0.316])); cluster.rotation.set(CL?.tilt || 0, PI, 0, 'YXZ');
   const cw = CL ? CL.w : 0.33;
   const face = new THREE.Mesh(new THREE.PlaneGeometry(cw, CL ? CL.h : cw * 384 / 1024), M.gauge);
   cluster.add(face);
@@ -411,7 +429,7 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
   cab.add(cluster);
 
   // consola luminată, stropii de pe parbriz, reflexia roșie a bordului
-  const con = X.con ? X.con(spec) : new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.3), new THREE.MeshBasicMaterial({ map: consoleTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); if (!X.con) con.position.set(0.006, 0.752, 0.236), con.rotation.set(0.16, PI + 0.16, 0); cab.add(con);
+  const con = X.con ? X.con(spec) : new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.3), new THREE.MeshBasicMaterial({ map: consoleTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); if (!X.con) con.position.set(0.006, 0.752, 0.236), con.rotation.set(0.16, PI + 0.16, 0); (CB ? inner : cab).add(con);
   // ștergătoarele se rotesc pe planul parbrizului; în urma lor sticla e curată, apoi se umple iar de stropi
   const g0 = wsMap(0, 0.03), wUp = wsMap(0, 0.9).sub(g0).normalize(), wN = new THREE.Vector3(-1, 0, 0).cross(wUp).normalize(); if (wN.z < 0) wN.negate();
   const piv = [0.5, -0.06].map((x) => wsMap(x / spec.ws.x[0], 0.03).addScaledVector(wN, 0.014)), wipers = piv.map((p) => {
@@ -430,7 +448,7 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
   const drops = new THREE.Mesh(panel(SQ(0.012), (u, t) => wsMap(u, t).add(V(0, -0.006, -0.004)), { edge: 0.16, flange: 0, uv: (u, t) => [u * 0.5 + 0.5, t] }), dropsMat); drops.renderOrder = 7; drops.visible = false; body.add(drops);
 
   // schimbător și frână de mână
-  const lever = new THREE.Group(); lever.position.set(0, 0.46, 0.1);
+  const lever = new THREE.Group(); lever.position.set(...(CB?.lever || [0, 0.46, 0.1])); if (CB) lever.position.sub(CAR.cabin);
   { const k = new Kit(M); if (X.knob) X.knob(k, spec); else k.add('steel', cyl(0.006, 0.2, 10), { at: [0, 0.1, 0] }).add('leather', new THREE.SphereGeometry(0.024, 18, 14), { at: [0, 0.205, 0], scale: [1, 1.15, 1] }); k.build(lever); }
   const hbrake = new THREE.Group(); hbrake.position.copy(CAR.brake.at);
   // manetă hidraulică de drift, înaltă, lângă volan: șoferul o vede și ajunge repede la ea
@@ -439,7 +457,7 @@ export function createCar({ parts, T, spec = CARS.m3 }) {
   hbrake.rotation.x = CAR.brake.lie; cab.add(lever, hbrake);
 
   // oglinda interioară
-  const mirror = new THREE.Group(); mirror.position.set(0.0, 1.235, spec.look ? spec.ws.z(1.235 + CAR.cabin.y, 0) - CAR.cabin.z - 0.09 : 0.13); mirror.rotation.y = 0.24;
+  const mirror = new THREE.Group(); mirror.position.set(0.0, 1.235, spec.look ? spec.ws.z(1.235 + CAR.cabin.y, 0) - CAR.cabin.z - 0.09 : 0.13); mirror.rotation.y = 0.24; if (CB?.mirror) mirror.position.set(...CB.mirror).sub(CAR.cabin);
   mirror.add(new THREE.Mesh(box(0.235, 0.066, 0.025, 0.012, 3), M.plastic));
   const mirrorFace = new THREE.Mesh(new THREE.PlaneGeometry(0.218, 0.052), M.mirror); mirrorFace.rotation.y = PI; mirrorFace.position.z = -0.0132; mirror.add(mirrorFace); cab.add(mirror);
 
