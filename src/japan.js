@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { lerp } from './geo.js';
 import { canvasTexture } from './textures.js';
+import { windy } from './world.js';
 
 const PI = Math.PI;
 export function japanDecor({ k, S, M, scene, map, F, height, wallS, inst, night, land }) {
@@ -57,10 +58,10 @@ export function japanDecor({ k, S, M, scene, map, F, height, wallS, inst, night,
 
   // steaguri nobori de-a lungul zidului, pe linia dreaptă și la ace
   const flagT = canvasTexture(256, 256, (g) => ['#b3140f', '#f4f4f2', '#123a7a', '#f0b400'].forEach((c, i) => { g.fillStyle = c; g.fillRect(i * 64, 0, 64, 256); g.fillStyle = i % 2 ? '#111' : '#fff'; g.font = '900 46px "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';[...['ドリフト', '南コース', '走行会！', '福島二本'][i]].forEach((ch, j) => g.fillText(ch, i * 64 + 32, 38 + j * 60)); }));
-  const flags = [], fm = S({ map: flagT, side: THREE.DoubleSide, roughness: 0.85 });
+  const flags = [], fm = windy(S({ map: flagT, side: THREE.DoubleSide, roughness: 0.85 }), 'flag');
   for (let i = 0; i < F.n; i += 7) { const p = F.S[i], straight = Math.hypot(p.x - sx, p.z - sz) < 46; if (!straight && Math.abs(p.k) < 0.05) continue; for (const s of [1, -1]) { const e = p.w + map.wall + 0.75, x = p.x + p.tz * s * e, z = p.z - p.tx * s * e, d = wallS(x, z) - map.wall; if (d > 0.45 && d < 1.2 && !land.built(x, z, 0.3)) flags.push([x, z, Math.atan2(p.tx, p.tz) + PI / 2 * 0.2, flags.length % 4]); } }
   const pole = mergeGeometries([new THREE.CylinderGeometry(0.018, 0.018, 2.9, 5).translate(0, 1.45, 0), new THREE.CylinderGeometry(0.01, 0.01, 0.56, 4).rotateX(PI / 2).translate(0, 2.82, 0.27)]); inst(pole, M.post, flags, (o, p) => { o.position.set(p[0], height(p[0], p[1]), p[1]); o.rotation.y = p[2]; }, false);
-  for (let c = 0; c < 4; c++) { const g = new THREE.PlaneGeometry(0.52, 2.05, 4, 1), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) { p.setZ(i, Math.sin((p.getX(i) + 0.26) * 9) * 0.05); u.setX(i, (c + u.getX(i)) / 4); } g.rotateY(-PI / 2).translate(0, 1.76, 0.29); g.computeVertexNormals(); inst(g, fm, flags.filter((f) => f[3] === c), (o, p) => { o.position.set(p[0], height(p[0], p[1]), p[1]); o.rotation.y = p[2]; }); }
+  for (let c = 0; c < 4; c++) { const g = new THREE.PlaneGeometry(0.52, 2.05, 6, 5), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) { u.setX(i, (c + u.getX(i)) / 4); } g.rotateY(-PI / 2).translate(0, 1.76, 0.29); g.computeVertexNormals(); inst(g, fm, flags.filter((f) => f[3] === c), (o, p) => { o.position.set(p[0], height(p[0], p[1]), p[1]); o.rotation.y = p[2]; }); }
 
   // automate de băuturi în padoc
   const vend = canvasTexture(256, 256, (g) => { for (const [x, bg, fg] of [[0, '#c21a1a', '#fff'], [128, '#e9eaec', '#1b4fa0']]) { g.fillStyle = bg; g.fillRect(x, 0, 128, 256); g.fillStyle = '#f7fbff'; g.fillRect(x + 12, 14, 104, 128); for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) { g.fillStyle = ['#d33', '#2a7', '#26c', '#e90', '#333', '#7a4', '#a3c'][(r * 3 + c) % 7]; g.fillRect(x + 18 + c * 14, 22 + r * 40, 9, 28); } g.fillStyle = fg; g.font = '900 22px "Hiragino Sans", "Noto Sans JP", sans-serif'; g.textAlign = 'center'; g.fillText('つめた〜い', x + 64, 176, 104); g.fillStyle = '#15171a'; g.fillRect(x + 22, 205, 84, 30); } });
