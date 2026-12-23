@@ -5,8 +5,10 @@ import { dress } from './looks.js';
 import { cleanTune } from './tuning.js';
 import { Hands, Human, placePose } from './human.js';
 import { Sound } from './audio.js';
+import { smooth } from './geo.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, clamp = THREE.MathUtils.clamp, ang = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), mix = (a, b, k) => a + (b - a) * k;
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const round = (x) => Math.round(x * 1000) / 1000, ENGINE = ['off', 'crank', 'run'], MODES = ['foot', 'enter', 'drive'];
 // pozițiile din pachet; cele din LERP se amestecă între două pachete, restul se iau ca atare
 const KEYS = ['t', 'mode', 'x', 'z', 'h', 'wx', 'wz', 'steer', 'wf', 'wr', 'heave', 'pitch', 'roll', 'engine', 'rpm', 'gear', 'throttle', 'brake', 'hand', 'lights', 'ign', 'load', 's0', 's1', 's2', 's3', 'px', 'pz', 'yaw', 'pv', 'seq', 'beta', 'boost'];
@@ -87,7 +89,10 @@ export class Mate {
     let door = 0;
     if (mode === 'foot') { const w = ang(s.yaw, this.yaw ?? s.yaw) / Math.max(dt, 1e-3); this.yaw = s.yaw; H.walk(dt, s.pv, this.t, w, night); H.root.position.set(s.px, land(s.px, s.pz), s.pz); H.root.rotation.y = s.yaw; }
     else if (mode === 'enter') { const e = this.env.enterPose(s.seq, this.from, CAR, car.low); door = e.door; H.apply(e.pose); }
-    else H.apply(Human.drive({ car: CAR, wheel: this.wheelAng, hands: this.hands.update(dt, this.wheelAng, s.hand > 0.3), throttle: s.throttle, brake: s.brake, hand: s.hand > 0.3 ? 1 : 0, side: clamp(-s.roll * 0.6, -0.1, 0.1) }));
+    else {
+      this.hand = damp(this.hand || 0, s.hand > 0.3 ? 1 : 0, 14, dt); car.hbrake.rotation.x = CAR.brake.lie - smooth(0.5, 1, this.hand) * CAR.brake.pull;
+      H.apply(Human.drive({ car: CAR, wheel: this.wheelAng, hands: this.hands.update(dt, this.wheelAng, s.hand > 0.3), throttle: s.throttle, brake: s.brake, hand: this.hand, pull: smooth(0.5, 1, this.hand), side: clamp(-s.roll * 0.6, -0.1, 0.1) }));
+    }
     car.doorL.rotation.y = door;
 
     const close = camera.position.distanceTo(car.root.position) < 24; if (close !== this.close) { this.close = close; for (const o of car.inner) o.visible = close; for (const k of ['eyes', 'brows', 'lashes']) H.mesh[k].visible = close; }
