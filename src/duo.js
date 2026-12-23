@@ -1,6 +1,7 @@
 // Celălalt jucător: mașina lui, mișcată lin din pozițiile primite prin rețea, plus ciocnirea cu el.
 import * as THREE from 'three';
 import { CARS, createCar } from './car.js';
+import { SPECS } from './physics.js';
 import { Hands, Human } from './human.js';
 import { Sound } from './audio.js';
 
@@ -81,7 +82,7 @@ export class Mate {
 
     this.marks(dt); const v = Math.hypot(s.wx, s.wz), slip = Math.max(s.s0, s.s1, s.s2, s.s3), S = this.sound;
     if (!S.ctx && ear.sound.ctx) S.share(ear.sound);
-    if (S.ctx) S.update({ rpm: s.rpm, engine: ENGINE[s.engine], load: s.load, speed: v, wr: s.wr, boost: s.boost, gear: s.gear }, { inside: ear.inside, dist: camera.position.distanceTo(car.root.position), slip, dirt: 0, kerb: 0, snow: night, other: true });
+    if (S.ctx) S.update({ rpm: s.rpm, engine: ENGINE[s.engine], load: s.load, speed: v, wr: s.wr, boost: s.boost, gear: s.gear, tone: SPECS[car.id].tone }, { inside: ear.inside, dist: camera.position.distanceTo(car.root.position), slip, dirt: 0, kerb: 0, snow: night, other: true });
   }
 
   marks(dt) {
