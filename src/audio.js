@@ -16,7 +16,7 @@ export class Sound {
   }
 
   /** A doua mașină cântă în același context și cu aceleași bucle, deja calculate. */
-  share(from) { const synth = from.synth; this.ready = from.ready; this.engineLoop = (r) => synth[r]; this.crunchLoop = () => from.crunch.s.buffer; this.noise = () => from.white; this.build(from.ctx); }
+  share(from) { const synth = from.synth; this.ready = from.ready; this.dry = true; this.engineLoop = (r) => synth[r]; this.crunchLoop = () => from.crunch.s.buffer; this.noise = () => from.white; this.build(from.ctx); }
 
   build(c) {
     this.ctx = c;
@@ -27,7 +27,7 @@ export class Sound {
     this.layers = [850, 1700, 2700, 3900, 5200, 6700].map((r) => { const s = c.createBufferSource(); s.buffer = (this.synth ||= {})[r] = this.engineLoop(r); s.loop = true; const g = c.createGain(); g.gain.value = 0; s.connect(g).connect(this.engLP); s.start(); return { r, s, g }; });
     this.white = this.noise(2); this.loadEngine();
     // spațiul: habitaclul mic și înfundat sau ecoul pădurii
-    const room = (sec, k, lp) => { const n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let y = 0; for (let i = 0; i < n; i++) { y += (Math.random() * 2 - 1 - y) * lp; d[i] = y * Math.exp(-i / n * k); } } const v = c.createConvolver(), g = c.createGain(); v.buffer = b; g.gain.value = 0; this.cabin.connect(v).connect(g).connect(this.master); return g; };
+    const room = (sec, k, lp) => { if (this.dry) return c.createGain(); /* ecoul costă mult: rămâne doar la mașina mea */ const n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let y = 0; for (let i = 0; i < n; i++) { y += (Math.random() * 2 - 1 - y) * lp; d[i] = y * Math.exp(-i / n * k); } } const v = c.createConvolver(), g = c.createGain(); v.buffer = b; g.gain.value = 0; this.cabin.connect(v).connect(g).connect(this.master); return g; };
     this.roomG = room(0.11, 5, 0.35); this.echoG = room(1.7, 6, 0.12);
     const loop = (type, f, q, dest = this.cabin) => { const s = c.createBufferSource(); s.buffer = this.white; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(dest); s.start(0, Math.random()); return { b, g, s }; };
     this.squeal = loop('bandpass', 950, 14); this.squeal2 = loop('bandpass', 1480, 18); this.scrub = loop('bandpass', 380, 0.8); this.wind = loop('lowpass', 500, 0.3); this.road = loop('lowpass', 160, 0.5); this.dirt = loop('bandpass', 260, 0.6);

@@ -1,5 +1,5 @@
 // Ține jocul în memorie ca să pornească și fără internet; versiunile noi se iau din rețea când există conexiune.
-const CACHE = 'drift-e30-v28';
+const CACHE = 'drift-e30-v29';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'vendor/three.module.min.js',
   ...['sky.jpg', 'asphalt.jpg', 'asphalt_n.jpg', 'grass.jpg', 'dirt.jpg', 'bark_oak.jpg', 'bark_pine.jpg', 'leaves.webp', 'fir.webp', 'blades.webp', 'snow.jpg', 'snow_n.webp', 'pack_n.jpg'].map((f) => `assets/${f}`),
   'assets/ui/cars/m3.webp', 'assets/ui/cars/r34.webp', ...['topraisar', 'agigea', 'industriala', 'mamaia', 'constanta'].map((f) => `assets/ui/${f}.webp`), 'assets/city/constanta.json', ...['industriala', 'topraisar', 'agigea', 'mamaia'].map((f) => `assets/city/${f}.json`), 'assets/sound/motor.mp3',
@@ -7,7 +7,7 @@ const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'ico
   ...['car.bin', ...['paint_ao', 'lens', 'lens_n', 'tail_e', 'lamp', 'emblems', 'rim', 'rim_n', 'rim_orm', 'tire', 'tire_n', 'brake', 'brake_n', 'caliper'].map((f) => f + '.webp')].map((f) => `assets/car/${f}`),
   ...['car.bin', ...['mesh', 'tail', 'lens', 'lens_n', 'emblems', 'tire'].map((f) => f + '.webp')].map((f) => `assets/r34/${f}`),
   ...['golf4', 'e46', 'e36', 'e90', 'f30'].flatMap((f) => [`assets/ui/cars/${f}.webp`, `assets/${f}/car.bin`]), ...['tail', 'tire', 'emblems'].map((f) => `assets/e36/${f}.webp`), ...['tail', 'tire', 'emblems', 'badge2'].map((f) => `assets/e46/${f}.webp`),
-  ...['main', 'geo', 'car', 'r34', 'fleet', 'street', 'physics', 'textures', 'world', 'maps', 'story', 'tuning', 'shop', 'looks', 'city', 'facades', 'landmarks', 'traffic', 'strip', 'drag', 'life', 'human', 'fx', 'film', 'audio', 'input', 'net', 'duo'].map((f) => `src/${f}.js`),
+  ...['main', 'geo', 'car', 'r34', 'fleet', 'street', 'physics', 'textures', 'world', 'maps', 'story', 'tuning', 'shop', 'looks', 'city', 'facades', 'landmarks', 'traffic', 'strip', 'drag', 'life', 'human', 'fx', 'film', 'audio', 'input', 'net', 'duo', 'friends'].map((f) => `src/${f}.js`),
   ...['utils/BufferGeometryUtils', 'geometries/RoundedBoxGeometry', 'postprocessing/EffectComposer', 'postprocessing/RenderPass', 'postprocessing/Pass', 'postprocessing/MaskPass', 'postprocessing/ShaderPass', 'postprocessing/UnrealBloomPass', 'shaders/CopyShader', 'shaders/LuminosityHighPassShader'].map((f) => `vendor/jsm/${f}.js`)];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));

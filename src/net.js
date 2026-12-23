@@ -1,4 +1,4 @@
-// Legătura dintre doi jucători, fără server propriu. Se găsesc printr-un broker MQTT public, apoi telefoanele vorbesc direct (WebRTC).
+// Legătura dintre jucători, fără server propriu. Se găsesc printr-un broker MQTT public, apoi telefoanele vorbesc direct (WebRTC).
 // Dacă rețeaua nu lasă legătura directă, poziția merge mai rar, tot prin broker. Mesajele de pe broker sunt criptate cu secretul din link.
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
@@ -37,77 +37,98 @@ class Mqtt {
   close() { this.closed = true; clearTimeout(this.retry); clearInterval(this.ping); this.ws?.close(); }
 }
 
-/** O cameră de doi. `hello()` dă datele trimise periodic (hartă, culoare); `on` primește: hello, state, up, down, full. */
-export class Room {
-  constructor(secret, id, hello, on, brokers = BROKERS) {
-    Object.assign(this, { id, hello, on, peer: null, seen: -1e9, boot: hex(4), n: Date.now() * 1000, top: 0, dup: new Set(), links: [], via: null, tries: 0, full: false }); this.start(secret, brokers);
-  }
-  async start(secret, brokers) {
-    const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s + secret)));
-    this.key = await crypto.subtle.importKey('raw', await h('cheie:'), 'AES-GCM', false, ['encrypt', 'decrypt']);
-    const topic = 'web-drift/' + [...(await h('camera:')).slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join(''); if (this.closed) return;
-    this.links = brokers.map((u) => new Mqtt(u, topic, (d, l) => this.fromBroker(d, l))); this.beat = setInterval(() => this.tick(), 500);
-    this.wake = () => { if (!document.hidden) for (const l of this.links) if (l.ws?.readyState > 1) { l.tries = 0; l.open(); } }; document.addEventListener('visibilitychange', this.wake); addEventListener('online', this.wake);
-  }
-  get alive() { return !!this.peer && performance.now() - this.seen < ALIVE; }
+/** Câți încap: peste atâția, un telefon nu mai desenează fluid. */
+export const MAX = 6;
+
+/** Un alt jucător din cameră și legătura directă cu el. */
+class Peer {
+  constructor(room, id, boot) { Object.assign(this, { room, id, boot, seen: performance.now(), top: 0, heard: false, via: null, tries: 0, callAt: 0, pc: null, dc: null, stray: [], early: [] }); }
+  get alive() { return performance.now() - this.seen < ALIVE; }
   get direct() { return this.dc?.readyState === 'open'; }
-  get online() { return this.links.some((l) => l.ready); }
-
-  tick() {
-    // dacă telefonul meu a stat (aplicație în fundal), nu celălalt a dispărut: îi mai dau timp să se audă
-    const now = performance.now(); if (now - (this.last ?? now) > 2000) this.seen = Math.max(this.seen, now - ALIVE + 3000); this.last = now; if (this.peer && !this.alive) this.lose();
-    if (now - (this.said ?? -1e9) > (this.alive ? 3000 : 1400)) { this.greet(); }
-    // unul singur cheamă, ca să nu se încrucișeze: cel cu numele mai mic
-    if (this.alive && this.heard && !this.direct && this.id < this.peer && now > (this.callAt || 0) && this.tries < 6) { this.callAt = now + 10000 + 3000 * this.tries++; this.call(); }
-  }
-  greet() { this.said = performance.now(); return this.send('hello', { b: this.boot, p: this.peerBoot, q: this.peer, ...this.hello() }); }
-  lose() { this.peer = null; this.peerBoot = null; this.heard = false; this.tries = 0; this.callAt = 0; this.hang(); this.on('down'); }
-
-  /* ---------- brokerul ---------- */
-  async send(k, m = {}) {
-    const msg = { ...m, k, f: this.id, n: this.n++ }; if (this.direct && k !== 'sdp' && k !== 'ice') { try { this.dc.send(JSON.stringify(msg)); if (k !== 'hello') return; } catch { /* merge prin broker */ } }
-    if (!this.key || !this.online) return; const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(JSON.stringify(msg)))), out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
-    const up = this.links.filter((l) => l.ready), one = k === 'state' && (up.includes(this.via) ? this.via : up[0]); for (const l of one ? [one] : up) l.publish(out);
-  }
-  async fromBroker(d, link) {
-    let m; try { m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, this.key, d.slice(12)))); } catch { return; }
-    if (m.f === this.id) return; if (m.f === this.peer) this.via = link; this.receive(m);
-  }
-  receive(m) {
-    if (this.closed || this.dup.has(m.n)) return; this.dup.add(m.n); if (this.dup.size > 400) this.dup.delete(this.dup.values().next().value); // același mesaj vine pe ambele brokere
-    if (this.alive && m.f !== this.peer) return;
-    if (!this.alive) {
-      if (m.k !== 'hello') return; if (m.q && m.q !== this.id) { if (!this.full) { this.full = true; this.on('full'); } return; } // joacă deja cu altcineva
-      if (this.peer) this.lose(); this.peer = m.f; this.peerBoot = m.b; this.full = false; this.said = -1e9; this.top = 0; this.seen = performance.now(); this.on('up');
-    }
-    if (m.k === 'bye') { this.lose(); return; }
-    this.seen = performance.now();
-    if (m.k === 'hello') { if (m.b !== this.peerBoot) { this.peerBoot = m.b; this.heard = false; this.hang(); this.tries = 0; this.callAt = 0; this.said = -1e9; } if (m.p === this.boot && !this.heard) { this.heard = true; this.callAt = 0; } this.on('hello', m); }
-    else if (m.k === 'state') { if (m.n > this.top) { this.top = m.n; this.on('state', m); } }
-    else if (m.k === 'sdp' || m.k === 'ice') this.signal(m).catch(() => {});
-  }
-
-  /* ---------- legătura directă ---------- */
+  signal(k, m) { this.room.publish(this.room.wrap(k, { ...m, to: this.id })); }
   hang() { const p = this.pc; this.pc = this.dc = null; p?.close(); }
+  restart(boot) { this.boot = boot; this.heard = false; this.tries = 0; this.callAt = 0; this.hang(); }
+
   connect(a) {
     this.hang(); if (!window.RTCPeerConnection) return null; const pc = this.pc = new RTCPeerConnection({ iceServers: ICE }); this.attempt = a; this.early = [];
-    pc.onicecandidate = (e) => { if (e.candidate && pc === this.pc) this.send('ice', { a, c: e.candidate.toJSON() }); };
+    pc.onicecandidate = (e) => { if (e.candidate && pc === this.pc) this.signal('ice', { a, c: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => { if (pc === this.pc && /failed|closed/.test(pc.connectionState)) this.hang(); };
     pc.ondatachannel = (e) => this.channel(e.channel, pc); return pc;
   }
   channel(dc, pc) {
     dc.onopen = () => { if (pc === this.pc) { this.dc = dc; this.tries = 0; } }; dc.onclose = () => { if (pc === this.pc) this.hang(); };
-    dc.onmessage = (e) => { try { this.receive(JSON.parse(e.data)); } catch { /* mesaj stricat */ } };
+    dc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.f === this.id) this.room.receive(m); }; // pe canalul lui vorbește doar el
   }
   async call() {
     const pc = this.connect(hex(4)); if (!pc) return; const a = this.attempt; this.channel(pc.createDataChannel('joc', { ordered: false, maxRetransmits: 0 }), pc);
-    await pc.setLocalDescription(await pc.createOffer()); this.send('sdp', { a, d: pc.localDescription.toJSON() });
+    await pc.setLocalDescription(await pc.createOffer()); this.signal('sdp', { a, d: pc.localDescription.toJSON() });
   }
-  async signal(m) {
-    if (m.k === 'ice') { if (m.a !== this.attempt || !this.pc) { (this.stray ||= []).push(m); if (this.stray.length > 40) this.stray.shift(); return; } if (this.pc.remoteDescription) await this.pc.addIceCandidate(m.c); else this.early.push(m.c); return; }
-    let pc = this.pc; if (m.d.type === 'offer') { pc = this.connect(m.a); if (!pc) return; for (const s of this.stray || []) if (s.a === m.a) this.early.push(s.c); this.stray = []; } else if (m.a !== this.attempt || !pc) return;
-    await pc.setRemoteDescription(m.d); if (m.d.type === 'offer') { await pc.setLocalDescription(await pc.createAnswer()); this.send('sdp', { a: m.a, d: pc.localDescription.toJSON() }); }
+  async answer(m) {
+    if (m.k === 'ice') { if (m.a !== this.attempt || !this.pc) { this.stray.push(m); if (this.stray.length > 40) this.stray.shift(); return; } if (this.pc.remoteDescription) await this.pc.addIceCandidate(m.c); else this.early.push(m.c); return; }
+    let pc = this.pc; if (m.d.type === 'offer') { pc = this.connect(m.a); if (!pc) return; for (const s of this.stray) if (s.a === m.a) this.early.push(s.c); this.stray = []; } else if (m.a !== this.attempt || !pc) return;
+    await pc.setRemoteDescription(m.d); if (m.d.type === 'offer') { await pc.setLocalDescription(await pc.createAnswer()); this.signal('sdp', { a: m.a, d: pc.localDescription.toJSON() }); }
     for (const c of this.early.splice(0)) await pc.addIceCandidate(c).catch(() => {});
   }
-  close() { this.send('bye').finally(() => { this.closed = true; this.hang(); for (const l of this.links) l.close(); }); clearInterval(this.beat); document.removeEventListener('visibilitychange', this.wake); removeEventListener('online', this.wake); }
+}
+
+/** Camera de joc: fiecare e legat direct cu fiecare. `hello()` dă datele trimise periodic (hartă, mașină, nume);
+ *  `on(ce, id, mesaj)` primește: up, down, hello, state și, fără id, full. */
+export class Room {
+  constructor(secret, id, hello, on, brokers = BROKERS) {
+    Object.assign(this, { id, hello, on, peers: new Map(), boot: hex(4), n: Date.now() * 1000, dup: new Set(), links: [], full: false }); this.start(secret, brokers);
+  }
+  async start(secret, brokers) {
+    const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s + secret)));
+    this.key = await crypto.subtle.importKey('raw', await h('cheie:'), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    const topic = 'web-drift2/' + [...(await h('camera:')).slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join(''); if (this.closed) return;
+    this.links = brokers.map((u) => new Mqtt(u, topic, (d, l) => this.fromBroker(d, l))); this.beat = setInterval(() => this.tick(), 500);
+    this.wake = () => { if (!document.hidden) for (const l of this.links) if (l.ws?.readyState > 1) { l.tries = 0; l.open(); } }; document.addEventListener('visibilitychange', this.wake); addEventListener('online', this.wake);
+  }
+  get size() { return this.peers.size; }
+  get direct() { return this.size > 0 && [...this.peers.values()].every((p) => p.direct); }
+  get online() { return this.links.some((l) => l.ready); }
+
+  tick() {
+    // dacă telefonul meu a stat (aplicație în fundal), nu ceilalți au dispărut: le mai dau timp să se audă
+    const now = performance.now(), slept = now - (this.last ?? now) > 2000; this.last = now;
+    for (const p of [...this.peers.values()]) { if (slept) p.seen = Math.max(p.seen, now - ALIVE + 3000); if (!p.alive) this.lose(p); }
+    if (!this.full && now - (this.said ?? -1e9) > (this.size && [...this.peers.values()].every((p) => p.heard) ? 3000 : 1400)) this.greet();
+    // unul singur cheamă, ca să nu se încrucișeze: cel cu identificatorul mai mic
+    for (const p of this.peers.values()) if (p.heard && !p.direct && this.id < p.id && now > p.callAt && p.tries < 6) { p.callAt = now + 10000 + 3000 * p.tries++; p.call().catch(() => {}); }
+  }
+  /** Fiecare spune pe cine aude: `q` = { identificator: pornire }. */
+  greet() { this.said = performance.now(); return this.send('hello', { b: this.boot, q: Object.fromEntries([...this.peers.values()].map((p) => [p.id, p.boot])), ...this.hello() }); }
+  lose(p) { this.peers.delete(p.id); p.hang(); this.on('down', p.id); }
+
+  wrap(k, m) { return { ...m, k, f: this.id, n: this.n++ }; }
+  /** Către toți: direct unde se poate, o singură dată prin broker pentru ceilalți. */
+  async send(k, m = {}) {
+    const msg = this.wrap(k, m), text = JSON.stringify(msg); let rest = k !== 'state' || !this.size;
+    for (const p of this.peers.values()) { if (p.direct) try { p.dc.send(text); continue; } catch { /* merge prin broker */ } rest = true; }
+    if (rest) await this.publish(msg);
+  }
+  async publish(msg) {
+    if (!this.key || !this.online) return; const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(JSON.stringify(msg)))), out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+    // pozițiile merg pe un singur broker, dacă toți cei fără legătură directă se aud acolo; restul, pe toate
+    const up = this.links.filter((l) => l.ready), via = new Set([...this.peers.values()].filter((p) => !p.direct).map((p) => p.via)), one = msg.k === 'state' && via.size === 1 && up.find((l) => via.has(l)); for (const l of one ? [one] : up) l.publish(out);
+  }
+  async fromBroker(d, link) {
+    let m; try { m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, this.key, d.slice(12)))); } catch { return; }
+    if (m.f === this.id || m.to && m.to !== this.id) return; const p = this.peers.get(m.f); if (p) p.via = link; this.receive(m);
+  }
+  receive(m) {
+    const key = m.f + m.n; if (this.closed || this.dup.has(key)) return; this.dup.add(key); if (this.dup.size > 900) this.dup.delete(this.dup.values().next().value); // același mesaj vine pe ambele brokere
+    let p = this.peers.get(m.f);
+    if (m.k === 'hello') {
+      const q = m.q && typeof m.q === 'object' ? m.q : {}, crowded = Object.keys(q).length >= MAX - 1 && !(this.id in q);
+      if (crowded) { if (!this.full) { this.full = true; this.send('bye'); for (const o of [...this.peers.values()]) this.lose(o); this.on('full'); } return; }
+      if (!p) { if (this.size >= MAX - 1) return; this.full = false; this.peers.set(m.f, p = new Peer(this, m.f, m.b)); this.said = -1e9; this.on('up', m.f, m); }
+      p.seen = performance.now(); if (m.b !== p.boot) { p.restart(m.b); this.said = -1e9; } if (q[this.id] === this.boot && !p.heard) { p.heard = true; p.callAt = 0; } this.on('hello', m.f, m); return;
+    }
+    if (!p) return; if (m.k === 'bye') { this.lose(p); return; }
+    p.seen = performance.now();
+    if (m.k === 'state') { if (m.n > p.top) { p.top = m.n; this.on('state', m.f, m); } }
+    else if (m.k === 'sdp' || m.k === 'ice') p.answer(m).catch(() => {});
+  }
+  close() { this.send('bye').finally(() => { this.closed = true; for (const p of this.peers.values()) p.hang(); this.peers.clear(); for (const l of this.links) l.close(); }); clearInterval(this.beat); document.removeEventListener('visibilitychange', this.wake); removeEventListener('online', this.wake); }
 }
