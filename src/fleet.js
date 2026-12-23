@@ -108,7 +108,7 @@ export const FLEET = {
     },
   },
   e92: {
-    id: 'e92', name: 'BMW E92 M3', dir: 'e92', tex: [], info: { year: 2009, hp: 420, kg: 1580, drive: 'spate' },
+    id: 'e92', name: 'BMW E92', dir: 'e92', tex: [], info: { year: 2009, hp: 420, kg: 1580, drive: 'spate' },
     paints: { alb: { name: 'Alpinweiß', color: 0xe5e7e7, metal: 0 }, negru: { name: 'Jerezschwarz', color: 0x090b10, metal: 0.42 }, rosu: { name: 'Melbournerot', color: 0x8a0d10, metal: 0.4 }, albastru: { name: 'Interlagosblau', color: 0x14234f, metal: 0.45 }, gri: { name: 'Spacegrau', color: 0x3a3e44, metal: 0.55 } },
     wheelbase: 2.737, zF: 1.3685, zR: -1.3685, trackF: 1.54, trackR: 1.54, wheelR: 0.334, drop: 0, ...modeled(V(0, -0.01, 0.24), [0.366, 0.847, 0.359, 0.35], [0.38, 1.12, -0.13], [0.385, 0.47, -0.08]),
     hood: V(0, 1.05, 0.8), hinge: V(0.82, 0, 0.74), handle: V(0.9, 0.78, -0.45), out: 0.08, hull: [0.9, 2.2, -2.36], exhaust: V(0.5, 0.29, -2.35),
