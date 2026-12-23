@@ -62,7 +62,7 @@ Pe străzile acelorași locuri. La cursă, adversarul conduce singur pe traseu, 
 - `src/car.js` – mașinile: dimensiunile fiecăreia sunt în `CARS`; încarcă modelul din `assets/car/` (E30) sau `assets/r34/` și adaugă interiorul, luminile și ștergătoarele
 - `tools/build_car.py`, `tools/build_r34.py` – pregătesc modelele mașinilor pentru web
 - `src/cabin.js` – habitaclurile făcute de autorii modelelor (F30, E90, Golf 4; E92 are bordul lui E90): piesele adăugate, ceasurile și locurile din fiecare
-- `src/dash.js` – habitaclurile desenate din cod după fotografii: E30 M3, E36, E46, Audi A4, Passat, Golf 5 și R34
+- `src/dash.js` – habitaclurile desenate din cod după fotografii: E30 M3, E36, E46, Audi A4, Passat, Golf 5, Alfa 159 și R34
 - `src/r34.js` – ceasurile și ecranul multifuncțional ale lui R34, plus formele comune (perne, guri de aer, suprafețe)
 - `src/fleet.js` – mașinile de stradă din poveste: dimensiuni, vopsele și cum arată habitaclul fiecăreia; o mașină nouă înseamnă o intrare aici, una în `SPECS` și un model în `assets/<id>/`
 - `src/street.js` – materialele mașinilor de stradă și un habitaclu simplu, pentru mașinile noi, după descrierea din `fleet.js`
