@@ -57,6 +57,18 @@ export const FLEET = {
       dials: { layout: 'pair', ring: '#9a9ea3', glow: '#ff7f2e', needle: 0xff4a18 }, wheel: { spokes: [[0.08, 0.036, 0.022], [PI - 0.08, 0.036, 0.022], [PI * 1.5, 0.04, 0.026, 'decor']], hub: [0.125, 0.115, 0.7], thick: 0.0175, keys: true },
     },
   },
+  passat: {
+    id: 'passat', name: 'VW Passat B6 2.0 TFSI', dir: 'passat', tex: [], info: { year: 2006, hp: 200, kg: 1480, drive: 'față' },
+    paints: { gri: { name: 'United Grey', color: 0x3c4146, metal: 0.5 }, argintiu: { name: 'Reflexsilber', color: 0x9a9da0, metal: 0.6 }, negru: { name: 'Deep Black', color: 0x0a0b0d, metal: 0.4 }, albastru: { name: 'Shadow Blue', color: 0x0f1d3d, metal: 0.45 }, alb: { name: 'Candy White', color: 0xe6e7e4, metal: 0 } },
+    wheelbase: 2.709, zF: 1.3545, zR: -1.3545, trackF: 1.55, trackR: 1.55, wheelR: 0.324, drop: 0, ...seated(V(0, 0.05, 0.08)),
+    hood: V(0, 1.17, 0.95), hinge: V(0.84, 0, 0.87), handle: V(0.92, 0.84, -0.12), out: 0.08, hull: [0.9, 2.28, -2.5], exhaust: V(0.5, 0.25, -2.5),
+    ws: { z: screen(0.21, 2.915, -2.023, 0.105, -0.34), x: [0.72, 0.62], y: [0.99, 1.37], bow: [0.04, 0.05] }, slim: [[0.2, 1.05], [0.6, 1.05], [0.85, 1], [1.1, 0.92], [1.3, 0.83]],
+    brake: { at: V(0.12, 0.47, 0.1), lie: 0.22, pull: 0.22 }, door: [0.88, -0.26], arch: 1.3545, plate: 'CT 06 PAS', plates: [[0.5, 2.25, 0, 0], [0.8, -2.427, 0.12, 1]], lamp: V(0.62, 0.7, 2.05), beam: 2.3, dial: { kmh: 260, step: 20, rpm: 8, red: 6.5 },
+    look: {
+      make: 'vw', sill: 0.89, doors: 4, hump: [0.1, 0.63, 0.085], vents: 'rect', stack: ['vents', 'radio', 'clima'], seat: 0x2a2724, side: 0x1b1918, leather: true, decor: 'wood', post: -0.54, rear: -0.1,
+      dials: { layout: 'vw', ring: '#b4b8bc', glow: '#5a98ff', needle: 0xff2a18, lcd: '#ff5a3c' }, wheel: { spokes: [[-0.18, 0.034, 0.02], [PI + 0.18, 0.034, 0.02], [PI * 1.5 - 0.5, 0.03, 0.018, 'decor'], [PI * 1.5 + 0.5, 0.03, 0.018, 'decor']], hub: [0.135, 0.12, 0.6], keys: true },
+    },
+  },
   a4: {
     id: 'a4', name: 'Audi A4 1.8 T', dir: 'a4', tex: [], info: { year: 2001, hp: 150, kg: 1420, drive: 'față' },
     paints: { albastru: { name: 'Santorinblau', color: 0x10264f, metal: 0.45 }, argintiu: { name: 'Lichtsilber', color: 0x9b9ea1, metal: 0.62 }, negru: { name: 'Brillantschwarz', color: 0x08090b, metal: 0 }, rosu: { name: 'Amulettrot', color: 0x6e0a0c, metal: 0.25 }, verde: { name: 'Kaktusgrün', color: 0x1c3a31, metal: 0.45 } },

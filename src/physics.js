@@ -36,6 +36,12 @@ export const SPECS = {
     idle: 700, redline: 7000, Ie: 0.17, Iaxle: 2.7, Ifw: 1.2, maxSteer: 0.76, power: 1.12, turbo: 0, help: 1.1, tc: 0.25,
     susp: street(1580, 0.5, 1.12), torque: net([[0, 0], [500, 120], [1000, 205], [1700, 250], [2400, 270], [4200, 270], [5000, 263], [6100, 251], [6700, 226], [7100, 120], [7400, 0]]),
   },
+  passat: { // 2.0 TFSI: 200 CP la 5100, 280 Nm de la 1800
+    mass: 1480, inertia: 2450, a: 1.14, b: 1.57, h: 0.52, tf: 0.775, tr: 0.775, R: 0.324, drive: 'fwd', tone: 2 / 3,
+    gears: SIX, final: 3.94, clutch: 520, bite: 1300,
+    idle: 760, redline: 6500, Ie: 0.17, Iaxle: 2.2, Ifw: 1.25, maxSteer: 0.62, power: 1.08, turbo: 0.35, help: 1, tc: 0.35,
+    susp: street(1480, 0.6), torque: net([[0, 0], [500, 110], [1000, 170], [1800, 280], [5000, 280], [6000, 232], [6500, 195], [6900, 100], [7100, 0]]),
+  },
   a4: { // 1.8 T de serie: 150 CP la 5700, 210 Nm la 1750
     mass: 1420, inertia: 2250, a: 1.12, b: 1.53, h: 0.5, tf: 0.757, tr: 0.757, R: 0.32, drive: 'fwd', tone: 2 / 3,
     gears: [-3.44, 0, 3.78, 2.18, 1.43, 1.03, 0.84], final: 3.85, clutch: 420, bite: 1300,
