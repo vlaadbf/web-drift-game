@@ -364,6 +364,7 @@ const roadPath = (c) => { let o = lines.get(c); if (!o || o.n !== c.roads.length
 /** Prin județ: numele zonei în care tocmai ai intrat și ceața, mai subțire la câmp decât printre blocuri. */
 function roam(c, dt) {
   if (!NIGHT) scene.fog.density = damp(scene.fog.density, 0.0034 - 0.0028 * world.wild(c.x, c.z), 0.5, dt); if ((roam.t = (roam.t || 0) - dt) > 0) return; roam.t = 0.7;
+  if (G.mode === 'drive' && !opt.tip && phys.speed > 5 && (roam.tip = (roam.tip || 0) + 1) > 14 && msgT <= 0) { opt.tip = 1; save(); say(`${input.touch ? 'Atinge harta mică' : 'Apasă M'} ca să ajungi oriunde în județ`, 4); }
   const z = world.zone(c.x, c.z), n = z ? z[0] : ''; if (n === roam.place) { roam.next = null; return; } if (roam.next !== n) { roam.next = n; return; } // de două ori la rând, ca la margine să nu clipească
   roam.place = n; if (!n || G.mode === 'menu') return; const e = $('#zone'); e.innerHTML = '<b></b><span></span>'; e.firstChild.textContent = n; e.lastChild.textContent = z[1]; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
 }
