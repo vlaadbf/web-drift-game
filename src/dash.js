@@ -45,7 +45,7 @@ class Board {
 /* ---------- forme comune ---------- */
 /** Bordul: secțiunea pasagerului trece lin în cea a șoferului, după b(x) între 0 și 1. Secțiunile sunt liste de [z, y] cu același număr de puncte; pe `hard` rămân muchii. */
 function sweep(k, m, x0, x1, b, P0, P1, nu = 110, per = 3) {
-  const n = P0.length - 1; k.add(m, skin(nu, n * per, (u, v) => { const x = lerp(x0, x1, u), q = b(x), t = v * n, i = Math.min(n - 1, Math.floor(t)), f = t - i, at = (P, j) => lerp(P[i][j], P[i + 1][j], f), arch = q[1] ?? 0; return [x, lerp(at(P0, 1), at(P1, 1), q[0]) - arch * smooth(0.93, 0.99, at(P1, 1)), lerp(at(P0, 0), at(P1, 0), q[0])]; }));
+  const n = P0.length - 1; k.add(m, skin(nu, n * per, (u, v) => { const x = lerp(x0, x1, u), q = b(x), t = v * n, i = Math.min(n - 1, Math.floor(t)), f = t - i, at = (P, j) => lerp(P[i][j], P[i + 1][j], f), arch = q[1] ?? 0; return [x, lerp(at(P0, 1), at(P1, 1), q[0]) - q[0] * arch * smooth(0.93, 0.99, at(P1, 1)), lerp(at(P0, 0), at(P1, 0), q[0])]; }));
 }
 const far = (spec, y = 0.92) => Math.max(0.8, spec.ws.z(y + spec.cabin.y, 0) - spec.cabin.z - 0.03);
 /** Placă groasă cu muchii rotunjite, din contur în planul panoului. */
