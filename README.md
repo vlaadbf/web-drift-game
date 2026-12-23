@@ -36,7 +36,7 @@ Pe ecranul de start alegi cursa la care ai ajuns sau plimbarea liberă, apoi ape
 
 ## Joc cu prietenii
 
-Pe ecranul de start îți scrii numele, apeși „Joacă cu prietenii” și trimiți linkul. Cine îl deschide intră în aceeași sesiune, pe aceeași hartă; dacă unul schimbă harta sau vremea, ceilalți îl urmează. Încap cel mult șase. Numele se vede deasupra omului și a mașinii. La drag pornesc toți la același verde, pe culoarul al doilea se vede un singur prieten, iar la final apare clasamentul. În Constanța, traficul e separat pe fiecare telefon.
+Pe ecranul de start îți scrii numele, apeși „Joacă cu prietenii” și trimiți linkul. Cine îl deschide intră în aceeași sesiune, pe aceeași hartă; steagul de lângă pauză propune o cursă, iar cine acceptă pornește împreună cu cel care a propus-o; ceilalți rămân unde sunt. Încap cel mult șase. Numele se vede deasupra omului și a mașinii. La drag pornesc toți la același verde, pe culoarul al doilea se vede un singur prieten, iar la final apare clasamentul. În Constanța, traficul e separat pe fiecare telefon.
 
 Nu există server propriu. Jucătorii se găsesc prin două brokere MQTT publice și gratuite (EMQX și HiveMQ, adresele sunt în `src/net.js`), apoi telefoanele vorbesc direct, prin WebRTC. Dacă rețeaua nu permite legătura directă, pozițiile trec prin broker, de zece ori pe secundă. Ce trece prin broker e criptat cu secretul din link. Brokerele publice sunt făcute pentru teste și nu promit că merg mereu; dacă jocul ajunge să fie folosit mult, trebuie înlocuite cu unul propriu.
 

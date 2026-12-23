@@ -106,6 +106,7 @@ scene.add(human.root);
 const input = new Input($('#gl'), (a) => action(a));
 
 function action(a) {
+  if (a === 'race') { if (G.playing) openMenu(); raceList(); panel('races'); return; }
   if (a === 'menu') { if (G.playing) openMenu(); else if (G.started) play(); return; }
   if (!G.playing) return; sound.unlock();
   const inCar = G.mode === 'drive';
@@ -379,6 +380,7 @@ function hud() {
 /* ---------- jocul cu prietenii ---------- */
 const friends = createFriends({ duo, opt, save, say, G, phys, me, camera, land, sound, input, MAP, MAPS, SPAWN, wallD: world.wallD, body3d, drag: () => drag, paint: () => paintOf(opt.car), tune: () => shop.of(opt.car), before: () => prev,
   env: { files, scene, land, smoke, skids, night: NIGHT, side: MAP.strip ? MAP.strip.lanes[1] - MAP.strip.lanes[0] : 0, enterPose: (t, from, spec, low = 0) => { const d = G.door, mine = CAR, l = LOW; CAR = spec; LOW = low; const pose = enterPose(clamp(t, 0, SEQ), from), door = G.door; CAR = mine; LOW = l; G.door = d; return { pose, door }; } },
+  race: RACE?.car, title: placeTitle, place: (id) => placeOf(id)[0], play: () => play(),
   reload(playing) { if (playing) startAfterReload(); reload(); },
   warp(p) { phys.reset(...p.car); [me.x, me.z, me.yaw] = p.player; human.root.position.set(me.x, land(me.x, me.z), me.z); human.root.rotation.y = me.yaw; chase.init = false; } });
 
@@ -461,7 +463,7 @@ async function pickCar(id) {
 document.querySelectorAll('[data-opt] button').forEach((b) => b.addEventListener('click', () => { opt[b.parentElement.dataset.opt] = b.value; save(); applyOptions(); }));
 /* setările și garajul acoperă tot ecranul; butonul rotund le închide pe amândouă */
 const tuner = createShop($('#shop'), { shop, car: () => CAR, onChange: (tune) => dress(car, tune, NIGHT), onBuy() { phys.fit(shop.spec(car.id)); sound.key(); $('#money').textContent = cash(shop.money); } });
-const panel = (id) => { for (const k of ['settings', 'garage']) $('#' + k).hidden = k !== id; if (id === 'shop') { if (G.swap) return; tuner.show(); } else tuner.hide(); $('#menu').classList.toggle('shopping', id === 'shop'); $('#gearbtn').setAttribute('aria-expanded', !!id); };
+const panel = (id) => { for (const k of ['settings', 'garage', 'races']) $('#' + k).hidden = k !== id; if (id === 'shop') { if (G.swap) return; tuner.show(); } else tuner.hide(); $('#menu').classList.toggle('shopping', id === 'shop'); $('#gearbtn').setAttribute('aria-expanded', !!id); };
 $('#gearbtn').addEventListener('click', () => panel($('#gearbtn').getAttribute('aria-expanded') === 'true' ? '' : 'settings')); $('#gl').addEventListener('pointerdown', () => panel('')); $('#carbtn').addEventListener('click', () => { garageList(); panel('garage'); }); $('#tunebtn').addEventListener('click', () => panel('shop'));
 
 /* povestea: drumul cu opriri, cursa la care ai ajuns și plimbarea liberă */
@@ -484,14 +486,24 @@ function garageList() {
   }));
 }
 
+/** Locul și felul unei hărți: ['Mamaia', 'Drag']. */
+function placeOf(id) { const [at, kind = 'drag'] = String(id).split('-'), p = PLACES.find((q) => q.id === at); return p ? [p.name, KINDS[kind]] : ['Județul Constanța', 'Plimbare']; }
+function placeTitle(id) { const [p, k] = placeOf(id); return `${k} · ${p}`; }
+/** Cursele care se pot propune prietenilor, fără să conteze unde ai ajuns în poveste. */
+function raceList() {
+  const L = [...PLACES.flatMap((p) => Object.keys(KINDS).map((k) => k === 'drag' ? p.id : `${p.id}-${k}`)).filter((id) => MAPS[id]), FREE];
+  $('#races').replaceChildren(...L.map((id) => { const [p, k] = placeOf(id), b = node('button'), img = node('img'); img.src = `assets/ui/${id.split('-')[0]}.webp`; img.alt = ''; img.width = 320; img.height = 180; b.append(img, node('b', '', k), node('small', '', p)); b.onclick = () => { panel(''); if (friends.propose(id, opt.scene) && G.started) play(); }; return b; }));
+}
+
 let prev = 'foot';
 function openMenu() { G.playing = false; input.enabled = false; input.keys.clear(); prev = G.mode; G.mode = 'menu'; blendCam(0.01); $('#menu').hidden = false; $('#hud').hidden = true; document.body.classList.remove('playing'); if (sound.ctx) sound.ctx.suspend(); applyOptions(); }
 const wide = () => { if (input.touch && !matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
 const startAfterReload = () => { try { sessionStorage.setItem('drift-start', '1'); } catch { /* mod privat */ } };
-function reload() { $('#hud').hidden = true; $('#menu').hidden = false; $('#menu').classList.add('loading'); $('#home').hidden = $('#settings').hidden = $('#garage').hidden = $('#money').hidden = $('#gearbtn').hidden = true; if (MAPS[opt.map].strip) chapter(); setTimeout(() => location.reload(), friends.room ? 200 : 0); } // răgaz ca prietenii să afle noua hartă și să încarce odată cu mine
+function reload() { $('#hud').hidden = true; $('#menu').hidden = false; $('#menu').classList.add('loading'); $('#home').hidden = $('#settings').hidden = $('#garage').hidden = $('#races').hidden = $('#money').hidden = $('#gearbtn').hidden = true; if (MAPS[opt.map].strip) chapter(); setTimeout(() => location.reload(), friends.room ? 200 : 0); } // răgaz ca prietenii să afle noua hartă și să încarce odată cu mine
 function play(auto) {
   // altă hartă sau altă vreme: lumea se reconstruiește, apoi jocul pornește singur
-  if (!rebuilt()) { friends.leading(); startAfterReload(); reload(); return; }
+  if (opt.map !== builtMap && friends.together && friends.propose(opt.map, opt.scene)) { applyOptions(); if (!G.started) return; } // cu prietenii lângă mine, întâi îi întreb
+  if (!rebuilt()) { friends.leaving(); startAfterReload(); reload(); return; }
   if (auto === true) addEventListener('pointerup', () => { sound.unlock(); wide(); }, { once: true }); else { sound.unlock(); wide(); }
   panel(''); $('#menu').hidden = true; $('#hud').hidden = false; document.body.classList.add('playing'); G.playing = true; G.manual = false; input.enabled = true;
   if (!G.started && drag) { G.started = true; G.mode = 'drive'; drag.restart(); blendCam(1.2); } else if (!G.started) { G.started = true; G.mode = 'foot'; G.camYaw = me.yaw; blendCam(1.2); say(input.touch ? 'Mergi la mașină cu săgețile' : 'Mergi la mașină cu W A S D', 4.5); } else { G.mode = prev; blendCam(0.5); } applyOptions();

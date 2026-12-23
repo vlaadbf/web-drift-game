@@ -64,6 +64,7 @@
     <button data-act="camera" class="car" aria-label="Schimbă camera"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
     <button data-act="reset" class="car" aria-label="Reașază mașina pe pistă"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></button>
     <button data-act="use" class="car" aria-label="Coboară din mașină"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/></svg></button>
+    <button data-act="race" class="mate" aria-label="Propune o cursă"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h14v10H5M12 4v10M5 9h14"/></svg></button>
   </div>
   <div id="touch">
     <div id="arrows"><div class="pad" data-pad="hand" role="button" aria-label="Frână de mână"><svg viewBox="0 0 176 76" aria-hidden="true">
@@ -82,6 +83,8 @@
   <button id="shift" data-act="shift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13h4.5v7h5v-7H19L12 4z" fill="currentColor"/></svg>Treapta<small class="desk-only">Space</small></button>
   <div id="result" role="status" hidden><img id="prize" alt="" width="320" height="180" hidden><b id="verdict"></b><p id="note"></p><dl id="times"></dl><button id="again" data-act="reset"></button></div>
 </div>
+
+<div id="ask" role="alertdialog" aria-live="polite" hidden><div><b></b><p></p></div><button class="yes"></button><button class="no"></button></div>
 
 <div id="menu" class="loading">
   <h1>KILOMETRUL <em>ZERO</em></h1>
@@ -104,6 +107,7 @@
   <p id="money" hidden></p>
   <div id="shop" role="group" aria-label="Modifică mașina" hidden></div>
   <div id="garage" role="group" aria-label="Garaj" hidden></div>
+  <div id="races" role="group" aria-label="Alege cursa" hidden></div>
   <div id="settings" hidden>
     <div><h2>Culoarea mașinii</h2><div id="paints"></div></div>
     <div><h2>Numele tău, văzut de prieteni</h2><input id="myname" class="name" type="text" placeholder="Fără nume" aria-label="Numele tău" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></div>
