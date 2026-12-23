@@ -72,6 +72,33 @@ const ALFA = (() => {
 const vw = (y0, R, z, r = R * 0.11) => { const at = (pts) => ({ m: 'chrome', r, pts: pts.map(([x, y]) => [x * R, y0 + y * R, z(y0 + y * R)]) }), ring = (a) => [Math.sin(a), Math.cos(a)]; return [at(Array.from({ length: 25 }, (_, i) => ring(i * Math.PI / 24))), at([ring(0.42), [0, 0.06]]), at([ring(1.08), [0.4, -0.88], [0, -0.06]])]; };
 const poly = (pts) => { const c = pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0]); return pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; let a = q[1] - p[1], b = p[0] - q[0]; const l = Math.hypot(a, b); a /= l; b /= l; const d = -(a * p[0] + b * p[1]); return a * c[0] + b * c[1] + d < 0 ? [-a, -b, 0, -d] : [a, b, 0, d]; }); }; // planele unui contur convex, văzut din față
 
+/** Botul Passatului B6: formele sunt măsurate pe o mașină reală, capătul dinspre uși se lipește de aripile Jettei. */
+const PASSAT = (() => {
+  const Z0 = 1.72, mix = (a, b, t) => a + (b - a) * t, U = [0, 0.125, 0.25, 0.37, 0.5, 0.62, 0.745, 0.81, 0.87, 0.93, 0.97, 1];
+  const high = [1, 0.998, 0.99, 0.965, 0.9, 0.79, 0.625, 0.54, 0.42, 0.23, 0.1, 0], low = [1, 1, 0.994, 0.963, 0.905, 0.84, 0.72, 0.63, 0.51, 0.32, 0.15, 0];
+  // rând: [y, x în lateral, z la mijloc]
+  const F = [[0.745, 0.78, 2.16], [0.72, 0.795, 2.2], [0.68, 0.818, 2.24], [0.64, 0.837, 2.258], [0.6, 0.85, 2.27], [0.54, 0.861, 2.279], [0.48, 0.862, 2.286], [0.42, 0.858, 2.29], [0.36, 0.855, 2.292], [0.3, 0.85, 2.294], [0.25, 0.835, 2.29], [0.222, 0.81, 2.25], [0.205, 0.74, 2.14]];
+  const bulge = (y) => Math.max(0, Math.min(1, (0.745 - y) / 0.145)), nose = F.map(([y, x, z]) => U.map((u, i) => [u * x, y, Z0 + (z - Z0) * mix(high[i], low[i], bulge(y))]));
+  const at = (x, y) => { let j = 0; while (j < F.length - 2 && F[j + 1][0] > y) j++; const t = Math.max(0, Math.min(1, (F[j][0] - y) / (F[j][0] - F[j + 1][0]))), X = mix(F[j][1], F[j + 1][1], t), Z = mix(F[j][2], F[j + 1][2], t), u = Math.min(0.999, x / X); let i = 0; while (U[i + 1] < u) i++; const k = (u - U[i]) / (U[i + 1] - U[i]), b = bulge(y); return Z0 + (Z - Z0) * mix(mix(high[i], low[i], b), mix(high[i + 1], low[i + 1], b), k); };
+  const cut = [0.907, 0.907, 0.905, 0.902, 0.898, 0.895, 0.872, 0.846, 0.818, 0.793, 0.776, 0.752], hood = [[0, 0], [0.2, 0.14], [0.42, 0.31], [0.64, 0.475], [0.84, 0.69], [0.95, 0.87]].map(([t, d]) => nose[0].map(([x, y, z], i) => [x, mix(cut[i], y, d), mix(Z0, z, t)]));
+  const wire = (L, d) => L.flatMap((p, i) => i ? [1, 2, 3, 4, 5, 6].map((k) => { const q = L[i - 1], x = mix(q[0], p[0], k / 6), y = mix(q[1], p[1], k / 6); return [x, y, at(x, y) + d]; }) : [[p[0], p[1], at(...p) + d]]);
+  const lampBack = [0.74, 0.7, 0.66, 0.62, 0.6].map((y) => Array.from({ length: 15 }, (_, i) => [0.45 + i * 0.0235, y, at(Math.min(0.45 + i * 0.0235, 0.77), y) - 0.045 - (i % 2) * 0.012]));
+  return {
+    clip: [[[0, 0, 1, -Z0]]], weld: [Z0],
+    panels: [{ m: 'paint', rows: [...hood, ...nose], flip: true }, { m: 'lamphi', rows: lampBack, flip: true }, { m: 'plastic', rows: [-6, 14, 40, 70, 100, 130, 160, 190].map((d) => [[0.835, 0.425], [0.7, 0.425], [0.56, 0.41], [0.5, 0.33], [0.5, 0.1]].map(([x, R]) => [x, 0.324 + R * Math.sin(d * Math.PI / 180), -1.3545 - R * Math.cos(d * Math.PI / 180)])) }],
+    tubes: [...vw(0.655, 0.068, (y) => at(0, y) + 0.016), ...[[0.69, 0.4], [0.655, 0.385], [0.62, 0.363], [0.585, 0.335]].map(([y, x]) => ({ m: 'plastic', pts: wire([[0, y], [x, y]], 0.006), r: 0.01 })), ...[[0.372, 0.305], [0.34, 0.293]].map(([y, x]) => ({ m: 'plastic', pts: wire([[0, y], [x, y]], 0.004), r: 0.008 })), ...[[0.385, 0.395, 0.735], [0.355, 0.395, 0.72], [0.325, 0.4, 0.68]].map(([y, a, b]) => ({ m: 'plastic', pts: wire([[a, y], [b, y]], 0.004), r: 0.007 }))],
+    lamps: [[0.612, 0.671, at(0.65, 0.672) - 0.002, 0.05, 0.06], [0.522, 0.678, at(0.555, 0.678) - 0.004, 0.032, 0.04]],
+    cuts: [
+      ['paint', [[0, 0, 1, -1.9], ...poly([[0, 0.746], [0.42, 0.7395], [0.452, 0.73], [0.46, 0.712], [0.337, 0.406], [0.296, 0.305], [0.27, 0.293], [0, 0.29]])], 'chrome'],
+      ['chrome', [[0, 0, 1, -1.9], ...poly([[0, 0.722], [0.4, 0.718], [0.425, 0.704], [0.418, 0.685], [0.358, 0.592], [0.32, 0.566], [0.15, 0.555], [0, 0.552]])], 'blackout'], ['chrome', [[0, 0, 1, -1.9], ...poly([[0, 0.4], [0.322, 0.4], [0.29, 0.316], [0.27, 0.305], [0, 0.302]])], 'blackout'],
+      ['paint', [[0, 0, 1, -1.74], ...poly([[0.4705, 0.632], [0.505, 0.72], [0.53, 0.729], [0.74, 0.733], [0.775, 0.72], [0.79, 0.642], [0.7, 0.622], [0.64, 0.611], [0.59, 0.611], [0.52, 0.622]])], 'blackout'], ['blackout', [[0, 0, 1, -1.74], ...poly([[0.478, 0.635], [0.51, 0.717], [0.533, 0.724], [0.74, 0.728], [0.77, 0.717], [0.784, 0.645], [0.7, 0.627], [0.64, 0.616], [0.59, 0.616], [0.523, 0.627]])], 'lens'],
+      ['paint', [[0, 0, 1, -1.8], ...poly([[0.385, 0.415], [0.765, 0.425], [0.742, 0.355], [0.7, 0.32], [0.6, 0.301], [0.41, 0.292]])], 'blackout'], ['paint', [[0, 0, 1, -1.75], ...rbox(0.574, 0.765, 0.426, 0.446, 0.008)], 'chrome'],
+      ['paint', [[1, 0, 0, -0.785], [0, 0, 1, -1.6], [0, 1, 0, -0.632], [0, -1, 0, 0.636]], 'blackout'], ['paint', [[0, 1, 0, -0.74], [0, 0, 1, -Z0], [1, 0, 0.5, -1.535], [-1, 0, -0.5, 1.538]], 'blackout'],
+      ['paint', [[1, 0, 0, -0.7], [0, 1, 0.035, -0.456], [0, -1, -0.035, 0.473], [0, 0, 1, 0.846], [0, 0, -1, 0.85]], 'chrome'], ['paint', [[1, 0, 0, -0.7], [0, 1, 0, -0.532], [0, -1, 0, 0.543], [0, 0, 1, 2.1], [0, 0, -1, -1.78]], 'chrome'],
+    ],
+  };
+})();
+
 const CARS = {
   // „Volkswagen Golf MK4 1.6/1.9TDI/GTI/R32” de szymonpasterczyk734, CC BY 4.0
   golf4: {
@@ -218,13 +245,13 @@ Object.assign(CARS, {
     simplify: { rim: 0.5 }, err: { rim: 0.002 },
   },
   passat: { // caroseria e a unui Jetta din aceeași generație (aceeași platformă), întinsă la cotele Passatului B6
-    map: ([x, y, z]) => [x * 0.0103, y * 0.0101 + 0.02, z * 0.0105], wheel: [0.775, 0.324, 1.3545], extra: [['jwheel.glb', ([x, y, z]) => [0.775 - x * 0.0103, 0.324 + y * 0.0103, 1.3545 - z * 0.0103], 'roata ']], orient: /w260/, skin: /_body$/, tire: [0.324, 0.212, 0.108], lining: true, liningBox: { x: 0.77, y: 0.97, z: [-1.8, 0.95] },
+    map: ([x, y, z]) => [x * 0.0103, y * 0.0101 + 0.02, z * 0.0105], sink: (x, y, z) => { const s = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); }; return 0.055 * s(0.5, 0.76, Math.abs(x)) * s(0.62, 0.79, y) * s(1.1, 1.72, z); } /* aripa Passatului coboară mai mult spre far */, wheel: [0.775, 0.324, 1.3545], orient: /w260/, skin: /_body$/, tire: [0.324, 0.23, 0.112], spokes: [0.229, 16, 0, 0.08], lining: true, liningBox: { x: 0.77, y: 0.97, z: [-1.8, 0.95] },
     door: { x: 0.45, out: 0.8, belt: 0.93, frame: [[0.885, 0.93], [0.83, 1.004], [0.68, 1.12], [0.49, 1.228], [0.34, 1.302], [0.14, 1.362], [-0.1, 1.39], [-0.354, 1.4], [-0.264, 0.93]], panel: [[0.868, 0.35], [0.88, 0.5], [0.885, 0.7], [0.88, 0.85], [0.885, 0.93], [-0.264, 0.93], [-0.246, 0.8], [-0.234, 0.65], [-0.237, 0.47], [-0.246, 0.35]] },
-    scale: 12500, pipes: [[0.5, 0.262, -2.38, 0.03], [0.575, 0.262, -2.36, 0.03]], cuts: [['tail', disc(0.643, 0.905, 0.064), 'led'], ['led', disc(0.643, 0.905, 0.046), 'tail'], ['tail', disc(0.467, 0.905, 0.05), 'tailw'], ['tail', disc(0.467, 0.905, 0.064), 'led']],
-    panels: [{ m: 'paint', rows: skirt([[0, 0.533, -2.518], [0.156, 0.533, -2.514], [0.309, 0.532, -2.503], [0.417, 0.532, -2.485], [0.525, 0.531, -2.455], [0.608, 0.523, -2.424], [0.666, 0.482, -2.386], [0.714, 0.478, -2.34], [0.775, 0.466, -2.19], [0.824, 0.446, -1.962], [0.852, 0.42, -1.757]], [[0.012, (y) => y + 0.02], [0.003, (y) => y - 0.004], [0.006, (y) => y * 0.8 + 0.055], [0.022, (y) => y * 0.5 + 0.13], [0.06, (y) => y * 0.2 + 0.21], [0.12, () => 0.262], [0.25, () => 0.262]]) }],
+    scale: 12500, ...PASSAT, tubes: [...PASSAT.tubes, ...vw(1.005, 0.056, (y) => -2.44 + (y - 1.005) * 0.29)], pipes: [[0.5, 0.272, -2.36, 0.03, 1], [0.575, 0.272, -2.34, 0.03, 1]], cuts: [...PASSAT.cuts, ['tail', disc(0.643, 0.905, 0.064), 'led'], ['led', disc(0.643, 0.905, 0.046), 'tail'], ['tail', disc(0.467, 0.905, 0.05), 'tailw'], ['tail', disc(0.467, 0.905, 0.064), 'led']],
+    panels: [...PASSAT.panels, { m: 'paint', rows: skirt([[0, 0.533, -2.518], [0.156, 0.533, -2.514], [0.309, 0.532, -2.503], [0.417, 0.532, -2.485], [0.525, 0.531, -2.455], [0.608, 0.523, -2.424], [0.666, 0.482, -2.386], [0.714, 0.478, -2.34], [0.775, 0.466, -2.19], [0.824, 0.446, -1.962], [0.852, 0.42, -1.757]], [[0.012, (y) => y + 0.02], [0.003, (y) => y - 0.004], [0.006, (y) => y * 0.8 + 0.055], [0.022, (y) => y * 0.5 + 0.13], [0.06, (y) => y * 0.2 + 0.21], [0.12, () => 0.262], [0.25, () => 0.262]]) }],
     piece(m, c, node) {
-      if (/^roata/.test(m)) return /43/.test(m) ? null : ['wheel', /44/.test(m) ? 'rim' : 'emblem']; const side = Math.abs(c.lo[0] + c.hi[0]) / 2;
-      return JETTA(m, c, node, m.replace('w260_', ''), side);
+      const side = Math.abs(c.lo[0] + c.hi[0]) / 2;
+      const k = m.replace('w260_', ''); return k === 'm10' && (c.hi[2] < -2 || c.lo[0] > -0.08 && c.hi[0] < 0.08) ? null : JETTA(m, c, node, k, side);
     },
     simplify: { paint: 0.95, rim: 0.5, lamphi: 0.4 }, err: { rim: 0.01, lamphi: 0.01 },
   },
@@ -366,6 +393,10 @@ for (const [y, z, tilt, r] of car.rings || []) { // cele patru inele Audi: [y, z
   }
 }
 
+if (car.sink) for (const o of bins.values()) if (o.g === 'body') for (let i = 0; i < o.P.length; i += 3) { // coboară tabla cu sink(x, y, z) și înclină normalele odată cu ea
+  const [x, y, z] = o.P.slice(i, i + 3), h = car.sink(x, y, z); if (h < 1e-6) continue; const e = 1e-4, d = [car.sink(x + e, y, z) - h, car.sink(x, y + e, z) - h, car.sink(x, y, z + e) - h].map((v) => v / e), ny = o.N[i + 1] / (1 - d[1]), n = [o.N[i] + d[0] * ny, ny, o.N[i + 2] + d[2] * ny], l = Math.hypot(...n) || 1;
+  o.P[i + 1] = y - h; n.forEach((v, k) => { o.N[i + k] = v / l; });
+}
 for (const planes of car.clip || []) for (const o of bins.values()) if (o.g === 'body' && !car.keep?.includes(o.m)) { // taie și aruncă tot ce e între plane, ca locul să fie refăcut din panels
   const T = o.T, v8 = (i) => [o.P[i * 3], o.P[i * 3 + 1], o.P[i * 3 + 2], o.N[i * 3], o.N[i * 3 + 1], o.N[i * 3 + 2], o.U[i * 2], o.U[i * 2 + 1]]; o.T = [];
   for (let i = 0; i < T.length; i += 3) {
@@ -411,12 +442,17 @@ for (const [x, y, z, r, deep = 0.07, glow = 'lamp'] of car.lamps || []) for (con
   const ring = (m, L) => { const o = bin('body', m), b = o.P.length / 3, n = 32; L.forEach(([R, d], j) => { const p = L[Math.max(0, j - 1)], q = L[Math.min(L.length - 1, j + 1)], t = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(...t) || 1; for (let i = 0; i <= n; i++) { const a = i / n * 2 * Math.PI; o.P.push(x * s + R * Math.cos(a), y + R * Math.sin(a), z + d); o.N.push(-t[1] / l * -Math.cos(a), t[1] / l * Math.sin(a), -t[0] / l); o.U.push(0, 0); if (j + 1 < L.length && i < n) { const v = b + j * (n + 1) + i, w = v + n + 1; o.T.push(v, v + 1, w, w, v + 1, w + 1); } } }); };
   ring('chrome', [[r * 0.8, -0.03], [r * 0.9, 0], [r * 0.95, 0.004], [r, 0], [r, -deep]].reverse()); ring('lamphi', [[r * 0.82, -0.004], [r * 0.6, -0.022], [r * 0.4, -0.03]]); ring(glow, [[r * 0.45, -0.022], [r * 0.3, -0.012], [0.0005, -0.008]]);
 }
-if (car.teledial) { // janta Alfa cu cinci găuri rotunde: [raza jantei, raza găurii, unde stă gaura, cât iese fața]
-  const [R, h, at, X] = car.teledial, o = bin('wheel', 'rim'), n = 150, k = 26, f = (r) => X - 0.018 * (1 - Math.min(1, r / (R * 0.55))) - (r > R * 0.9 ? 0.016 * ((r - R * 0.9) / (R * 0.1)) ** 2 : 0), b = o.P.length / 3;
-  for (let i = 0; i <= n; i++) for (let j = 0; j <= k; j++) { const a = i / n * 2 * Math.PI, r = 0.03 + (R - 0.03) * j / k, d = (f(r + 1e-3) - f(r - 1e-3)) / 2e-3; o.P.push(f(r), r * Math.sin(a), r * Math.cos(a)); const l = Math.hypot(1, d); o.N.push(1 / l, -d / l * Math.sin(a), -d / l * Math.cos(a)); o.U.push(0, 0); if (i < n && j < k) { const c = (a + Math.PI / n), q = r + (R - 0.03) / k / 2; if ([0, 1, 2, 3, 4].some((g) => Math.hypot(q * Math.sin(c) - at * Math.sin(g * 0.4 * Math.PI), q * Math.cos(c) - at * Math.cos(g * 0.4 * Math.PI)) < h)) continue; const v = b + i * (k + 1) + j, w = v + k + 1; o.T.push(v, w, v + 1, w, w + 1, v + 1); } }
-  for (let g = 0; g < 5; g++) { const b2 = o.P.length / 3, c = [at * Math.sin(g * 0.4 * Math.PI), at * Math.cos(g * 0.4 * Math.PI)], L = [[h + 0.007, 0.0005], [h + 0.002, 0.0035], [h - 0.003, 0], [h - 0.004, -0.03]]; for (let i = 0; i <= 30; i++) L.forEach(([q, d], j) => { const a = i / 30 * 2 * Math.PI, y = c[0] + q * Math.sin(a), z = c[1] + q * Math.cos(a); o.P.push(f(Math.hypot(y, z)) + d, y, z); const m = [0.95, 0.7, 0.3, 0][j], e = [0.3, -0.7, -0.95, -1][j]; o.N.push(m, e * Math.sin(a), e * Math.cos(a)); o.U.push(0, 0); if (i < 30 && j < 3) { const v = b2 + i * 4 + j, w = v + 4; o.T.push(v, v + 1, w, w, v + 1, w + 1); } }); }
+if (car.teledial || car.spokes) { // janta Alfa cu cinci găuri rotunde: [raza jantei, raza găurii, unde stă gaura, cât iese fața]; sau cu spițe multe: [raza jantei, câte spițe, 0, cât iese fața]
+  const [R, h, at, X] = car.teledial || car.spokes, o = bin('wheel', 'rim'), n = 150, k = 26, f = (r) => X - 0.018 * (1 - Math.min(1, r / (R * 0.55))) - (r > R * 0.9 ? 0.016 * ((r - R * 0.9) / (R * 0.1)) ** 2 : 0), b = o.P.length / 3;
+  if (car.spokes) for (let g = 0; g < h; g++) { const a = (g + 0.5) / h * 2 * Math.PI, S = [0.03, 0.05, 0.08, 0.12, 0.16, 0.19, R + 0.003]; S.forEach((r, i) => { // o spiță: bară lată spre margine, cu fața netedă și muchiile teșite
+    const w = 0.0062 + 0.0062 * (r / R) ** 1.4, b1 = o.P.length / 3, L = [[-w, -0.035, -1, 0], [-w, -0.004, -1, 0], [-w, -0.004, -0.7, 0.7], [-w + 0.0035, 0, 0, 1], [w - 0.0035, 0, 0, 1], [w, -0.004, 0.7, 0.7], [w, -0.004, 1, 0], [w, -0.035, 1, 0]];
+    for (const [t, d, nt, nx] of L) { o.P.push(f(r) + d, r * Math.sin(a) + t * Math.cos(a), r * Math.cos(a) - t * Math.sin(a)); o.N.push(nx, nt * Math.cos(a), -nt * Math.sin(a)); o.U.push(0, 0); }
+    if (i + 1 < S.length) for (let j = 0; j < 7; j++) { const v = b1 + j, q = v + 8; o.T.push(v, v + 1, q, q, v + 1, q + 1); }
+  }); }
+  else for (let i = 0; i <= n; i++) for (let j = 0; j <= k; j++) { const a = i / n * 2 * Math.PI, r = 0.03 + (R - 0.03) * j / k, d = (f(r + 1e-3) - f(r - 1e-3)) / 2e-3; o.P.push(f(r), r * Math.sin(a), r * Math.cos(a)); const l = Math.hypot(1, d); o.N.push(1 / l, -d / l * Math.sin(a), -d / l * Math.cos(a)); o.U.push(0, 0); if (i < n && j < k) { const c = (a + Math.PI / n), q = r + (R - 0.03) / k / 2; if ([0, 1, 2, 3, 4].some((g) => Math.hypot(q * Math.sin(c) - at * Math.sin(g * 0.4 * Math.PI), q * Math.cos(c) - at * Math.cos(g * 0.4 * Math.PI)) < h)) continue; const v = b + i * (k + 1) + j, w = v + k + 1; o.T.push(v, w, v + 1, w, w + 1, v + 1); } }
+  if (car.teledial) for (let g = 0; g < 5; g++) { const b2 = o.P.length / 3, c = [at * Math.sin(g * 0.4 * Math.PI), at * Math.cos(g * 0.4 * Math.PI)], L = [[h + 0.007, 0.0005], [h + 0.002, 0.0035], [h - 0.003, 0], [h - 0.004, -0.03]]; for (let i = 0; i <= 30; i++) L.forEach(([q, d], j) => { const a = i / 30 * 2 * Math.PI, y = c[0] + q * Math.sin(a), z = c[1] + q * Math.cos(a); o.P.push(f(Math.hypot(y, z)) + d, y, z); const m = [0.95, 0.7, 0.3, 0][j], e = [0.3, -0.7, -0.95, -1][j]; o.N.push(m, e * Math.sin(a), e * Math.cos(a)); o.U.push(0, 0); if (i < 30 && j < 3) { const v = b2 + i * 4 + j, w = v + 4; o.T.push(v, v + 1, w, w, v + 1, w + 1); } }); }
   const barrel = [[X - 0.016, R], [X + 0.012, R + 0.004], [X + 0.012, R + 0.008], [-X - 0.01, R + 0.004]], b3 = o.P.length / 3; for (let i = 0; i <= 60; i++) barrel.forEach(([x, r], j) => { const a = i / 60 * 2 * Math.PI; o.P.push(x, r * Math.sin(a), r * Math.cos(a)); o.N.push(j === 1 || j === 2 ? 1 : 0, j === 1 || j === 2 ? 0 : -Math.sin(a), j === 1 || j === 2 ? 0 : -Math.cos(a)); o.U.push(0, 0); if (i < 60 && j < 3) { const v = b3 + i * 4 + j, w = v + 4; o.T.push(v, v + 1, w, w, v + 1, w + 1); } });
-  const cap = bin('wheel', 'emblem'), b4 = cap.P.length / 3; cap.P.push(f(0.02) + 0.004, 0, 0); cap.N.push(1, 0, 0); cap.U.push(0, 0); for (let i = 0; i <= 24; i++) { const a = i / 24 * 2 * Math.PI; cap.P.push(f(0.02) + 0.001, 0.032 * Math.sin(a), 0.032 * Math.cos(a)); cap.N.push(0.95, 0.3 * Math.sin(a), 0.3 * Math.cos(a)); cap.U.push(0, 0); if (i < 24) cap.T.push(b4, b4 + 2 + i, b4 + 1 + i); }
+  const hub = car.spokes ? 0.054 : 0.032, cap = bin('wheel', car.spokes ? 'rim' : 'emblem'), b4 = cap.P.length / 3; cap.P.push(f(0.02) + (car.spokes ? 0.009 : 0.004), 0, 0); cap.N.push(1, 0, 0); cap.U.push(0, 0); for (let i = 0; i <= 24; i++) { const a = i / 24 * 2 * Math.PI; cap.P.push(f(car.spokes ? hub : 0.02) + 0.001, hub * Math.sin(a), hub * Math.cos(a)); cap.N.push(0.95, 0.3 * Math.sin(a), 0.3 * Math.cos(a)); cap.U.push(0, 0); if (i < 24) cap.T.push(b4, b4 + 2 + i, b4 + 1 + i); }
 }
 for (const [x, y, z, r, one] of car.pipes || []) for (const s of one ? [1] : [1, -1]) { // țevi de eșapament: [x, y, z, raza, doar pe stânga]
   const n = 24; for (const [g, a, b, m] of [[1, r, r, 'chrome'], [-1, r * 0.86, r * 0.86, 'chrome'], [0, r, r * 0.86, 'chrome'], [0, r * 0.86, 0, 'plastic']]) { const o = bin('body', m), v0 = o.P.length / 3, z0 = m === 'plastic' ? z + 0.05 : z, len = g ? 0.12 : 0;
