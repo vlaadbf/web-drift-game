@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { NOISE, NOISE_GLSL, rng } from './textures.js';
 
-export const LAYER = { house: 0, old: 1, panel: 2, loggia: 3, glass: 4, hall: 5, public: 6, shop: 7, door: 8, plain: 9, tiles: 10, flat: 11, arch: 12 };
-const N = 256, COUNT = 13;
+export const LAYER = { house: 0, old: 1, panel: 2, loggia: 3, glass: 4, hall: 5, public: 6, shop: 7, door: 8, plain: 9, tiles: 10, flat: 11, arch: 12, balcony: 13, pvc: 14, metal: 15, stair: 16, small: 17, brickwin: 18, brick: 19, newwin: 20, newbalc: 21, smooth: 22 };
+const N = 256, COUNT = 23;
 
 /** Desenează straturile. Culoarea e aproape albă, ca să poată fi nuanțată pe clădire; transparența spune unde e sticlă. */
 function paint() {
@@ -20,6 +20,10 @@ function paint() {
     for (let i = 0; i < cols; i++) { pane(x + bar + i * cw, t + a + bar, cw - bar, H - a - bar * 2); if (a) pane(x + bar + i * cw, t + bar, cw - bar, a - bar); }
     if (sill) { R(x - 8, y + h, w + 16, 6, '#cfccc4'); R(x - 8, y + h + 6, w + 16, 5, 'rgba(0,0,0,.28)'); }
   };
+  const joints = () => { R(0, 0, N, 4, 'rgba(0,0,0,.34)'); R(0, 0, 4, N, 'rgba(0,0,0,.28)'); };
+  /** Balcon văzut din față: parapet jos, deasupra gol umbrit sau geamuri. */
+  const balcony = (parapet) => { plaster(206, 16); R(6, 0, 244, 172, '#45433f'); R(6, 0, 244, 14, 'rgba(0,0,0,.4)'); win(30, 40, 84, 132, { cols: 1, sill: false }); win(128, 40, 92, 90, { cols: 2, sill: false }); R(2, 160, 252, 96, parapet); R(2, 160, 252, 7, 'rgba(255,255,255,.35)'); R(2, 246, 252, 10, 'rgba(0,0,0,.35)'); };
+  const bricks = () => { const im = g.createImageData(N, N), tone = Array.from({ length: 600 }, () => 0.8 + r() * 0.32); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const row = y >> 3, X = (x + (row & 1) * 12) % N, col = Math.floor(X / 24), gap = (y & 7) === 0 || X % 24 < 1, v = gap ? 214 : 226 * tone[(row * 11 + col) % 600] + (r() - 0.5) * 16; im.data.set([v, v, v, 255], (y * N + x) * 4); } g.putImageData(im, 0, 0); };
   const draw = [
     () => { plaster(); win(82, 62, 92, 112, { cols: 2 }); },
     () => { plaster(222, 14); R(0, 0, N, 14, '#efece4'); R(0, 14, N, 6, 'rgba(0,0,0,.28)'); R(0, 0, 18, N, '#e9e6dd'); R(18, 0, 4, N, 'rgba(0,0,0,.2)'); R(66, 42, 124, 178, '#efece5'); R(186, 42, 5, 178, 'rgba(0,0,0,.2)'); g.fillStyle = '#efece5'; g.beginPath(); g.moveTo(56, 44); g.lineTo(128, 22); g.lineTo(200, 44); g.fill(); R(56, 44, 144, 5, 'rgba(0,0,0,.3)'); win(80, 58, 96, 154, { cols: 2, top: 0.27, frame: '#d8cdb9' }); },
@@ -34,6 +38,16 @@ function paint() {
     () => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = 0.8 + r() * 0.35, X = x * 32, Y = y * 32, s = g.createLinearGradient(X, 0, X + 32, 0); s.addColorStop(0, `rgb(${92 * v},${44 * v},${32 * v})`); s.addColorStop(0.45, `rgb(${196 * v},${104 * v},${74 * v})`); s.addColorStop(1, `rgb(${96 * v},${46 * v},${34 * v})`); g.fillStyle = s; g.fillRect(X, Y, 32, 32); R(X, Y + 27, 32, 5, 'rgba(0,0,0,.34)'); } },
     () => { plaster(132, 44); R(0, 0, N, 2, 'rgba(0,0,0,.3)'); R(128, 0, 3, N, 'rgba(0,0,0,.22)'); },
     () => { plaster(234, 10); const arch = (x, w, f, k) => { k.fillStyle = f; k.beginPath(); k.arc(128, 104, w / 2, Math.PI, 0); k.lineTo(128 + w / 2, 232); k.lineTo(128 - w / 2, 232); k.fill(); }; arch(0, 184, 'rgba(0,0,0,.2)', g); arch(0, 172, '#f4f1ea', g); arch(0, 148, '#7d7262', g); arch(0, 136, '#36424a', g); arch(0, 136, '#fff', q); for (const x of [94, 126, 158]) { R(x, 36, 5, 196, '#d9d3c6'); cut(x, 36, 5, 196); } for (const y of [102, 168]) { R(60, y, 136, 5, '#d9d3c6'); cut(60, y, 136, 5); } R(24, 236, 208, 10, '#cfcabf'); R(24, 246, 208, 4, 'rgba(0,0,0,.25)'); },
+    () => balcony('#d2cec4'),
+    () => { balcony('#d2cec4'); win(2, 14, 252, 146, { cols: 4, frame: '#f2f2ef', bar: 6, sill: false, deep: 2 }); },
+    () => { balcony('#bdb5a2'); win(2, 14, 252, 146, { cols: 6, top: 0.3, frame: '#8b8272', bar: 5, sill: false, deep: 3 }); },
+    () => { plaster(206, 18); joints(); win(84, 20, 88, 74, { cols: 2 }); R(70, 120, 116, 5, 'rgba(0,0,0,.12)'); win(84, 148, 88, 74, { cols: 2 }); },
+    () => { plaster(206, 20); joints(); win(88, 74, 80, 84, { cols: 1 }); },
+    () => { bricks(); R(50, 50, 156, 14, '#efe9dc'); win(62, 64, 132, 118, { cols: 3, frame: '#f1efe8' }); },
+    () => bricks(),
+    () => { plaster(232, 7); win(38, 40, 180, 170, { cols: 2, frame: '#3b3f43', bar: 6, sill: false, deep: 5 }); },
+    () => { plaster(224, 7); win(14, 26, 228, 206, { cols: 3, frame: '#3b3f43', bar: 6, sill: false, deep: 4 }); R(4, 170, 248, 70, 'rgba(176,196,204,.55)'); R(4, 166, 248, 5, '#4a4e52'); R(0, 240, N, 16, '#c2c2be'); },
+    () => { plaster(232, 7); win(58, 62, 140, 118, { cols: 2, frame: '#fafaf7', bar: 8 }); R(58, 62, 136, 12, '#eceae4'); },
   ];
   draw.forEach((f, k) => {
     g.clearRect(0, 0, N, N); q.clearRect(0, 0, N, N); f(); const a = g.getImageData(0, 0, N, N).data, b = q.getImageData(0, 0, N, N).data;
@@ -52,11 +66,12 @@ export function facadeMaterial(night, aniso) {
       varying vec2 fU; varying vec3 fT, fW, fN; flat varying float fL; uniform sampler2DArray tFac; ${NOISE_GLSL}
       float fh(vec2 p){ p=fract(p*vec2(.1234,.4562)+.37); p+=dot(p,p+45.32); return fract(p.x*p.y); }`)
       .replace('#include <map_fragment>', `
-      vec4 fx = texture(tFac, vec3(fU, fL)); vec2 cell = floor(fU); float gl = fx.a, h1 = fh(cell), h2 = fh(cell+17.), wallish = step(fL, 9.5)+step(11.5, fL);
+      vec2 cell = floor(fU); float lay = fL; if (fL > 12.5 && fL < 13.5) { float own = fh(cell+3.); lay = own < .36 ? 13. : own < .74 ? 14. : 15.; } // fiecare și-a închis balconul cum a vrut
+      vec4 fx = texture(tFac, vec3(fU, lay)); float gl = fx.a, h1 = fh(cell), h2 = fh(cell+17.), wallish = step(fL, 9.5)+step(11.5, fL);
       float dirt = .84+.16*vn(fW.xz*.11+fW.y*.05)+.1*vn(vec2((fW.x+fW.z)*1.3, fW.y*.12)); float low = mix(1., smoothstep(-.35, .9, fU.y)*.42+.58, wallish);
       vec3 wallC = fx.rgb*fT*dirt*low;
       // în spatele geamului: întuneric, o perdea sau un stor
-      float cur = step(.52, h1)*step(fL, 3.5)*smoothstep(.0, .02, fract(fU.y)-(.86-h2*.55)); vec3 inside = mix(fx.rgb*.42, vec3(.62,.6,.55)*(.72+.28*sin(fU.x*150.)*.4), cur*.75);
+      float cur = step(.52, h1)*(step(fL, 3.5)+step(12.5, fL))*smoothstep(.0, .02, fract(fU.y)-(.86-h2*.55)); vec3 inside = mix(fx.rgb*.42, vec3(.62,.6,.55)*(.72+.28*sin(fU.x*150.)*.4), cur*.75);
       float snowK = ${night ? 'smoothstep(.45,.8, fN.y+(vn(fW.xz*2.2)-.5)*.3)' : '0.'}; diffuseColor.rgb = mix(mix(wallC, inside, gl), vec3(.8,.83,.88), snowK); gl *= 1.-snowK;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.92, .07, gl*(1.-cur*.6));')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gl*(1.-cur)*.32;')

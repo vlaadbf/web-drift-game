@@ -23,8 +23,12 @@ export function createTraffic({ scene, world, faces, types, night, Q }) {
 
   /* trafic */
   const N = night ? 12 : Q.lod ? 14 : 18, rand = Math.random, cars = [], moving = new CarBatch(scene, types, night, N, false), beams = night ? new CarLights(scene, N) : null;
-  const lane = (r, dir) => r.one ? (r.w > 4 ? -r.w * 0.42 : 0) : -r.w * 0.5; // față de axul străzii, spre dreapta sensului de mers
-  const point = (car, s) => { const r = car.r, a = world.along(r, car.dir > 0 ? s : r.len - s), k = car.dir, o2 = lane(r); return [a[0] + a[3] * k * o2, a[1] - a[2] * k * o2, a[2] * k, a[3] * k]; };
+  /** Mijlocul benzii față de axul străzii, spre dreapta sensului de mers; side: 0 lângă bordură, 1 spre ax. */
+  const lane = (r, dir, side) => {
+    if (!r.lanes) return r.one ? (r.w > 4 ? -r.w * 0.42 : 0) : -r.w * 0.5;
+    const n = r.one ? r.lanes : dir > 0 ? r.ahead : r.lanes - r.ahead, edge = r.k > 5 ? 1.5 : r.open && r.k > 3 ? 0.65 : 0.3, w = (r.w - edge) * 2 / r.lanes; return -(r.w - edge) + w * (Math.min(n - 1, Math.floor(side * n)) + 0.5);
+  };
+  const point = (car, s) => { const r = car.r, a = world.along(r, car.dir > 0 ? s : r.len - s), k = car.dir, o2 = lane(r, k, car.side); return [a[0] + a[3] * k * o2, a[1] - a[2] * k * o2, a[2] * k, a[3] * k]; };
   const pick = (r, dir) => { // continuarea la capătul străzii, de preferat drept înainte
     const n = dir > 0 ? r.b : r.a, e = world.along(r, dir > 0 ? r.len : 0), ex = e[2] * dir, ez = e[3] * dir, opts = []; for (const q of world.nodes.get(n) || []) { if (q === r || q.k < 2) continue; for (const d of [1, -1]) { if ((d > 0 ? q.a : q.b) !== n || (q.one && d < 0)) continue; const a = world.along(q, d > 0 ? 0 : q.len), dot = (a[2] * ex + a[3] * ez) * d; if (dot > -0.6) opts.push([q, d, (dot + 1.05) ** 2 * (q.k > 2 ? 2 : 0.6)]); } }
     let t = opts.reduce((s, q) => s + q[2], 0) * rand(); for (const q of opts) if ((t -= q[2]) <= 0) return q; return null;
@@ -32,7 +36,7 @@ export function createTraffic({ scene, world, faces, types, night, Q }) {
   function spawn(car, p, any) {
     for (let t = 0; t < 14; t++) {
       const a = rand() * 2 * PI, d = any ? 40 + rand() * 150 : (night ? 110 : 150) + rand() * 70, n = world.nearest(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, rand() < 0.75 ? 3 : 2); if (!n || n.r.len < 12 || world.chunkAt(n.x, n.z)?.level < 3) continue;
-      const dir = n.r.one || rand() < 0.5 ? 1 : -1; Object.assign(car, { r: n.r, dir, s: dir > 0 ? n.s : n.r.len - n.s, v: 5, next: null, hit: 0, vx: 0, vz: 0, w: 0, stuck: 0, live: true }); const q = point(car, car.s); if (Math.hypot(q[0] - p.x, q[1] - p.z) < (any ? 30 : 95) || cars.some((k) => k !== car && k.live && Math.hypot(k.x - q[0], k.z - q[1]) < 12)) { car.live = false; continue; }
+      const dir = n.r.one || rand() < 0.5 ? 1 : -1; Object.assign(car, { r: n.r, dir, s: dir > 0 ? n.s : n.r.len - n.s, v: 5, next: null, hit: 0, vx: 0, vz: 0, w: 0, stuck: 0, live: true, side: rand() * rand() }); const q = point(car, car.s); if (Math.hypot(q[0] - p.x, q[1] - p.z) < (any ? 30 : 95) || cars.some((k) => k !== car && k.live && Math.hypot(k.x - q[0], k.z - q[1]) < 12)) { car.live = false; continue; }
       car.x = q[0]; car.z = q[1]; car.a = Math.atan2(q[2], q[3]); return;
     } car.live = false;
   }
@@ -47,7 +51,7 @@ export function createTraffic({ scene, world, faces, types, night, Q }) {
     const top = (car.r.vl ? Math.min(car.r.vl / 3.6, 31) * 0.92 * (car.r.k < 3 ? 0.55 : 1) : car.r.k > 3 ? 13 : car.r.k > 2 ? 11 : 7.5) * (night ? 0.75 : 1); if (car.s > car.r.len - 14 && !car.next) car.next = pick(car.r, car.dir) || 'end';
     if (car.s >= car.r.len) { if (car.next === 'end') { car.live = false; return; } car.s -= car.r.len; car.r = car.next[0]; car.dir = car.next[1]; car.next = null; }
     // ținta e un punct aflat puțin mai în față pe bandă
-    const ahead = 4.5 + car.v * 0.35, s2 = car.s + ahead; let q; if (s2 <= car.r.len || !car.next || car.next === 'end') q = point(car, Math.min(s2, car.r.len)); else q = point({ r: car.next[0], dir: car.next[1] }, Math.min(car.next[0].len, s2 - car.r.len));
+    const ahead = 4.5 + car.v * 0.35, s2 = car.s + ahead; let q; if (s2 <= car.r.len || !car.next || car.next === 'end') q = point(car, Math.min(s2, car.r.len)); else q = point({ r: car.next[0], dir: car.next[1], side: car.side }, Math.min(car.next[0].len, s2 - car.r.len));
     const want = Math.atan2(q[0] - car.x, q[1] - car.z), da = Math.atan2(Math.sin(want - car.a), Math.cos(want - car.a)); let v = Math.min(top, 12 / (0.75 + Math.abs(da) * 5)); if (car.next === 'end') v = Math.min(v, 1 + (car.r.len - car.s) * 0.5);
     const sn = Math.sin(car.a), cs = Math.cos(car.a), look = (x, z, r) => { const dx = x - car.x, dz = z - car.z, f = dx * sn + dz * cs, l = Math.abs(dx * cs - dz * sn); if (f > 0 && f < 9 + car.v * 1.5 && l < r) v = Math.min(v, Math.max(0, (f - 6.2) * 0.8)); };
     look(p.x, p.z, 2.3); if (p.foot) look(p.foot.x, p.foot.z, 1.6); for (const k of cars) if (k !== car && k.live) { const dot = Math.sin(k.a) * sn + Math.cos(k.a) * cs; if (dot > -0.5) look(k.x, k.z, dot > 0.6 ? 1.6 : 2.1); }
