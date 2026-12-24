@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 import { Kit, lerp } from './geo.js';
+import { balconies, look, walls } from './blocks.js';
 import { facadeMaterial, LAYER as L } from './facades.js';
 import { deckMesh, fenceMesh, pylons, railMesh, railTexture, signMesh, vineGeometry } from './countryside.js';
 import { FIELD_GLSL, horizon, turbines } from './horizon.js';
@@ -40,11 +41,12 @@ export class Buf {
   build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.n, (v) => v * 127), 3, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('fac', new THREE.BufferAttribute(Uint8Array.from(this.f), 4, true)); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
 }
 
-const PASTEL = [[238, 226, 196], [236, 214, 170], [226, 205, 180], [240, 238, 230], [214, 224, 226], [232, 196, 164], [222, 222, 206], [238, 206, 178], [206, 214, 200], [244, 236, 214]], PANEL = [[214, 210, 200], [226, 216, 190], [204, 208, 208], [222, 200, 172], [232, 226, 212], [196, 204, 196]];
-const SIGNS = ['FARMACIE', 'COVRIGI', 'CAFEA', 'PÂINE CALDĂ', 'FLORI', 'SHAORMA', 'COAFOR', 'MAGAZIN MIXT', 'PIZZA', 'OPTICĂ', 'PENSIUNE', 'PESCĂRIE', 'LIBRĂRIE', 'GELATO', 'BIJUTERIE', 'PATISERIE'];
+const PASTEL = [[238, 226, 196], [236, 214, 170], [226, 205, 180], [240, 238, 230], [214, 224, 226], [232, 196, 164], [222, 222, 206], [238, 206, 178], [206, 214, 200], [244, 236, 214]];
+const SIGNS = ['FARMACIE', 'COVRIGI', 'CAFEA', 'PÂINE CALDĂ', 'FLORI', 'SHAORMA', 'COAFOR', 'MAGAZIN MIXT', 'PIZZA', 'OPTICĂ', 'PENSIUNE', 'PESCĂRIE', 'LIBRĂRIE', 'GELATO', 'BIJUTERIE', 'PATISERIE',
+  'RESTAURANT', 'BAR', 'ALIMENTARĂ', 'PRIMĂRIA', 'ȘCOALA', 'GRĂDINIȚA', 'VULCANIZARE', 'PIESE AUTO', 'MATERIALE CONSTRUCȚII', 'VETERINAR', 'DISPENSAR', 'BENZINĂRIE', 'BIBLIOTECA', 'NOTAR', 'MĂCELĂRIE', 'STOMATOLOG'];
 
 export function createCity(renderer, Q, T, night, map, D) {
-  const COUNTY = !!D.grid, SEA = D.level ?? 0, /* înălțimea mării; la curse, zero e asfaltul */ TL = 2048, ST = D.half ? D.dem.step : 16, group = new THREE.Group(), S = (o) => new THREE.MeshStandardMaterial(o), RANGE = night ? 250 : Q.lod ? 420 : 500, NEAR = night ? 170 : Q.lod ? 175 : 210;
+  const VILLAGE = map.data === 'topraisar', COUNTY = !!D.grid, SEA = D.level ?? 0, /* înălțimea mării; la curse, zero e asfaltul */ TL = 2048, ST = D.half ? D.dem.step : 16, group = new THREE.Group(), S = (o) => new THREE.MeshStandardMaterial(o), RANGE = night ? 250 : Q.lod ? 420 : 500, NEAR = night ? 170 : Q.lod ? 175 : 210;
   const [HX, HZ] = D.half || [0, 0], BX = COUNTY ? 0 : -HX, BZ = COUNTY ? 0 : -HZ; // colțul pătratului (0, 0)
 
   /* ---------- careuri: 0 lipsă, 1 se descarcă, 2 se așază în indexuri, 3 gata ---------- */
@@ -54,7 +56,7 @@ export function createCity(renderer, Q, T, night, map, D) {
   let last = null; // aproape toate întrebările cad în același careu
   const tileAt = (x, z) => { if (last && x >= last.x0 && z >= last.z0 && x < last.x0 + last.w && z < last.z0 + last.d) return last; const t = COUNTY ? tiles.get(tileKey(Math.floor(x / TL), Math.floor(z / TL))) : tiles.get(tileKey(0, 0)); if (!t || x < t.x0 || z < t.z0 || x > t.x0 + t.w || z > t.z0 + t.d) return null; return last = t; };
   const chunkKey = (i, j) => (i + 5000) * 10000 + j + 5000;
-  const chunk = (i, j, make) => { const k = chunkKey(i, j); let c = chunks.get(k); if (!c && make) { const x0 = i * CH + BX, z0 = j * CH + BZ; chunks.set(k, c = { i, j, x0, z0, roads: [], decks: [], near: [], own: [], park: [], green: [], paved: [], sand: [], paths: [], wood: [], vine: [], rails: [], trees: [], lamps: [], cars: [], cross: [], lights: [], stops: [], benches: [], signs: [], level: 0, wl: SEA }); } return c; };
+  const chunk = (i, j, make) => { const k = chunkKey(i, j); let c = chunks.get(k); if (!c && make) { const x0 = i * CH + BX, z0 = j * CH + BZ; chunks.set(k, c = { i, j, x0, z0, roads: [], decks: [], near: [], own: [], park: [], green: [], paved: [], sand: [], paths: [], wood: [], vine: [], rails: [], trees: [], lamps: [], cars: [], cross: [], lights: [], stops: [], benches: [], signs: [], shops: [], level: 0, wl: SEA }); } return c; };
   const ready = (i, j) => { const x = i * CH + BX + CH / 2, z = j * CH + BZ + CH / 2, t = tileAt(x, z); return t ? t.state === 3 : COUNTY && char(Math.floor(x / TL), Math.floor(z / TL)) !== 'x'; };
   const chunkAt = (x, z) => { const t = tileAt(x, z); if (!t || t.state < 3) return null; const i = Math.floor((x - BX) / CH), j = Math.floor((z - BZ) / CH), c = chunk(i, j, true); c.t ||= t; return c; };
 
@@ -78,7 +80,7 @@ export function createCity(renderer, Q, T, night, map, D) {
     for (const [id, R] of (F.roads || []).entries()) {
       const [a, b, k, w, one, name] = R, fl = COUNTY ? R[6] : 0; let P = line(R[COUNTY ? 8 : 6]), H = R[9]; { const n = P.length - 1, keep = P.map((p, i) => i === 0 || i === n || (Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) > 0.6 && Math.hypot(p[0] - P[n][0], p[1] - P[n][1]) > 0.6)); if (keep.includes(false)) { P = P.filter((_, i) => keep[i]); H = H?.filter((_, i) => keep[i]); } } // punctele lipite între ele ar da direcții false
       const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-      const r = { id: id + seed, a, b, k, w: w / 10, one, name: F.names[name], P, s, len: s[s.length - 1], t, open: !!(fl & 1), dirt: !!(fl & 8), bridge: !!(fl & 2), vl: COUNTY ? R[7] : 50, y: H && H.map((v) => v / 20 + 0.04) };
+      const r = { id: id + seed, a, b, k, w: w / 10, one: one & 1, lanes: one >> 1 & 15, ahead: one >> 5, name: F.names[name], P, s, len: s[s.length - 1], t, open: !!(fl & 1), dirt: !!(fl & 8), bridge: !!(fl & 2), vl: COUNTY ? R[7] : 50, y: H && H.map((v) => v / 20 + 0.04) };
       if (!COUNTY) roads.push(r); for (const q of b === a ? [a] : [a, b]) { let l = nodes.get(q); if (!l) nodes.set(q, l = []); l.push(r); t.nodes.add(q); }
       for (let i = 1; i < P.length; i++) { const e = bounds([P[i - 1], P[i]]); spread(t, e, 24, 'roads', r); if (r.y) spread(t, e, 16, 'decks', r); } if (++n % 120 === 0) yield;
     }
@@ -90,14 +92,14 @@ export function createCity(renderer, Q, T, night, map, D) {
     t.sea = (F.sea || []).map((rings) => rings.map(line)); for (const rings of t.sea) for (const R of rings) for (let i = 0; i < R.length; i++) t.coast.push([R[i], R[(i + 1) % R.length]]);
     for (let i = 0; i < (F.wl || []).length; i += 2) { const k = F.wl[i], c = chunk(t.i * 16 + (k & 15), t.j * 16 + (k >> 4), true); c.wl = F.wl[i + 1] / 20; t.chunks.add(c); } yield;
     const put = (key, m, f) => { const a = F[key] || []; for (let i = 0; i < a.length; i += m) { const x = ox + a[i] / 10, z = oz + a[i + 1] / 10, c = chunk(Math.floor((x - BX) / CH), Math.floor((z - BZ) / CH), true), o = f(x, z, a, i); o.t = t; c[key].push(o); t.chunks.add(c); } }, spot = (x, z, a, i) => [x, z, a[i + 2] / 100];
-    put('trees', 3, (x, z, a, i) => { round(t, x, z, 0.2); return [x, z, a[i + 2]]; }); yield; put('lamps', 3, (x, z, a, i) => { round(t, x, z, 0.12); return spot(x, z, a, i); }); put('lights', 3, (x, z, a, i) => { round(t, x, z, 0.1); return spot(x, z, a, i); }); put('cars', 3, (x, z, a, i) => { solid(t, x, z, a[i + 2] / 100, 0.86, 2.1); return spot(x, z, a, i); }); yield;
+    put('trees', 3, (x, z, a, i) => { round(t, x, z, 0.2); return COUNTY ? [x, z, a[i + 2] & 1, (a[i + 2] >> 1) * 2] : [x, z, a[i + 2]]; }); yield; put('lamps', 3, (x, z, a, i) => { round(t, x, z, 0.12); const q = a[i + 2] / 100; return [x, z, q % 10, q >= 10 || VILLAGE]; }); put('shops', 3, (x, z, a, i) => [x, z, a[i + 2] / 100 % 10, Math.floor(a[i + 2] / 1000)]); put('lights', 3, (x, z, a, i) => { round(t, x, z, 0.1); return spot(x, z, a, i); }); put('cars', 3, (x, z, a, i) => { solid(t, x, z, a[i + 2] / 100, 0.86, 2.1); return spot(x, z, a, i); }); yield;
     put('stops', 3, (x, z, a, i) => { const q = a[i + 2] / 100; solid(t, x + Math.sin(q) * -0.7, z + Math.cos(q) * -0.7, q, 1.9, 0.12); return [x, z, q]; }); put('benches', 3, spot); put('cross', 4, (x, z, a, i) => [x, z, a[i + 2] / 100, a[i + 3] / 10]);
     put('signs', 5, (x, z, a, i) => { round(t, x, z, 0.06); return [x, z, a[i + 2] / 100, a[i + 3], a[i + 3] === 5 || a[i + 3] === 6 ? F.names[a[i + 4]] : a[i + 4]]; });
     if (F.wires) { yield; t.group = pylons(t, F.wires, height, night); for (const [x, z, r] of t.group.userData.feet) round(t, x, z, r); group.add(t.group); }
     if (COUNTY) for (let i = 0; i < D.turbines.length; i += 2) { const x = D.turbines[i], z = D.turbines[i + 1]; if (x >= t.x0 && z >= t.z0 && x < t.x0 + TL && z < t.z0 + TL) round(t, x, z, 2.3); }
     for (const c of t.chunks) if (c.x0 >= t.x0 && c.z0 >= t.z0 && c.x0 < t.x0 + t.w && c.z0 < t.z0 + t.d) c.t = t; t.state = 3; seen = null;
   }
-  const KEYS = ['roads', 'decks', 'near', 'own', 'park', 'green', 'paved', 'sand', 'paths', 'wood', 'vine', 'rails', 'trees', 'lamps', 'cars', 'cross', 'lights', 'stops', 'benches', 'signs'];
+  const KEYS = ['roads', 'decks', 'near', 'own', 'park', 'green', 'paved', 'sand', 'paths', 'wood', 'vine', 'rails', 'trees', 'lamps', 'cars', 'cross', 'lights', 'stops', 'benches', 'signs', 'shops'];
   function forget(t) {
     const other = (o) => o.t !== t; for (const c of t.chunks) { if (c.level) drop(c, true); let n = 0; for (const k of KEYS) { if (c[k].length) c[k] = c[k].filter(other); n += c[k].length; } if (c.t === t) { c.t = c.folk = null; c.wild = false; c.fences = null; } if (!n && !c.t) chunks.delete(chunkKey(c.i, c.j)); }
     for (const k of t.cells) { const l = grid.get(k); if (!l) continue; l.b = l.b.filter(other); l.s = l.s.filter(other); l.c = l.c.filter(other); if (!l.b.length && !l.s.length && !l.c.length) grid.delete(k); }
@@ -144,7 +146,7 @@ export function createCity(renderer, Q, T, night, map, D) {
   const M = { post: S({ color: 0x5f6669, roughness: 0.55, metalness: 0.6 }), dark: S({ color: 0x1b1d20, roughness: 0.7 }), glass: S({ color: 0x4b6470, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.38 }), wood: S({ color: 0x7a4d2a, roughness: 0.8 }), blue: S({ color: 0x1d4f8c, roughness: 0.5 }), amber: S({ color: 0xffb020, emissive: 0xff9a10, emissiveIntensity: night ? 5 : 1.6 }), stone: S({ color: 0xb8b0a0, roughness: 0.95 }), bronze: S({ color: 0x46594d, roughness: 0.55, metalness: 0.5 }), white: S({ color: 0xe6e3da, roughness: 0.7 }) };
   if (night) for (const k of ['stone', 'wood', 'bronze', 'white', 'dark']) snowOn(M[k], 0.95);
   const kerbM = S({ color: 0xa6a49d, roughness: 0.95 }), quayM = S({ color: 0x8a867c, roughness: 0.95 }), mark = S({ color: 0xd9d8d2, roughness: 0.75, transparent: true, opacity: night ? 0.16 : 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }); if (night) { snowOn(kerbM, 0.9); snowOn(quayM, 0.9); }
-  const signTex = canvasTexture(1024, 512, (g) => SIGNS.forEach((t, i) => { const x = (i % 4) * 256, y = (i >> 2) * 128, c = ['#0f6b3c', '#8d1b14', '#2a2320', '#b5651d', '#7d2553', '#16365f', '#1c1c1f', '#a3271c'][i % 8]; g.fillStyle = c; g.fillRect(x, y, 256, 128); g.fillStyle = '#fff'; g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + 128, y + 66, 226); }));
+  const signTex = canvasTexture(1024, 1024, (g) => SIGNS.forEach((t, i) => { const x = (i % 4) * 256, y = (i >> 2) * 128, c = ['#0f6b3c', '#8d1b14', '#2a2320', '#b5651d', '#7d2553', '#16365f', '#1c1c1f', '#a3271c'][i % 8]; g.fillStyle = c; g.fillRect(x, y, 256, 128); g.fillStyle = '#fff'; g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + 128, y + 66, 226); }));
   const signM = S({ map: signTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: night ? 1.1 : 0.08 });
 
   const groundMat = (tF, tI, c) => {
@@ -242,7 +244,7 @@ export function createCity(renderer, Q, T, night, map, D) {
   const around = (c) => { const o = []; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const q = chunk(c.i + i, c.j + j); if (q) o.push(q); } return o; };
 
   const FH = [3, 3.7, 2.85, 3.6, 4.2, 3.6, 4, 3.4, 3.4, 4]; // înălțimea unui etaj pe stiluri
-  const tall = (b) => b.lm ? [0, 15, 14, 14, 17][b.lm] : b.fl * FH[b.st] + (b.st === 2 ? 0.6 : 0.4);
+  const tall = (b) => b.lm ? [0, 15, 14, 14, 17, 9, 5][b.lm] : b.fl * FH[b.st] + (b.st === 2 ? 0.6 : 0.4);
   const offset = (P, d) => P.map((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], l1 = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, l2 = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1, n1x = (p[1] - a[1]) / l1, n1z = -(p[0] - a[0]) / l1, n2x = (b[1] - p[1]) / l2, n2z = -(b[0] - p[0]) / l2, k = Math.max(0.45, 1 + n1x * n2x + n1z * n2z); return [p[0] + (n1x + n2x) / k * d, p[1] + (n1z + n2z) / k * d]; });
   const cap = (b, P, y, f, k = 0.25) => { const t = THREE.ShapeUtils.triangulateShape(P.map((p) => new THREE.Vector2(p[0], p[1])), []); for (const [i, j, q] of t) { const v = [i, j, q].map((n) => [P[n][0], y, P[n][1]]); const s = (v[1][0] - v[0][0]) * (v[2][2] - v[0][2]) - (v[2][0] - v[0][0]) * (v[1][2] - v[0][2]); if (s > 0) v.reverse(); b.tri(v[0], v[1], v[2], v.map((p) => [p[0] * k, p[2] * k]), f); } };
   /** Bandă orizontală ieșită din perete (cornișă, brâu, streașină). */
@@ -262,7 +264,7 @@ export function createCity(renderer, Q, T, night, map, D) {
       const P = h.P, r = rng(h.id * 13 + 1), ys = P.map((p) => height(p[0], p[1])), lo = Math.min(...ys), y0 = Math.min(Math.max(...ys), lo + 1.4) + (h.st === 0 ? 0.35 : 0.1);
       if (h.lm) { h.y = lo; continue; }
       if (h.st === 9) { const n = Math.max(12, P.length), a = Math.abs(area(P)), R = Math.sqrt(a / PI), cx0 = (h.box[0] + h.box[1]) / 2, cz0 = (h.box[2] + h.box[3]) / 2, O = Array.from({ length: n }, (_, i) => [cx0 + Math.cos(-i / n * 2 * PI) * R, cz0 + Math.sin(-i / n * 2 * PI) * R]), T = lo + Math.min(16, 5 + R * 0.7), k = [222, 222, 216, L.plain]; if (area(O) < 0) O.reverse(); Object.assign(h, { y: lo, top: T }); O.forEach((p, i) => { const q = O[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]); b.quad([q[0], lo - 0.6, q[1]], [p[0], lo - 0.6, p[1]], [p[0], T, p[1]], [q[0], T, q[1]], [(q[1] - p[1]) / l, 0, -(q[0] - p[0]) / l], [0, 0.3, 1, 0.7], k); }); band(b, O, T - 0.2, T + 0.1, 0.15, [170, 172, 170, L.plain]); cap(b, O, T, [200, 200, 196, L.flat], 0.12); continue; }
-      const col = (h.st === 2 ? PANEL : PASTEL)[Math.floor(r() * (h.st === 2 ? 6 : 10))].map((v) => Math.min(255, v * (0.9 + r() * 0.14))), tint = h.st === 7 ? [[240, 234, 220], [236, 220, 190], [224, 214, 206]][h.id % 3] : h.st === 8 ? [240, 236, 224] : h.st === 3 ? [200, 206, 210] : h.st === 4 ? [[196, 200, 200], [176, 190, 206], [206, 192, 170]][Math.floor(r() * 3)] : col, fh = FH[h.st], top = y0 + h.fl * fh, f = (lay, m = 1) => [tint[0] * m, tint[1] * m, tint[2] * m, lay], step = h.st === 2 ? 3 : h.st === 3 ? 2.8 : h.st === 4 ? 6 : 3.3, seed = Math.floor(r() * 900) * 2;
+      const flat = h.st === 2 && look(h), col = flat ? flat.wall : PASTEL[Math.floor(r() * 10)].map((v) => Math.min(255, v * (0.9 + r() * 0.14))), tint = h.st === 7 ? [[240, 234, 220], [236, 220, 190], [224, 214, 206]][h.id % 3] : h.st === 8 ? [240, 236, 224] : h.st === 3 ? [200, 206, 210] : h.st === 4 ? [[196, 200, 200], [176, 190, 206], [206, 192, 170]][Math.floor(r() * 3)] : col, fh = FH[h.st], top = y0 + h.fl * fh, f = (lay, m = 1) => [tint[0] * m, tint[1] * m, tint[2] * m, lay], step = h.st === 3 ? 2.8 : h.st === 4 ? 6 : 3.3, seed = Math.floor(r() * 900) * 2;
       Object.assign(h, { y: y0, top }); let front = null;
       P.forEach((p, i) => {
         const q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 0.05) return; const n = [(q[1] - p[1]) / l, 0, -(q[0] - p[0]) / l], m = Math.max(1, Math.round(l / step)), A = (y) => [q[0], y, q[1]], C = (y) => [p[0], y, p[1]], u = seed + i * 40;
@@ -271,15 +273,16 @@ export function createCity(renderer, Q, T, night, map, D) {
         const mx = (p[0] + q[0]) / 2 + n[0] * 3, mz = (p[1] + q[1]) / 2 + n[2] * 3, w = l > 3 && h.st !== 4 && h.st < 7 ? fieldAt(mx, mz, 3) : 20, shop = w < 7 && (h.st === 1 || h.st === 3 || (h.st === 2 && w < 6 && (nearest(mx, mz, 3)?.d ?? 99) < 22)) && (h.id + i) % 5 !== 0;
         if (l > 4 && (!front || w < front.w - 0.5 || (w < front.w + 0.5 && l > front.l))) front = { w, l, i, p, q, n, m };
         let ground = 0;
-        if (shop) { b.quad(A(y0), C(y0), C(y0 + fh), A(y0 + fh), n, [u, 0, u + m, 1], f(L.shop)); ground = 1; c.fronts.push({ p, q, n, m, l, y: y0, fh, k: h.id * 3 + i }); } else if (h.st === 2) { for (let j = 0; j < m; j++) { const a = (t) => [lerp(q[0], p[0], t / m), lerp(q[1], p[1], t / m)], e = a(j), g = a(j + 1), d = j % 5 === 2 && l > 9; b.quad([e[0], y0, e[1]], [g[0], y0, g[1]], [g[0], y0 + fh, g[1]], [e[0], y0 + fh, e[1]], n, [u + j, 0, u + j + 1, 1], f(d ? L.door : L.panel, d ? 1 : 0.94)); } ground = 1; }
+        if (shop) { b.quad(A(y0), C(y0), C(y0 + fh), A(y0 + fh), n, [u, 0, u + m, 1], f(L.shop)); ground = 1; c.fronts.push({ p, q, n, m, l, y: y0, fh, k: h.id * 3 + i }); }
+        if (flat) { const T = walls(b, h, flat, { p, q, n, l, i, u, y0, top, fh, shop }); (c.balc ||= []).push([h, flat, T, { p, q, n: [n[0], n[2]], u, fh, l }]); return; }
         if (h.fl > ground) {
-          const lay = h.st === 2 && l > 14 && (h.id & 3) === 0 ? L.loggia : UP[h.st]; b.quad(A(y0 + ground * fh), C(y0 + ground * fh), C(top), A(top), n, [u, ground, u + m, h.fl], f(lay));
+          b.quad(A(y0 + ground * fh), C(y0 + ground * fh), C(top), A(top), n, [u, ground, u + m, h.fl], f(UP[h.st]));
         }
       });
       if (front && h.st < 2) { const { p, q, n, l, m } = front, t = ((h.id % m) + 0.5) / m, x = lerp(p[0], q[0], t) + n[0] * 0.03, z = lerp(p[1], q[1], t) + n[2] * 0.03, a = Math.atan2(n[0], n[2]); if (!c.fronts.some((e) => e.p === p)) { const w = 0.75, tx = (q[0] - p[0]) / l * w, tz = (q[1] - p[1]) / l * w; b.quad([x + tx, y0 - 0.3, z + tz], [x - tx, y0 - 0.3, z - tz], [x - tx, y0 + 2.4, z - tz], [x + tx, y0 + 2.4, z + tz], n, [0.2, 0, 0.8, 0.92], [235, 230, 222, L.door]); b.box(x + n[0] * 0.5, y0 + 2.5, z + n[2] * 0.5, 1.9, 0.09, 1, a, [150, 146, 140]); } }
       // acoperișul
-      const ar = Math.abs(area(P)), small = h.st === 0 || h.st > 6 || (h.st === 1 && h.id % 3), red = [[255, 255, 255], [225, 225, 230], [190, 176, 170]][h.id % 3];
-      if (small && ar < 420) {
+      const ar = Math.abs(area(P)), small = h.st === 0 || h.st > 6 || (h.st === 1 && h.id % 3) || (flat && flat.k === 5 && h.fl < 6), red = [[255, 255, 255], [225, 225, 230], [190, 176, 170]][h.id % 3];
+      if (small && ar < (flat ? 900 : 420)) {
         const O = offset(P, 0.4); band(b, P, top - 0.1, top + 0.08, 0.4, [214, 208, 198, L.plain]); const ey = top + 0.08;
         const slope = (a, e, A2, E2, y) => { const l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, n = V((e[1] - a[1]) / l, 0.9, -(e[0] - a[0]) / l).normalize(), k = b.p.length / 3, sl = Math.hypot(A2[0] - a[0], A2[1] - a[1], y - ey) / 2.2; for (const [v, yy, uu, vv] of [[e, ey, 0, 0], [a, ey, l / 2.2, 0], [A2, y, l / 2.2, sl], [E2, y, 0, sl]]) { b.p.push(v[0], yy, v[1]); b.n.push(n.x, n.y, n.z); b.u.push(uu, vv); b.f.push(...red, L.tiles); } b.i.push(k, k + 1, k + 2, k, k + 2, k + 3); };
         if (P.length === 4) { const d = (i) => Math.hypot(O[(i + 1) % 4][0] - O[i][0], O[(i + 1) % 4][1] - O[i][1]), s = d(0) + d(2) > d(1) + d(3) ? 0 : 1, w = (d(s + 1) + d((s + 3) % 4)) / 2, ln = (d(s) + d(s + 2)) / 2, y = ey + Math.min(3.4, w * 0.34), k = Math.min(0.49, w * 0.5 / ln), mid = (a, e) => [(a[0] + e[0]) / 2, (a[1] + e[1]) / 2], m0 = mid(O[s], O[(s + 3) % 4]), m1 = mid(O[s + 1], O[(s + 2) % 4]), r0 = [lerp(m0[0], m1[0], k), lerp(m0[1], m1[1], k)], r1 = [lerp(m0[0], m1[0], 1 - k), lerp(m0[1], m1[1], 1 - k)]; slope(O[s], O[s + 1], r0, r1, y); slope(O[s + 1], O[(s + 2) % 4], r1, r1, y); slope(O[(s + 2) % 4], O[(s + 3) % 4], r1, r0, y); slope(O[(s + 3) % 4], O[s], r0, r0, y); if (r() < 0.6) b.box(lerp(r0[0], r1[0], 0.7), y - 0.7, lerp(r0[1], r1[1], 0.7), 0.6, 1.5, 0.5, 0.4, [176, 120, 96]); }
@@ -289,7 +292,6 @@ export function createCity(renderer, Q, T, night, map, D) {
         if (h.st === 2 && ar > 120) { const e = P[0], g = P[Math.floor(P.length / 2)]; for (const t of [0.35, 0.65]) { const x = lerp(e[0], g[0], t), z = lerp(e[1], g[1], t); if (polyD(h, x, z) > 2.6) b.box(x, top + 0.4, z, 4, 2.6, 3.4, Math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]) * -1, col); } }
       }
       if (h.st === 7 || h.st === 8) steeple(b, h, lo, top);
-      if (h.st === 2 && (h.id & 3)) c.balc = (c.balc || []).concat([[h, tint, step, fh]]);
     }
     if (b.i.length) { const m = new THREE.Mesh(b.build(), fac); m.castShadow = m.receiveShadow = true; m.layers.enable(1); c.base.add(m); }
     for (const h of c.own) if (h.lm) { const g = landmark(h, { M, fac, Buf, band, cap, offset, night, height, S }); g.traverse((o) => { o.layers.enable(1); if (o.isMesh) o.castShadow = o.receiveShadow = true; }); c.base.add(g); }
@@ -297,7 +299,7 @@ export function createCity(renderer, Q, T, night, map, D) {
 
   const o3 = new THREE.Object3D(), col3 = new THREE.Color(), far = { oak: tk.far('oak'), pine: tk.far('pine') };
   const inst = (g, m, list, set, tint, cast = true) => { const I = new THREE.InstancedMesh(g, m, list.length); list.forEach((p, i) => { o3.rotation.set(0, 0, 0); o3.scale.set(1, 1, 1); set(o3, p, i); o3.updateMatrix(); I.setMatrixAt(i, o3.matrix); if (tint) I.setColorAt(i, tint(i)); }); I.castShadow = cast; I.receiveShadow = true; I.computeBoundingSphere(); return I; };
-  const treeList = (c) => { const r = rng(c.i * 91 + c.j * 7 + 5); c.T ||= c.trees.map(([x, z, k]) => [x, height(x, z) - 0.1, z, r() * 6.28, (k ? 0.75 : 0.62) + r() * 0.45, k]); return c.T; };
+  const treeList = (c) => { const r = rng(c.i * 91 + c.j * 7 + 5); c.T ||= c.trees.map(([x, z, k, tall]) => [x, height(x, z) - 0.1, z, r() * 6.28, tall ? Math.min(1.7, 0.36 + tall * 0.055) * (0.9 + r() * 0.2) : (k ? 0.75 : 0.62) + r() * 0.45, k]); return c.T; };
   const drawTrees = (c, near) => {
     const G = new THREE.Group(), all = treeList(c), cut = near ? Q.lod ? 60 : 110 : 0;
     for (const [kind, k] of [['oak', 0], ['pine', 1]]) {
@@ -311,14 +313,16 @@ export function createCity(renderer, Q, T, night, map, D) {
   const along = (r, s) => { let i = 1; while (i < r.s.length - 1 && r.s[i] < s) i++; const a = r.P[i - 1], b = r.P[i], l = r.s[i] - r.s[i - 1] || 1, t = (s - r.s[i - 1]) / l; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), (b[0] - a[0]) / l, (b[1] - a[1]) / l, r.y ? lerp(r.y[i - 1], r.y[i], t) + 0.01 : 0]; };
   const twisty = (r) => r.twist ??= (() => { let m = 0; for (let s = 0; s + 40 < r.len; s += 20) { const a = along(r, s), b = along(r, s + 40); m = Math.max(m, Math.acos(Math.min(1, a[2] * b[2] + a[3] * b[3]))); } return m > 0.28; })();
   const joins = (n) => { const l = nodes.get(n); if (l.length < 3) return false; let k = 0; for (const r of l) if (r.k > 1) k++; return k > 2; };
+  /** Cât rămâne în afara benzilor, pe fiecare parte: acostament sau rigolă. */
+  const shoulder = (r) => r.lanes ? r.k > 5 ? 1.5 : r.open && r.k > 3 ? 0.65 : 0.3 : r.open && r.k > 3 ? r.k > 5 ? 1.5 : 0.35 : 0;
   function markings(c) {
     const p = [], idx = [], quad = (q, Y = height) => { const k = p.length / 3; for (const [x, z] of q) p.push(x, Y(x, z) + 0.018, z); idx.push(k, k + 2, k + 1, k, k + 3, k + 2); };
     const line = (r, s0, s1, o, w) => { for (let s = s0; s < s1 - 0.05; s += 2) { const a = along(r, s), b = along(r, Math.min(s1, s + 2)); if (chunkAt(a[0], a[1]) !== c) continue; const A = (q, d) => [q[0] + q[3] * d, q[1] - q[2] * d]; const Y = r.y && ((x, z) => Math.hypot(x - a[0], z - a[1]) < Math.hypot(x - b[0], z - b[1]) ? a[4] : b[4]); quad([A(a, o + w), A(b, o + w), A(b, o - w), A(a, o - w)], Y || height); } };
     const X = around(c).flatMap((n) => n.cross), clear = (r, s) => { const a = along(r, s); return !X.some((q) => (q[0] - a[0]) ** 2 + (q[1] - a[1]) ** 2 < 20); };
     for (const r of c.roads) {
-      if (r.k < 3 || r.dirt) continue; const e0 = joins(r.a) ? r.w * 0.9 : 0, e1 = r.len - (joins(r.b) ? r.w * 0.9 : 0), lanes = r.one ? Math.max(1, Math.round(r.w * 2 / 3.3)) : Math.max(2, Math.round(r.w / 3.3) * 2), verge = r.open && r.k > 3 ? r.k > 5 ? 1.5 : 0.35 : 0, lw = (r.w - verge) * 2 / lanes;
-      if (verge) for (const o of [-1, 1]) line(r, e0, e1, o * (r.w - verge), r.k > 5 ? 0.09 : 0.07); // linia de margine
-      for (let i = 1; i < lanes; i++) { const o = -r.w + verge + i * lw, mid = !r.one && i === lanes / 2; if (mid && (r.open ? twisty(r) : r.k > 3)) { if (r.open) { line(r, e0, e1, 0, 0.07); continue; } for (const d of [-0.11, 0.11]) for (let s = e0; s < e1; s += 4) if (clear(r, s) && clear(r, Math.min(e1, s + 4))) line(r, s, Math.min(e1, s + 4), d, 0.06); } else for (let s = e0; s < e1 - 1; s += 9) if (clear(r, s) && clear(r, Math.min(e1, s + 3))) line(r, s, Math.min(e1, s + 3), o, 0.07); }
+      if (r.k < 3 || r.dirt) continue; const e0 = joins(r.a) ? r.w * 0.9 : 0, e1 = r.len - (joins(r.b) ? r.w * 0.9 : 0), lanes = r.lanes || (r.one ? Math.max(1, Math.round(r.w * 2 / 3.3)) : Math.max(2, Math.round(r.w / 3.3) * 2)), verge = shoulder(r), lw = (r.w - verge) * 2 / lanes;
+      if (verge && (r.open || lanes > 3)) for (const o of [-1, 1]) line(r, e0, e1, o * (r.w - verge), r.k > 5 ? 0.09 : 0.07); // linia de margine
+      for (let i = 1; i < lanes; i++) { const o = -r.w + verge + i * lw, mid = !r.one && i === (r.ahead || lanes / 2); if (mid && (r.open ? lanes > 3 || twisty(r) : r.k > 3)) { if (r.open && lanes < 4) { line(r, e0, e1, 0, 0.07); continue; } for (const d of [-0.11, 0.11]) for (let s = e0; s < e1; s += 4) if (clear(r, s) && clear(r, Math.min(e1, s + 4))) line(r, s, Math.min(e1, s + 4), d, 0.06); } else for (let s = e0; s < e1 - 1; s += 9) if (clear(r, s) && clear(r, Math.min(e1, s + 3))) line(r, s, Math.min(e1, s + 3), o, 0.07); }
     }
     for (const [x, z, a, w] of c.cross) { const s = Math.sin(a), k = Math.cos(a); for (let o = -w + 0.45; o < w - 0.2; o += 1) { const A = (l, f) => [x + l * k + f * s, z - l * s + f * k]; quad([A(o + 0.25, -1.5), A(o + 0.25, 1.5), A(o - 0.25, 1.5), A(o - 0.25, -1.5)]); } }
     if (!p.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); const m = new THREE.Mesh(g, mark); m.receiveShadow = true; m.renderOrder = 5.2; return m;
@@ -338,6 +342,20 @@ export function createCity(renderer, Q, T, night, map, D) {
   }
 
   const lampG = mergeGeometries([new THREE.CylinderGeometry(0.05, 0.1, 8.2, 7).translate(0, 4.1, 0).toNonIndexed(), B(0.07, 0.07, 1.9).translate(0, 8.15, 0.9).toNonIndexed(), B(0.24, 0.1, 0.6).translate(0, 8.1, 1.8).toNonIndexed()]);
+  // la sat: stâlpi de beton cu consolă, lampă și fire întinse de la unul la altul; pe câte unul e un cuib de barză
+  const poleG = mergeGeometries([new THREE.CylinderGeometry(0.13, 0.25, 8.6, 4, 1).rotateY(PI / 4).translate(0, 4.3, 0).toNonIndexed(), B(1.5, 0.1, 0.1).translate(0, 8.15, 0).toNonIndexed(), B(0.06, 0.06, 1.5).rotateX(-0.12).translate(0, 7.35, 0.75).toNonIndexed(), B(0.2, 0.12, 0.5).translate(0, 7.42, 1.7).toNonIndexed(), ...[-0.68, -0.23, 0.23, 0.68].map((x) => B(0.07, 0.16, 0.07).translate(x, 8.28, 0).toNonIndexed())]), poleM = S({ color: 0xa9a498, roughness: 0.95 }), wireM = new THREE.LineBasicMaterial({ color: night ? 0x060607 : 0x2c2e31 }), nestM = S({ color: 0x6b5334, roughness: 1 }); if (night) snowOn(nestM, 0.9);
+  function poleWires(c, Z) {
+    const line = [], near = around(c).flatMap((n) => n.lamps.filter((p) => p[3])), G = new THREE.Group(), nests = [];
+    for (const p of Z) {
+      const cs = Math.cos(p[2]), sn = Math.sin(p[2]), hp = height(p[0], p[1]) + 8.34; let q = null, m = 56;
+      for (const e of near) { const x = e[0] - p[0], z = e[1] - p[1], d = Math.hypot(x, z); if (d > 12 && d < m && (x * cs - z * sn) / d > 0.9 && Math.cos(e[2] - p[2]) > 0.8) { m = d; q = e; } }
+      if (q) { const hq = height(q[0], q[1]) + 8.34, c2 = Math.cos(q[2]), s2 = Math.sin(q[2]); for (const o of [-0.68, -0.23, 0.23, 0.68]) { let a = null; for (let i = 0; i <= 5; i++) { const t = i / 5, e = [lerp(p[0] + sn * 0 + cs * o, q[0] + c2 * o, t), lerp(hp, hq, t) - 4 * t * (1 - t) * m * 0.014, lerp(p[1] - sn * o, q[1] - s2 * o, t)]; if (a) line.push(...a, ...e); a = e; } } }
+      if (Math.abs(Math.round(p[0] * 7) + Math.round(p[1] * 13)) % 37 === 0) nests.push([p[0], hp - 0.05, p[1]]);
+    }
+    if (line.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(line, 3)); const l = new THREE.LineSegments(g, wireM); l.userData.own = true; G.add(l); }
+    if (nests.length) G.add(inst(nestG, nestM, nests, (o, p) => o.position.set(...p))); return G.children.length ? G : null;
+  }
+  const nestG = new THREE.CylinderGeometry(0.75, 0.5, 0.55, 11).translate(0, 0.27, 0);
   const vineG = vineGeometry(), vineM = tk.foliage(S({ map: T.leaf.oak, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1, color: night ? 0x9a9a96 : new THREE.Color(1.15, 1.35, 0.85) })); if (night) snowOn(vineM, 0.8, true);
   /** Ce nu e în date, dar se știe sigur că e acolo: copacii din păduri, rândurile de vie, gardurile din fața curților. */
   function grow(c) {
@@ -350,18 +368,19 @@ export function createCity(renderer, Q, T, night, map, D) {
   function details(c, step) {
     const G = c.detail;
     if (step < 2) { const a = step ? kerbs(c) : markings(c); if (a) G.add(a); if (step && c.signs.length) G.add(signMesh(c.signs, height, night)); if (step && c.fences?.length) { const f = fenceMesh(c.fences, height, Buf, fac); f && G.add(f); } if (step && c.vines?.length) G.add(inst(vineG, vineM, c.vines, (o, p) => { o.position.set(p[0], height(p[0], p[1]), p[1]); o.rotation.y = p[2]; o.scale.set(1, 0.85 + p[3] * 0.4, 1); }, null, false)); return; }
-    if (step === 2) { if (c.trees.length) { c.far.visible = false; G.add(drawTrees(c, true)); } if (c.lamps.length) G.add(inst(lampG, M.post, c.lamps, (o, p) => { o.position.set(p[0], height(p[0], p[1]), p[1]); o.rotation.y = p[2]; })); return; }
+    if (step === 2) { if (c.trees.length) { c.far.visible = false; G.add(drawTrees(c, true)); } const at = (o, p) => { o.position.set(p[0], height(p[0], p[1]), p[1]); o.rotation.y = p[2]; }, A = c.lamps.filter((p) => !p[3]), Z = c.lamps.filter((p) => p[3]); if (A.length) G.add(inst(lampG, M.post, A, at)); if (Z.length) { G.add(inst(poleG, poleM, Z, at)); const w = poleWires(c, Z); w && G.add(w); } return; }
     const b = new Buf(), sp = [], sn = [], su = [], r = rng(c.i * 31 + c.j);
-    for (const [h, tint, st, fh] of c.balc || []) h.P.forEach((p, i) => {
-      const q = h.P[(i + 1) % h.P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 8) return; const n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l], m = Math.round(l / st), a = Math.atan2(n[0], n[1]); if (houseD((p[0] + q[0]) / 2 + n[0] * 1.6, (p[1] + q[1]) / 2 + n[1] * 1.6) > -0.2) return;
-      for (let j = 0; j < m; j++) { if ((j + h.id) % 3 === 1) continue; const t = (j + 0.5) / m, x = lerp(p[0], q[0], t), z = lerp(p[1], q[1], t), closed = (h.id * 7 + j * 5) % 11 > 6; for (let k = 1; k < h.fl; k++) { const y = h.y + k * fh; b.box(x + n[0] * 0.55, y - 0.12, z + n[1] * 0.55, st * 0.92, 0.14, 1.1, a, [170, 168, 162]); b.box(x + n[0] * 1.06, y, z + n[1] * 1.06, st * 0.92, 0.95, 0.07, a, tint.map((v) => v * 0.92)); if (closed && (k * 3 + j) % 4) { const w = st * 0.46, tx = -n[1] * w, tz = n[0] * w, X = x + n[0] * 1.08, Z = z + n[1] * 1.08, y1 = y + 0.95, y2 = y + fh - 0.12; b.quad([X - tx, y1, Z - tz], [X + tx, y1, Z + tz], [X + tx, y2, Z + tz], [X - tx, y2, Z - tz], [n[0], 0, n[1]], [j, k + 0.35, j + 1, k + 0.86], [225, 225, 222, L.loggia]); } } }
-    });
+    for (const [h, flat, T, w] of c.balc || []) if (w.l > 5 && houseD((w.p[0] + w.q[0]) / 2 + w.n[0] * 1.6, (w.p[1] + w.q[1]) / 2 + w.n[1] * 1.6) < -0.2) balconies(b, h, flat, T, w);
     // aparate de aer condiționat, firme și copertine
     for (const h of c.own) if (!h.lm && h.st < 3 && h.y !== undefined) h.P.forEach((p, i) => { const q = h.P[(i + 1) % h.P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 6) return; const n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l], st = h.st === 2 ? 3 : 3.3, m = Math.round(l / st), a = Math.atan2(n[0], n[1]); for (let j = 0; j < m; j++) for (let k = 1; k < h.fl; k++) if (r() < 0.12) { const t = (j + 1) / m - 0.12 / m; b.box(lerp(p[0], q[0], t) + n[0] * 0.18, h.y + k * FH[h.st] + 0.5, lerp(p[1], q[1], t) + n[1] * 0.18, 0.75, 0.52, 0.3, a, [226, 226, 222]); } });
     for (const e of c.fronts || []) for (let j = 0; j < e.m; j += 2) {
       const w = Math.min(2, e.m - j), t = (j + w / 2) / e.m, x = lerp(e.p[0], e.q[0], t), z = lerp(e.p[1], e.q[1], t), hw = e.l / e.m * w * 0.44, tx = (e.q[0] - e.p[0]) / e.l * hw, tz = (e.q[1] - e.p[1]) / e.l * hw, k = (e.k + j * 5) % 16, X = x + e.n[0] * 0.13, Z = z + e.n[2] * 0.13, y0 = e.y + e.fh * 0.785, y1 = e.y + e.fh * 0.965; if (r() < 0.12) continue;
-      for (const [s, y, uu, vv] of [[1, y0, 0, 0], [-1, y0, 1, 0], [-1, y1, 1, 1], [1, y0, 0, 0], [-1, y1, 1, 1], [1, y1, 0, 1]]) { sp.push(X + tx * s, y, Z + tz * s); sn.push(...e.n); su.push(((k % 4) + uu) / 4, 1 - ((k >> 2) + 1 - vv) / 4); }
+      for (const [s, y, uu, vv] of [[1, y0, 0, 0], [-1, y0, 1, 0], [-1, y1, 1, 1], [1, y0, 0, 0], [-1, y1, 1, 1], [1, y1, 0, 1]]) { sp.push(X + tx * s, y, Z + tz * s); sn.push(...e.n); su.push(((k % 4) + uu) / 4, 1 - ((k >> 2) + 1 - vv) / 8); }
       if ((e.k + j) % 3 === 0) { const c1 = [[150, 40, 32], [38, 92, 70], [214, 196, 150], [40, 66, 110]][e.k & 3], y = e.y + e.fh * 0.76, d = 1.15; b.quad([X + tx + e.n[0] * d, y - 0.5, Z + tz + e.n[2] * d], [X - tx + e.n[0] * d, y - 0.5, Z - tz + e.n[2] * d], [X - tx, y, Z - tz], [X + tx, y, Z + tz], [e.n[0] * 0.4, 0.9, e.n[2] * 0.4], [0, 0.4, 1, 0.9], [...c1, L.plain]); b.quad([X + tx + e.n[0] * d, y - 0.75, Z + tz + e.n[2] * d], [X - tx + e.n[0] * d, y - 0.75, Z - tz + e.n[2] * d], [X - tx + e.n[0] * d, y - 0.5, Z - tz + e.n[2] * d], [X + tx + e.n[0] * d, y - 0.5, Z + tz + e.n[2] * d], e.n, [0, 0.4, 1, 0.9], [...c1, L.plain]); }
+    }
+    for (const [x, z, a, k] of c.shops) { // firmele de pe clădirile adevărate
+      const nx = Math.sin(a), nz = Math.cos(a), hw = 1.35, X = x + nx * 0.14, Z = z + nz * 0.14, y0 = height(x + nx, z + nz) + 2.35, y1 = y0 + 0.62; b.box(x + nx * 0.07, y0 - 0.04, z + nz * 0.07, hw * 2 + 0.1, 0.7, 0.12, a, [70, 72, 74]);
+      for (const [s, y, uu, vv] of [[-1, y0, 0, 0], [1, y0, 1, 0], [1, y1, 1, 1], [-1, y0, 0, 0], [1, y1, 1, 1], [-1, y1, 0, 1]]) { sp.push(X + nz * hw * s, y, Z - nx * hw * s); sn.push(nx, 0, nz); su.push(((k % 4) + uu) / 4, 1 - ((k >> 2) + 1 - vv) / 8); }
     }
     if (b.i.length) { const m = new THREE.Mesh(b.build(), fac); m.castShadow = m.receiveShadow = true; G.add(m); }
     if (sp.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); G.add(new THREE.Mesh(g, signM)); }
@@ -377,10 +396,10 @@ export function createCity(renderer, Q, T, night, map, D) {
   const active = new Set(), hooks = []; let jobs = [];
   const dist = (c, x, z) => Math.hypot(Math.max(0, Math.abs(c.x0 + CH / 2 - x) - CH / 2), Math.max(0, Math.abs(c.z0 + CH / 2 - z) - CH / 2));
   /** Mută geometria față de colțul pătratului: la zeci de km de origine, placa video nu mai are precizie pentru coordonate absolute. */
-  const settle = (g, c) => { g.position.set(c.x0, 0, c.z0); for (const top of g.children) top.traverse((o) => { if (o.userData.local) return; o.userData.local = true; if (o.isInstancedMesh) { const a = o.instanceMatrix.array; for (let i = 12; i < a.length; i += 16) { a[i] -= c.x0; a[i + 2] -= c.z0; } o.instanceMatrix.needsUpdate = true; if (o.boundingSphere) { o.boundingSphere.center.x -= c.x0; o.boundingSphere.center.z -= c.z0; } } else if (o.isMesh) { o.geometry.translate(-c.x0, 0, -c.z0); o.geometry.computeBoundingSphere(); } }); };
+  const settle = (g, c) => { g.position.set(c.x0, 0, c.z0); for (const top of g.children) top.traverse((o) => { if (o.userData.local) return; o.userData.local = true; if (o.isInstancedMesh) { const a = o.instanceMatrix.array; for (let i = 12; i < a.length; i += 16) { a[i] -= c.x0; a[i + 2] -= c.z0; } o.instanceMatrix.needsUpdate = true; if (o.boundingSphere) { o.boundingSphere.center.x -= c.x0; o.boundingSphere.center.z -= c.z0; } } else if (o.isMesh || o.isLine) { o.geometry.translate(-c.x0, 0, -c.z0); o.geometry.computeBoundingSphere(); } }); };
   const freeze = (g, c) => { settle(g, c); g.traverse((o) => { o.matrixAutoUpdate = true; }); thaw(g); };
   const thaw = (g) => { g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; }); };
-  const wipe = (g) => { g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && o.geometry !== lakeG) o.geometry.dispose(); }); g.removeFromParent(); };
+  const wipe = (g) => { g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if ((o.isMesh || o.isLine) && o.geometry !== lakeG) o.geometry.dispose(); }); g.removeFromParent(); };
   function work(c, x, z) { // face următoarea etapă lipsă; întoarce false când pătratul e gata
     if (c.level === 0 && !c.F) { buildField(c); return true; }
     if (c.level === 0) { c.base = new THREE.Group(); c.trash = []; buildGround(c); c.level = 1; group.add(c.base); active.add(c); freeze(c.base, c); far2?.dirty(); return true; }
@@ -432,7 +451,7 @@ export function createCity(renderer, Q, T, night, map, D) {
   if (COUNTY && !night) { sky.scale.setScalar(9); water.scale.setScalar(4); }
   const movers = [], NONE = { b: [], s: [], c: [] };
   return {
-    group, map, city: true, county: COUNTY, wall: 0, wallD, groundWall, grad, houseD, height: roadY, ground: height, track, deckAt, wild, zone, arrive, ready: (x, z) => !!chunkAt(x, z)?.F, places: D.places, tiles, fieldAt, surfaceAt, nearest, along, sky, lamps, headAt, sight, stream, chunkAt, active, nodes, roads, settle, hooks, movers, solids: movers, fans: [],
+    group, map, city: true, county: COUNTY, wall: 0, wallD, groundWall, grad, houseD, height: roadY, ground: height, track, deckAt, wild, zone, arrive, ready: (x, z) => !!chunkAt(x, z)?.F, places: D.places, zones: D.zones, tiles, fieldAt, surfaceAt, nearest, along, sky, lamps, headAt, sight, stream, chunkAt, active, nodes, roads, settle, hooks, movers, solids: movers, fans: [],
     /** Obstacolele din jurul unui punct: dreptunghiuri (și mașinile din trafic) și cercuri. */
     around: (x, z) => { const l = onDeck ? NONE : cellAt(x, z) || NONE, y = roadY(x, z); return { boxes: movers.length ? l.s.concat(movers.filter((m) => (m.x - x) ** 2 + (m.z - z) ** 2 < 64 && Math.abs((m.y ?? y) - y) < 2.5)) : l.s, rounds: l.c }; },
     boxD, free: (x, z, m) => houseD(x, z) < -m, follow() { water.position.x = sky.position.x; water.position.z = sky.position.z; mills?.update(sky.position); },

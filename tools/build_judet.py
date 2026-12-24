@@ -63,7 +63,7 @@ def polys(g):
 whole = lambda g: g if g.is_valid else g.buffer(0)
 isP = lambda g: g.geom_type in ('Polygon', 'MultiPolygon')
 
-segs = rows('transportation', 'segment', ['subtype', 'class', 'subclass', 'connectors', 'road_flags', 'rail_flags', 'road_surface', 'level_rules', 'access_restrictions', 'routes', 'speed_limits'])
+segs = rows('transportation', 'segment', ['subtype', 'class', 'subclass', 'connectors', 'road_flags', 'rail_flags', 'road_surface', 'level_rules', 'access_restrictions', 'routes', 'speed_limits', 'sources'])
 water = rows('base', 'water', ['class']); land = rows('base', 'land', ['class']); use = rows('base', 'land_use', ['class']); infra = rows('base', 'infrastructure', ['class', 'source_tags'])
 county = max((r for r in rows('divisions', 'division_area', ['region', 'subtype']) if r['region'] == 'RO-CT' and r['subtype'] == 'region'), key=lambda r: r['g'].area)['g']
 divs = [r for r in rows('divisions', 'division', ['subtype', 'class', 'population']) if county.contains(r['g'])]; places = [r for r in divs if r['subtype'] == 'locality']; quarters = [r for r in divs if r['subtype'] in ('macrohood', 'neighborhood')]
@@ -173,6 +173,9 @@ for r in rows('buildings', 'building', ['subtype', 'class', 'height', 'num_floor
         if p.area >= 14 and inmap(*p.centroid.coords[0]): B.append({'p': p, 'r': r, 'lm': LAND.get(r['name'], 0) if CITY.contains(p) else 0})
 for r in infra:
     if r['class'] in ('storage_tank', 'silo', 'gasometer') and isP(r['g']): B += [{'p': p, 'r': {'class': 'tank', 'subtype': None, 'height': None, 'num_floors': None, 'name': None}, 'lm': 0} for p in polys(whole(r['g'])) if p.area > 20 and inmap(*p.centroid.coords[0])]
+for lon, lat, k in ((28.45288, 44.01060, 5), (28.45406, 44.01055, 6)):      # biserica și geamia din Topraisar
+    q = Point(xz(lon, lat)); b = min((b for b in B if b['p'].area > 100 and b['p'].distance(q) < 60), key=lambda b: b['p'].centroid.distance(q)); b['lm'] = k
+B = [b for b in B if not (b['r']['subtype'] == 'religious' and b['p'].area < 60 and b['p'].distance(Point(xz(28.45287, 44.01081))) < 12)]      # clopotnița e desenată odată cu biserica
 say('clădiri', len(B)); BT = STRtree([b['p'] for b in B])
 # cât de construit e fiecare pătrat, 0..1
 dens = np.zeros((NJ * 16, NI * 16), np.float32); c = shapely.get_coordinates(shapely.centroid([b['p'] for b in B])); np.add.at(dens, (((c[:, 1] - Z0) // CH).astype(int), ((c[:, 0] - X0) // CH).astype(int)), np.minimum(shapely.area([b['p'] for b in B]), 2500))
@@ -193,6 +196,15 @@ def cut(cs):
         cur.append(b)
     out.append(cur); return out
 mid = lambda g: g.interpolate(.5, normalized=True).coords[0]
+TAGS = json.load(open(os.path.join(TMP, 'osm_tags.json')))      # etichetele OpenStreetMap ale drumurilor mari (tools/osm_tags.py)
+def lanes(r, u, one, rev):
+    """Câte benzi are drumul în dreptul fracției u și câte merg în sensul liniei; 0 unde nu se știe."""
+    w = [s['record_id'].split('@')[0][1:] for s in r['sources'] or [] if (s['record_id'] or '')[:1] == 'w' and (not s['between'] or s['between'][0] <= u <= s['between'][1])]
+    t = next((TAGS[k] for k in w if k in TAGS), {}); n = lambda k: int(t[k]) if t.get(k, '').isdigit() else 0
+    a = min(n('lanes'), 8); f, b = n('lanes:forward'), n('lanes:backward')
+    if one: return a, a
+    if a < 2: return 0, 0
+    f = f or (a - b if b else a // 2); f = min(max(f, 1), a - 1); return a, a - f if rev else f
 raw, rails = [], []
 for r in segs:
     if r['g'].geom_type != 'LineString': continue
@@ -221,7 +233,7 @@ for r in segs:
         for n, c in enumerate(L):
             g = LineString(c)
             if g.length < .05 or not inmap(*mid(g)): continue
-            (rails if rail else raw).append({'g': g, 'c': r['class'], 'sub': r['subclass'], 'one': abs(one), 'a': N[a] if n == 0 else f'{N[a]}|{N[b]}|{n}', 'b': N[b] if n == len(L) - 1 else f'{N[a]}|{N[b]}|{n + 1}', 'n': r['name'] or '', 'ref': ref, 'vl': vl, 'br': isb, 'dirt': surf or r['class'] == 'track'})
+            (rails if rail else raw).append({'g': g, 'c': r['class'], 'sub': r['subclass'], 'one': abs(one), 'a': N[a] if n == 0 else f'{N[a]}|{N[b]}|{n}', 'b': N[b] if n == len(L) - 1 else f'{N[a]}|{N[b]}|{n + 1}', 'n': r['name'] or '', 'ref': ref, 'vl': vl, 'br': isb, 'dirt': surf or r['class'] == 'track', 'ln': (0, 0) if rail else lanes(r, fl((a + b) / 2), one, one < 0)})
 say('muchii', len(raw), 'cale ferată', len(rails))
 
 def widen(k):
@@ -231,7 +243,9 @@ def widen(k):
         e = raw[n]; w0, w1, rank = ROAD[e['c']]; x, z = mid(e['g']); u = urban(x, z)
         if u and e['c'] in WIDE and (CITY.contains(Point(x, z)) or rank < 4): w0, w1 = WIDE[e['c']]
         w = w1 if e['one'] else w0
-        if e['sub'] == 'link': w = 3.2 if e['one'] else 4
+        n_, wide = e['ln'][0], 3.5 if rank > 3 and not u else 3.25      # lățimea reală: benzi plus acostament sau rigolă
+        if n_ and rank > 2: w = n_ * wide / 2 + (1.5 if rank > 5 else .75 if rank > 3 and not u else .4) + (1 if n_ == 1 else 0)
+        elif e['sub'] == 'link': w = 3.2 if e['one'] else 4
         if e['sub'] in ('driveway', 'alley'): w = 1.9
         hit = [B[int(i)]['p'] for i in BT.query(e['g'].buffer(w + 1.2))] if not e['br'] else []
         if any(p.intersection(e['g']).length > 1.5 for p in hit) and rank < 2: continue
@@ -367,6 +381,17 @@ for r in quarters:
     if (r['subtype'] == 'macrohood' and n not in DROP or n in ALSO) and CITY.buffer(3500).contains(r['g']): n = {'Tabacariei': 'Tăbăcărie'}.get(FIX.get(n, n), FIX.get(n, n)); ZONES.setdefault(n, (x, z))
 say('suprafețe', {k: len(v[0]) for k, v in SURF.items()})
 
+# copacii văzuți din satelit (tools/canopy.py), împărțiți pe careuri
+_c = np.load(os.path.join(TMP, 'copaci.npy')); _c = np.column_stack(((_c[:, 0] - LON0) * KX, (LAT0 - _c[:, 1]) * KY, _c[:, 2:])); _k = np.floor((_c[:, 0] - X0) / TL).astype(int) * 1000 + np.floor((_c[:, 1] - Z0) / TL).astype(int)
+_o = np.argsort(_k, kind='stable'); _c, _k = _c[_o].astype(np.float32), _k[_o]; crowns = lambda ti, tj: _c[np.searchsorted(_k, ti * 1000 + tj):np.searchsorted(_k, ti * 1000 + tj, 'right')]
+say('copaci', len(_c)); del _o
+
+# firmele, după felul locului; numerele sunt cele din SIGNS (src/city.js)
+SHOP = {k: n for n, L in ((0, 'pharmacy_and_drug_store'), (2, 'cafe coffee_shop'), (4, 'flowers_and_gifts_store'), (6, 'personal_or_beauty_service'), (7, 'convenience_store shopping'), (8, 'fast_food_restaurant casual_eatery'), (10, 'hotel bed_and_breakfast lodging'),
+    (16, 'restaurant'), (17, 'bar dance_club lounge'), (18, 'food_and_beverage_store'), (19, 'government_office'), (20, 'high_school elementary_school middle_school'), (21, 'preschool'), (22, 'automotive_service'), (23, 'vehicle_parts_store'), (24, 'hardware_home_and_garden_store'), (25, 'animal_or_pet_service'),
+    (26, 'outpatient_care_facility'), (27, 'gas_station fueling_station'), (28, 'library cultural_center'), (31, 'dental_clinic')) for k in L.split()}
+SHOPS = [(r['g'], SHOP[r['basic_category']]) for r in rows('places', 'place', ['basic_category', 'confidence', 'operating_status']) if r['basic_category'] in SHOP and r['confidence'] > .6 and r['operating_status'] in (None, 'open')]; SHT = STRtree([g for g, _ in SHOPS])
+
 RELIG = {'church', 'cathedral', 'chapel', 'religious', 'monastery'}
 def style(b):
     """stil: 0 casă, 1 clădire veche din centru, 2 bloc, 3 sticlă și birouri, 4 hală, 5 clădire publică, 6 clădire-simbol, 7 biserică, 8 moschee, 9 rezervor; plus numărul de etaje"""
@@ -417,13 +442,18 @@ def build(t):
         if any(math.dist(q, p) < d for i in (-1, 0, 1) for j in (-1, 0, 1) for q in g.get((c[0] + i, c[1] + j), ())): return False
         g.setdefault(c, []).append(p); return True
     trees, lamps, cars, cross, lights, stops, benches = [], [], [], [], [], [], []
-    def addtree(p, kind, sp=4.5):
-        if mine(p) and free(p, 2.1) and offroad(p, 0.7) and not len(sd.query(Point(p), 'dwithin', 1)) and far('t', p, sp): trees.append((p, kind))
+    def addtree(p, kind, tall=0):      # tall: înălțimea coroanei în metri, 0 unde nu se știe
+        if mine(p) and free(p, 2.1) and offroad(p, 0.7) and not len(sd.query(Point(p), 'dwithin', 1)) and far('t', p, 5): trees.append((p, kind | min(15, int(round(tall / 2))) << 1))
     for i in T0T.query(BX):
         g = trees0[int(i)]['g']
-        if g.geom_type == 'Point': addtree((g.x, g.y), 0, 2)
+        if g.geom_type == 'Point': addtree((g.x, g.y), 0)
         else:
             for k in range(int(g.length // 7) + 1): addtree(g.interpolate(k * 7).coords[0], 0)
+    K = crowns(ti, tj)
+    if len(K):      # restul copacilor, unde îi vede satelitul; pădurile din hartă cresc singure în joc
+        q = shapely.points(K[:, 0], K[:, 1]); deep = np.zeros(len(K), bool); wd = STRtree(S['wood']); deep[wd.query(q, 'within')[0]] = True; near = np.zeros(len(K), bool); near[rt.query(q, 'dwithin', 45)[0]] = True
+        for (x, z, h, d), a, b in zip(K.tolist(), deep, near):
+            if not a and (b or d < .55 or far('u', (x, z), 8)): addtree((x, z), 1 if (int(x) * 31 + int(z) * 17) % 23 == 0 else 0, h)
     def at(e, s, o):
         q, a, b = e['g'].interpolate(s), e['g'].interpolate(max(0, s - 1)), e['g'].interpolate(min(e['g'].length, s + 1)); l = math.dist((a.x, a.y), (b.x, b.y)) or 1; ux, uz = (b.x - a.x) / l, (b.y - a.y) / l
         return (q.x + uz * o, q.y - ux * o), math.atan2(ux, uz)      # o > 0: la stânga sensului de mers
@@ -463,12 +493,8 @@ def build(t):
                 s = min(L, step * (i + .5))
                 if s >= L and L < 12: continue
                 side = -side if incity else 1; p, a = at(e, s, side * (w + 0.7))
-                if mine(p) and free(p, 0.5) and offroad(p, 0.35) and far('l', p, 17 if incity else 26): lamps.append((p, a - side * math.pi / 2))
+                if mine(p) and free(p, 0.5) and offroad(p, 0.35) and far('l', p, 17 if incity else 26): lamps.append((p, (a - side * math.pi / 2) % (2 * math.pi) + (0 if urban(x, z) else 10)))      # +10: stâlp de beton cu fire, ca la sat
         if e['k'] >= 2:
-            much = (0.55 if e['k'] > 2 else 0.3) if incity else .22 if e['live'] else .16 if e['k'] > 3 and hash((round(x / 900), round(z / 900))) % 3 else 0
-            for side in (1, -1):
-                for i in range(int(L // 8) if much else 0):
-                    if rnd.random() < much: addtree(at(e, 8 * i + 4, side * (w + (1.5 if incity else 3.2)))[0], 0, 7)
             # mașini parcate lângă bordură, doar unde rămâne loc de trecere
             if e['live'] and urban(x, z) and (e['k'] == 2 and w >= 2.9 or e['k'] == 3 and w > 4.2):
                 for side in ((-1, 1) if w > 3.2 else ((-1,) if n % 2 else (1,))):
@@ -488,15 +514,20 @@ def build(t):
             for i in range(int((lu - 1) // 2.7)):
                 s = 1.8 + 2.7 * i; c = (q[0][0] + ux * s + vx * off, q[0][1] + uz * s + vz * off)
                 if rnd.random() < 0.45 and mine(c) and p.contains(Point(c)) and free(c, 2.2) and all(cand[int(k)]['g'].distance(Point(c)) > 4 for k in rt.query(Point(c).buffer(6))) and far('c', c, 2.5): cars.append((c, math.atan2(vx, vz) + rnd.choice((0, math.pi)) + rnd.uniform(-.04, .04)))
-    for i in PT.query(BX, 'intersects'):
-        for p in polys(PARK[int(i)].intersection(BX)):
-            for _ in range(min(900, int(p.area / 75))):
-                a, b, c, d = p.bounds; q = (rnd.uniform(a, c), rnd.uniform(b, d))
-                if p.contains(Point(q)): addtree(q, 1 if rnd.random() < 0.16 else 0, 5.5)
     sty = [style(b) for b in mybl]
-    for b, (s, f) in zip(mybl, sty):
-        n = int(b['p'].area / 90) if s == 2 else (rnd.random() < .5) if s == 0 else 0; a, z, c, d = b['p'].buffer(12 if s == 2 else 9).bounds
-        for _ in range(int(n)): addtree((rnd.uniform(a, c), rnd.uniform(z, d)), 0, 7)
+    shops = []      # firmele: pe peretele dinspre drum al clădirii celei mai apropiate; altele decât cele din orașe, unde le pune jocul
+    for i in SHT.query(BX.buffer(30)):
+        q, kind = SHOPS[int(i)]; near = [int(k) for k in bt.query(q, 'dwithin', 28) if bl[int(k)]['lm'] == 0 and bl[int(k)]['p'].area > 30]
+        if not near or urban(q.x, q.y): continue
+        b = bl[min(near, key=lambda k: bl[k]['p'].distance(q))]['p']; e = min((cand[int(k)] for k in rt.query(b.buffer(45)) if cand[int(k)]['k'] > 1), key=lambda e: e['g'].distance(b), default=None)
+        if e is None: continue
+        c = list(shapely.geometry.polygon.orient(b).exterior.coords); best = None
+        for (x0, z0), (x1, z1) in zip(c, c[1:]):
+            l = math.dist((x0, z0), (x1, z1)); m = ((x0 + x1) / 2, (z0 + z1) / 2)
+            if l < 3.4: continue
+            nx, nz = (z1 - z0) / l, -(x1 - x0) / l; d = e['g'].distance(Point(m[0] + nx * 2, m[1] + nz * 2))
+            if best is None or d < best[0]: best = d, m, math.atan2(nx, nz)
+        if best and mine(best[1]) and far('f', best[1], 3.5): shops.append((best[1], best[2] % (2 * math.pi) + 10 * kind))
     def road_at(p, r=14): return min((e for e in (cand[int(k)] for k in rt.query(Point(p).buffer(r))) if e['k'] >= 1), key=lambda e: e['g'].distance(Point(p)) - e['k'] * .5, default=None)
     for r in pts:
         p = r['g'].centroid.coords[0]; e = road_at(p)
@@ -524,6 +555,7 @@ def build(t):
         for p in c: x, z = dm(p[0] - tx), dm(p[1] - tz); out += [x - a, z - b]; a, b = x, z
         return out
     ring = lambda p: flat(list(p.exterior.coords)[:-1]); X = lambda p: (dm(p[0] - tx), dm(p[1] - tz)); objs = lambda L: [v for p, a in L for v in (*X(p), int(round((a % (2 * math.pi)) * 100)))]
+    raised = lambda L: [v for p, a in L for v in (*X(p), int(round(a * 100)))]
     names, ni = [''], {'': 0}
     def name(n):
         if n not in ni: ni[n] = len(names); names.append(n)
@@ -531,7 +563,7 @@ def build(t):
     roads = []
     for e in own:
         lab = e['ref'] if e['ref'] and (not e['live'] or not e['n'] or e['k'] > 5) else e['n']; y = e.get('y'); g = e['g'] if y else e['g'].simplify(0.15)
-        roads.append([NID[e['a']], NID[e['b']], e['k'], dm(e['w']), e['one'], name(lab), (0 if e['live'] else 1) | (2 if e['br'] else 4 if y else 0) | (8 if e['dirt'] else 0), e['vl'], flat(g.coords)] + ([[int(round(v * 20)) for v in y]] if y else []))
+        roads.append([NID[e['a']], NID[e['b']], e['k'], dm(e['w']), e['one'] | e['ln'][0] << 1 | e['ln'][1] << 5, name(lab), (0 if e['live'] else 1) | (2 if e['br'] else 4 if y else 0) | (8 if e['dirt'] else 0), e['vl'], flat(g.coords)] + ([[int(round(v * 20)) for v in y]] if y else []))
     wl = {}
     for p in wet:      # nivelul apei pe fiecare pătrat care o atinge
         for cz in range(16):
@@ -549,7 +581,7 @@ def build(t):
         'sea': [[flat(list(r.coords)[:-1]) for r in (p.exterior, *p.interiors) if Polygon(r).area > 60] for p in wet], 'wl': [v for (cx, cz), y in wl.items() if y > .02 for v in (cz * 16 + cx, int(round(y * 20)))],
         **{k: [ring(p) for p in L] for k, L in S.items()},
         'paths': [flat(g.coords) for i in FT.query(BX) for g in [foot[int(i)].intersection(BX).simplify(.4)] if g.geom_type == 'LineString' and g.length > 6],
-        'trees': [v for p, k in trees for v in (*X(p), k)], 'lamps': objs(lamps), 'cars': objs(cars), 'lights': objs(lights), 'stops': objs(stops), 'benches': objs(benches), 'cross': [v for p, a, w in cross for v in (*X(p), int(round(a % math.pi * 100)), dm(w))],
+        'trees': [v for p, k in trees for v in (*X(p), k)], 'lamps': raised(lamps), 'shops': raised(shops), 'cars': objs(cars), 'lights': objs(lights), 'stops': objs(stops), 'benches': objs(benches), 'cross': [v for p, a, w in cross for v in (*X(p), int(round(a % math.pi * 100)), dm(w))],
         'signs': [v for p, a, k, q in signs for v in (*X(p), int(round((a % (2 * math.pi)) * 100)), k, name(q) if isinstance(q, str) else q)],
         'rails': [[flat(e['g'].simplify(.2).coords) if 'y' not in e else flat(e['g'].coords), *([[int(round(v * 20)) for v in e['y']], int(e['br'])] if 'y' in e else [])] for e in RL.get(t, [])],
         'wires': [v for a, b, k in WIRE.get(t, []) for v in (*X(a), *X(b), k)],
@@ -558,10 +590,37 @@ def build(t):
     import gzip; return len(s), len(gzip.compress(s.encode())), len(mybl), len(trees), sum(e['g'].length for e in own)
 
 
+def graph():
+    """Rețeaua de drumuri pentru GPS și harta mare: [capăt, capăt, rang*2 + sens unic, nume, puncte în metri, ca diferențe]."""
+    G = {}; used = set(); names, out, nid = {'': 0}, [], {}
+    for e in E:
+        if e['k'] > 1:
+            for k in 'ab': G.setdefault(e[k], []).append(e)
+    same = lambda e, f: e is not f and e['k'] == f['k'] and e['one'] == f['one'] and e['n'] == f['n'] and e['ref'] == f['ref']
+    def follow(e, end):      # prelungește drumul peste punctele unde nu se desparte
+        L = []; n = e[end]
+        while len(G[n]) == 2:
+            f = G[n][0] if G[n][1] is e else G[n][1]
+            if id(f) in used or not same(e, f): break
+            back = f['b'] == n if end == 'b' else f['a'] == n
+            if back and e['one']: break
+            c = list(f['g'].coords); used.add(id(f)); L.append(c[::-1] if back else c); e = f; n = f['a' if back else 'b'] if end == 'b' else f['b' if back else 'a']
+            if back: break      # după o linie întoarsă, drumul continuă ca muchie nouă
+        return L, n
+    for e in E:
+        if e['k'] < 2 or id(e) in used: continue
+        used.add(id(e)); A, a = follow(e, 'a'); B2, b = follow(e, 'b'); c = [p for q in A[::-1] for p in q] + list(e['g'].coords) + [p for q in B2 for p in q]; c = [p for i, p in enumerate(c) if not i or p != c[i - 1]]
+        g = [(round(x), round(z)) for x, z in LineString(c).simplify(1.5).coords] if len(c) > 1 else [(round(x), round(z)) for x, z in e['g'].coords]; f = [*g[0]]
+        for p, q in zip(g, g[1:]): f += [q[0] - p[0], q[1] - p[1]]
+        n = ' · '.join(dict.fromkeys(v for v in (e['ref'] if e['k'] > 3 else '', e['n']) if v)); out.append([nid.setdefault(a, len(nid)), nid.setdefault(b, len(nid)), e['k'] * 2 + e['one'], names.setdefault(n, len(names)), f])
+    json.dump({'names': list(names), 'edges': out}, open(os.path.join(OUT, 'drumuri.json'), 'w'), separators=(',', ':'), ensure_ascii=False); say('rețeaua GPS', len(out), 'drumuri,', len(nid), 'intersecții,', os.path.getsize(os.path.join(OUT, 'drumuri.json')) // 1000, 'KB')
+
+
 if __name__ == '__main__':
     shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
     with Pool(4) as pool: R = np.array(pool.map(build, tiles, 4))
     say('careuri', len(R), 'MB', R[:, 0].sum() / 1e6, 'comprimat', R[:, 1].sum() / 1e6, 'cel mai mare', R[:, 1].max() / 1e3, 'KB; clădiri', R[:, 2].sum(), 'copaci', R[:, 3].sum(), 'km', R[:, 4].sum() / 1000)
+    graph()
     # ---------- județul văzut de sus ----------
     m = lambda L, s=32: raster(L, s)[:-1, :-1].reshape(NJ * 16, 4, NI * 16, 4).mean((1, 3)) / 255
     wo, vi, wa, gr = m(wood), m(vine), m(sea), m(grass)
