@@ -8,8 +8,8 @@ const clamp = THREE.MathUtils.clamp, $ = (s) => document.querySelector(s), PHASE
 const num = (n) => Math.round(n).toLocaleString('ro-RO');
 export const clock = (t) => { const c = Math.round(t * 100), m = Math.floor(c / 6000); return (m ? m + ':' + String(Math.floor(c / 100) % 60).padStart(2, '0') : Math.floor(c / 100)) + ',' + String(c % 100).padStart(2, '0'); };
 
-/** Câte puncte de drift face adversarul. FWD: cu tracțiune față, driftul merge doar din frâna de mână; noaptea, pe umed, curbele se iau mai încet. */
-export const driftGoal = (route, level, fwd, night) => Math.round(route.length * (0.9 + 1.9 * level) * (fwd ? 0.25 : 1) * (night ? 0.6 : 1) / 10) * 10;
+/** Câte puncte de drift face adversarul. FWD: cu tracțiune față, driftul merge doar din frâna de mână și ține mai puțin; noaptea, pe umed, curbele se iau mai încet. */
+export const driftGoal = (route, level, fwd, night) => Math.round(route.length * (0.9 + 1.9 * level) * (fwd ? 0.5 : 1) * (night ? 0.6 : 1) / 10) * 10;
 
 /** Clasamentul: cine a terminat, după rezultat, apoi cine e încă pe drum, după cât a făcut. */
 export function ranking(list, kind) {
